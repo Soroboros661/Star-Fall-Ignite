@@ -45,6 +45,10 @@ func _initialize() -> void:
 	test_combo()
 	test_combat_events()
 	test_combat_reactions()
+	call_deferred("finish_timed_tests")
+
+func finish_timed_tests() -> void:
+	await test_timed_combo()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -245,3 +249,26 @@ func test_combo() -> void:
 	check(events == [["Nysera","Right Jab","Hunter",5],["Nysera","Left Jab","Hunter",1]],"Independent jab events cap damage at remaining HP")
 	check(battle.enemies[0]["hp"] == 0,"Combo cannot reduce HP below zero")
 	battle.free()
+
+func test_timed_combo() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var previous: bool = astral.reduced_motion
+	astral.reduced_motion = false
+	var battle := Battle.new()
+	root.add_child(battle)
+	var events: Array = []
+	battle.combat_event.connect(func(actor: String, action: String, target: String, damage: int): events.append([actor,action,target,damage]))
+	var members: Array[Dictionary] = [{"name":"Nysera","hp":20,"max_hp":20,"attack":9}]
+	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":20,"max_hp":20,"attack":2}]
+	battle.begin(members,opponents)
+	battle.take_turn("Attack")
+	check(battle.combo_busy and events.is_empty(),"Timed combo locks before first impact")
+	battle.take_turn("Attack")
+	await create_timer(0.65).timeout
+	check(events.size() == 1 and battle.enemies[0]["hp"] == 15,"Right jab resolves independently")
+	await create_timer(0.25).timeout
+	check(events.size() == 2 and battle.enemies[0]["hp"] == 11,"Left jab resolves independently")
+	await create_timer(0.5).timeout
+	check(not battle.combo_busy and events.size() == 3,"Recovery unlocks turn after retaliation")
+	battle.free()
+	astral.reduced_motion = previous
