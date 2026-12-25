@@ -164,6 +164,7 @@ func refresh_segment_rig() -> void:
 	var pivots := {}
 	var textures := {}
 	var offsets := {}
+	var depths := {}
 	for key in SegmentRig.HIERARCHY:
 		var path: String = folder + str(key) + ".png"
 		if not ResourceLoader.exists(path): return
@@ -171,8 +172,9 @@ func refresh_segment_rig() -> void:
 		offsets[key] = config.get_value("offsets",key,Vector2.ZERO)
 		if not offsets[key] is Vector2: return
 		textures[key] = load(path) as Texture2D
+		depths[key] = config.get_value("depths",key,0)
 	var candidate := SegmentRig.new()
-	if not candidate.configure(pivots,textures,offsets):
+	if not candidate.configure(pivots,textures,offsets,depths):
 		candidate.free()
 		return
 	var head_variants := {"neutral":textures["head"]}
