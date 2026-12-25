@@ -96,7 +96,7 @@ func production_texture(outfit: int, mood: String) -> Texture2D:
 	return texture
 
 func _process(delta: float) -> void:
-	if parts.size() < 4: return
+	if parts.size() < 4 or not is_visible_in_tree(): return
 	if Astral.reduced_motion:
 		for part in parts: part.rotation = 0.0; part.scale = Vector2.ONE
 		if blink_active:
@@ -127,14 +127,24 @@ func _process(delta: float) -> void:
 		raster_motion.set_shader_parameter("hair_motion",swing*0.18)
 		raster_motion.set_shader_parameter("torso_motion",body_offset)
 		raster_motion.set_shader_parameter("cloth_motion",cloth_offset*motion_strength)
+	if is_instance_valid(raster) and raster.visible: return
 	for part in parts:
 		part.pivot_offset = part.size*Vector2(0.5,0.25)
-		part.scale = Vector2(1.0,1.0+sin(elapsed*1.8)*0.004*motion_strength)
-	parts[2].scale.y += body_offset
+		part.scale = Vector2(1.0,1.0+sin(elapsed*1.8)*0.004*motion_strength*body_motion)
+	parts[2].scale.y += body_offset + cloth_offset*motion_strength
 	parts[0].rotation = swing
 	parts[3].rotation = swing*0.4
 
 func advance_springs(step: float) -> void:
+	if hair_motion <= 0.0 or motion_strength <= 0.0:
+		swing = 0.0
+		speed = 0.0
+	if body_motion <= 0.0:
+		body_offset = 0.0
+		body_velocity = 0.0
+	if clothing_motion <= 0.0 or motion_strength <= 0.0:
+		cloth_offset = 0.0
+		cloth_velocity = 0.0
 	speed += (sin(elapsed*1.6)*0.025*motion_strength*hair_motion-swing)*stiffness*step
 	speed *= exp(-damping*step)
 	swing += speed*step
