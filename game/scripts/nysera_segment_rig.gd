@@ -6,8 +6,13 @@ func configure(pivots: Dictionary, textures: Dictionary, offsets: Dictionary) ->
 	for key in HIERARCHY:
 		if not pivots.has(key) or not textures.has(key): return false
 		if not textures[key] is Texture2D or not pivots[key] is Vector2: return false
-	for joint in joints.values():
-		if is_instance_valid(joint): joint.queue_free()
+		if not pivots[key].is_finite(): return false
+		var offset: Variant = offsets.get(key,Vector2.ZERO)
+		if not offset is Vector2 or not offset.is_finite(): return false
+	if joints.has("pelvis") and is_instance_valid(joints["pelvis"]):
+		var old_root: Node2D = joints["pelvis"]
+		remove_child(old_root)
+		old_root.queue_free()
 	joints.clear()
 	for key in HIERARCHY:
 		var joint := Node2D.new()
