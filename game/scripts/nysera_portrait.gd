@@ -1,4 +1,6 @@
 extends Control
+const Combo = preload("res://scripts/nysera_combo.gd")
+var combo_offset := Vector2.ZERO
 const Astral = preload("res://scripts/astral_ui.gd")
 const LAYERS = [preload("res://art/nysera_back_hair.svg"),preload("res://art/nysera_body.svg"),preload("res://art/nysera_outfit.svg"),preload("res://art/nysera_front_hair.svg")]
 const SegmentRig = preload("res://scripts/nysera_segment_rig.gd")
@@ -23,6 +25,8 @@ func clear_combat_motion() -> void:
 	reaction_progress = 1.0
 	attack_progress = 1.0
 	reaction_kind = ""
+	position -= combo_offset
+	combo_offset = Vector2.ZERO
 	rotation = 0.0
 	modulate = Color.WHITE
 
@@ -243,7 +247,13 @@ func _process(delta: float) -> void:
 			for key in ["hair_motion","torso_motion","cloth_motion"]: raster_motion.set_shader_parameter(key,0.0)
 		return
 	elapsed += delta
-	attack_progress = minf(1.0,attack_progress + delta/0.45)
+	attack_progress = minf(1.0,attack_progress + delta/Combo.DURATION)
+	position -= combo_offset
+	var combo_time := attack_progress*Combo.DURATION
+	var travel := Combo.root_motion(combo_time)
+	var recovery := 1.0-smoothstep(0.85,Combo.DURATION,combo_time)
+	combo_offset = travel*Vector2(size.x*0.25,size.y*0.25)*recovery*attack_strength*motion_strength
+	position += combo_offset
 	advance_reactions(delta)
 	var weight := reaction_weight()
 	pivot_offset = size*0.5
@@ -272,7 +282,13 @@ func _process(delta: float) -> void:
 		else:
 			for key in ["thigh_l","thigh_r","shin_l","shin_r"]: segment_rig.pose_joint(key,0.0)
 		if attack_progress < 1.0:
-			segment_rig.apply_attack_pose(attack_progress,attack_strength*motion_strength)
+			var right := Combo.jab(combo_time,Combo.RIGHT_HIT)*attack_strength*motion_strength
+			var left := Combo.jab(combo_time,Combo.LEFT_HIT)*attack_strength*motion_strength
+			segment_rig.pose_joint("upper_arm_r",-right*0.85)
+			segment_rig.pose_joint("forearm_r",right*0.55)
+			segment_rig.pose_joint("upper_arm_l",left*0.85)
+			segment_rig.pose_joint("forearm_l",-left*0.55)
+			segment_rig.pose_joint("torso",(left-right)*0.12+body_offset)
 		if reaction_progress < 1.0:
 			segment_rig.pose_joint("torso",weight*0.15)
 			if reaction_kind == "guard":
@@ -280,7 +296,7 @@ func _process(delta: float) -> void:
 				segment_rig.pose_joint("forearm_r",weight*0.9)
 		if segment_rig.visible: return
 	if attack_progress < 1.0 and reaction_progress >= 1.0:
-		rotation = -SegmentRig.attack_arc(attack_progress)*attack_strength*motion_strength*0.08
+		rotation = (Combo.jab(combo_time,Combo.LEFT_HIT)-Combo.jab(combo_time,Combo.RIGHT_HIT))*attack_strength*motion_strength*0.08
 	if raster_motion != null:
 		raster_motion.set_shader_parameter("hair_motion",swing*0.18)
 		raster_motion.set_shader_parameter("torso_motion",body_offset)
