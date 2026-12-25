@@ -58,6 +58,7 @@ func finish_timed_tests() -> void:
 	await test_target_switch()
 	await test_patrol()
 	await test_chapter()
+	await test_field_and_flask()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -320,6 +321,7 @@ func test_patrol() -> void:
 	astral.reduced_motion = true
 	var world = preload("res://main.gd").new()
 	world.progress.save_path = "user://ci_patrol.json"
+	world.progress.state.reduced_motion = true
 	world.progress.state.village = true
 	world.progress.state.beacon = true
 	world.progress.recruit_nysera()
@@ -362,7 +364,7 @@ func test_traveler_gait() -> void:
 			for i in range(2):
 				var hip: Vector3 = visual.legs[i].global_position
 				var knee: Vector3 = visual.knees[i].global_position
-				var boot: Node3D = visual.slots.boots[i]
+				var boot: Node3D = visual.ankles[i]
 				var foot := boot.global_position
 				check(absf(hip.distance_to(knee)-visual.BONE) < 0.0001 and absf(knee.distance_to(foot)-visual.BONE) < 0.0001,"Traveler bone lengths")
 				check(boot.global_basis.y.is_equal_approx(Vector3.UP),"Level Traveler boots")
@@ -380,7 +382,7 @@ func test_traveler_gait() -> void:
 	visual.animate_motion(Vector3.ZERO,0.016)
 	check(before.distance_to(visual.ankles[0].global_position) < 0.05,"Bounded stop transition")
 	for frame in range(12): visual.animate_motion(Vector3.ZERO,0.016)
-	for boot in visual.slots.boots:
+	for boot in visual.ankles:
 		check(absf(boot.global_position.y-visual.SOLE) < 0.0001,"Both feet grounded at rest")
 	astral.reduced_motion = true
 	visual.animate_motion(Vector3.RIGHT,0.1)
@@ -394,12 +396,13 @@ func test_chapter() -> void:
 	astral.reduced_motion = true
 	var world = preload("res://main.gd").new()
 	world.progress.save_path = "user://chapter_%d.json" % Time.get_ticks_usec()
+	world.progress.state.reduced_motion = true
 	root.add_child(world)
 	var p = world.progress
-	world.hero.position = Vector3(3,0,2)
+	world.hero.position = world.field.point("beacon")
 	world.interaction()
-	check(p.state.beacon and world.nysera.visible,"Beacon reveals Nysera")
-	world.hero.position = Vector3(7,0,5)
+	check(p.state.beacon and world.field.nysera.visible,"Beacon reveals Nysera")
+	world.hero.position = world.field.point("stranger")
 	world.interaction()
 	world.interaction()
 	for turn in range(12):
@@ -409,10 +412,10 @@ func test_chapter() -> void:
 	await process_frame
 	world.interaction()
 	check(p.state.village and p.state.rescued,"Rescue unlocks Emberfall")
-	world.hero.position = world.Chapter.COURIER
+	world.hero.position = world.field.point("courier")
 	world.interaction()
 	check(world.Chapter.stage(p.state) == 4,"Courier unlocks relay")
-	world.hero.position = world.Chapter.RELAY
+	world.hero.position = world.field.point("gate")
 	world.interaction()
 	for turn in range(16):
 		if not world.battle.active: break
@@ -434,7 +437,7 @@ func test_chapter() -> void:
 	var loaded := Progress.new()
 	loaded.save_path = p.save_path
 	check(loaded.load_game() and world.Chapter.stage(loaded.state) == 5,"Recorder survives reload")
-	world.hero.position = world.Chapter.COURIER
+	world.hero.position = world.field.point("courier")
 	world.interaction()
 	world.interaction()
 	check(loaded.load_game() and world.Chapter.stage(loaded.state) == 6,"Chapter completion persists")
@@ -502,3 +505,34 @@ func test_target_switch() -> void:
 		check(battle.arena.fighters[id].position == battle.arena.positions[id],"Fighters return home")
 	battle.free()
 	astral.reduced_motion = previous
+
+func test_field_and_flask() -> void:
+	var world = preload("res://main.gd").new()
+	var p = world.progress
+	p.save_path = "user://field_%d.json" % Time.get_ticks_usec()
+	p.state.reduced_motion = true
+	root.add_child(world)
+	for id in ["engine","beacon","stranger"]:
+		var point: Vector3 = world.field.point(id)
+		check(world.field.limit(point).distance_to(point)<0.001,"Accessible "+id)
+		var tap: Vector2 = world.field.screen(world.Map.POINTS[id])
+		check(world.field.from_screen(tap).distance_to(point)<0.001,"Map projection "+id)
+	world.visit("engine")
+	for frame in range(120): world._physics_process(1.0/60.0)
+	check(p.state.salvaged and p.state.inventory.flask == 2 and not p.salvage(),"Tap to salvage once")
+	world.start_encounter(false)
+	var fight: Battle = world.battle
+	fight.take_turn("Flask")
+	check(fight.cursor == 0 and p.state.inventory.flask == 2,"Do not consume at full HP")
+	fight.party[0].hp = 48
+	fight.take_turn("Flask")
+	check(fight.cursor == 1 and fight.party[0].hp == 55 and fight.party[0].focus == 1,"Healing uses turn, caps HP, preserves focus")
+	check(p.load_game() and p.state.inventory.flask == 1,"Persist flask consumption")
+	p.state.farm_owned = true
+	p.state.inventory.sungrain = 2
+	p.cook()
+	p.cook()
+	check(p.state.inventory.flask == 2 and p.state.inventory.sungrain == 0,"Two Sungrain per flask")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
+	world.queue_free()
+	await process_frame

@@ -1,4 +1,11 @@
 extends RefCounted
+const DISPLAY = preload("res://art/fonts/Cinzel.ttf")
+const BODY = preload("res://art/fonts/Lato-Regular.ttf")
+const INK := Color("#0a1424ee")
+const LINE := Color("#bb935b")
+const GOLD := Color("#ffdb96")
+const MINT := Color("#9ff1e0")
+
 static var reduced_motion := false
 static func frame(fill: Color, edge: Color, width: int = 1) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -15,6 +22,7 @@ static func frame(fill: Color, edge: Color, width: int = 1) -> StyleBoxFlat:
 	return s
 static func make_theme() -> Theme:
 	var t := Theme.new()
+	t.default_font = BODY
 	t.default_font_size = 22
 	t.set_color("font_color","Label",Color("#e9e6da"))
 	t.set_stylebox("panel","PanelContainer",frame(Color("#0b1528f5"),Color("#ac9160"),2))
@@ -46,6 +54,7 @@ static func reveal(panel: Control) -> void:
 static func heading(value: String) -> Label:
 	var label := Label.new()
 	label.text = value
+	label.add_theme_font_override("font",DISPLAY)
 	label.add_theme_font_size_override("font_size",28)
 	label.add_theme_color_override("font_color",Color("#f2ce88"))
 	return label
@@ -80,3 +89,51 @@ static func accent(button: Button, color: Color) -> void:
 		var style := frame(Color("#15263c").lerp(color,0.22),color,2)
 		style.border_width_left = 5
 		button.add_theme_stylebox_override(state,style)
+
+static func label(value: String, font_size := 21, color := Color("#e9e6da")) -> Label:
+	var result := Label.new()
+	result.text = value
+	result.add_theme_font_size_override("font_size",font_size)
+	result.add_theme_color_override("font_color",color)
+	return result
+
+static func action(parent: Control, title: String, callback: Callable, width := 155.0, height := 60.0) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.custom_minimum_size = Vector2(width,height)
+	button.pressed.connect(callback)
+	wire_button(button)
+	parent.add_child(button)
+	return button
+
+static func region(sheet: Texture2D, rect: Rect2) -> AtlasTexture:
+	var icon := AtlasTexture.new()
+	icon.atlas = sheet
+	icon.region = rect
+	icon.filter_clip = true
+	return icon
+
+static func supply(id: String) -> AtlasTexture:
+	var offset: Vector2 = {"flask":Vector2.ZERO,"beacon":Vector2.RIGHT,"sungrain":Vector2.DOWN,"moonroot":Vector2.ONE}[id]
+	return region(preload("res://art/fields/supplies.png"),Rect2(offset*627,Vector2(627,627)))
+
+static func image_panel(parent: Control, size: Vector2) -> TextureRect:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel",frame(Color("#152942"),Color("#526579")))
+	panel.custom_minimum_size = size
+	parent.add_child(panel)
+	var art := TextureRect.new()
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	panel.add_child(art)
+	return art
+
+static func heading_row(parent: Container, title: String, close: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var text := heading(title)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(text)
+	action(row,"Return",close,148,57)
+	return row

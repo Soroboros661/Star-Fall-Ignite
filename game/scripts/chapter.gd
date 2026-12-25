@@ -1,15 +1,13 @@
 extends RefCounted
 
-const COURIER := Vector3(6,0,-4)
-const RELAY := Vector3(3,0,-5)
 const STEPS := [
-	["Recover the distress beacon",Vector3(3,0,2)],
-	["Find Nysera",Vector3(7,0,5)],
-	["Travel with Nysera to Emberfall",Vector3(7,0,5)],
-	["Meet the Queen’s courier",COURIER],
-	["Disable the relay guardian",RELAY],
-	["Deliver the flight recorder",COURIER],
-	["Chapter complete • Explore Emberfall",Vector3(10,0,-1)]
+	["Recover the distress beacon","beacon"],
+	["Find the survivor","stranger"],
+	["Travel with Nysera","stranger"],
+	["Meet the Queen’s courier","courier"],
+	["Disable the relay guardian","gate"],
+	["Deliver the flight recorder","courier"],
+	["Explore Emberfall",""]
 ]
 
 static func stage(state: Dictionary) -> int:

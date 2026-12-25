@@ -23,6 +23,9 @@ var current_action := ""
 var round_number := 1
 var selected := 0
 var targets: HBoxContainer
+var inventory: Progress
+var flask: Button
+const Progress = preload("res://scripts/progress.gd")
 
 func choose_target(index: int) -> void:
 	if not active or combo_busy or index < 0 or index >= enemies.size() or enemies[index].hp <= 0: return
@@ -45,7 +48,8 @@ func sync_targets() -> void:
 
 func pulse_due() -> bool:
 	return enemies[0].get("guardian",false) and round_number%2 == 0
-func begin(members: Array[Dictionary], opponents: Array[Dictionary]) -> void:
+func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: Progress = null) -> void:
+	inventory = supplies
 	round_number = 1
 	party = members.slice(0, MAX_PARTY).duplicate(true)
 	enemies = opponents.duplicate(true)
@@ -117,6 +121,11 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary]) -> void:
 		actions.add_child(b)
 		Astral.wire_button(b)
 		b.pressed.connect(take_turn.bind(action))
+	if inventory and inventory.state.inventory.get("flask",0) > 0:
+		for button in actions.get_children(): button.custom_minimum_size.x = 153
+		flask = Astral.action(actions,"",take_turn.bind("Flask"),153,80)
+		flask.add_theme_font_size_override("font_size",18)
+		Astral.accent(flask,Color("#ffac93"))
 	actions.get_child(0).grab_focus()
 	Astral.reveal(panel)
 	refresh("The relay awakens." if enemies[0].get("guardian",false) else "The hunters block your escape.")
@@ -142,6 +151,9 @@ func refresh(message: String) -> void:
 		var focus := int(party[cursor]["focus"])
 		actions.modulate.a = 0.6 if combo_busy else 1.0
 		actions.get_child(1).disabled = focus == 0
+		if flask:
+			flask.text = "FLASK   ×%d\n+20 HP" % inventory.state.inventory.flask
+			flask.disabled = inventory.state.inventory.flask <= 0 or party[cursor].hp >= party[cursor].max_hp
 		var power := int(party[cursor].attack)
 		actions.get_child(0).text = "ATTACK   %d\n+1 Focus" % power
 		actions.get_child(1).text = "SKILL   %d\n−1 Focus" % (power+5)
@@ -171,17 +183,25 @@ func take_turn(action: String) -> void:
 	var target := live_target()
 	if target < 0: return
 	var actor := party[cursor]
-	if action not in ["Attack","Skill","Guard"]: return
+	if action not in ["Attack","Skill","Guard","Flask"]: return
+	if action == "Flask":
+		if not flask or actor.hp >= actor.max_hp or not inventory.spend_flask(): return
 	if action == "Skill" and actor["focus"] == 0: return
 	var timed: bool = not Astral.reduced_motion and not (actor.name == "Nysera" and action == "Attack")
 	combo_busy = not Astral.reduced_motion
-	actor["focus"] = mini(2,int(actor["focus"]) + (-1 if action == "Skill" else 1))
+	if action != "Flask": actor["focus"] = mini(2,int(actor["focus"]) + (-1 if action == "Skill" else 1))
 	var message := str(actor["name"]) + " uses " + action
 	current_action = message
 	if combo_busy: refresh(message)
-	arena.strike(actor.name,action,enemies[target].name)
+	if action != "Flask": arena.strike(actor.name,action,enemies[target].name)
 	action_performed.emit(str(actor["name"]),action)
-	if action == "Guard":
+	if action == "Flask":
+		var restored := mini(20,actor.max_hp-actor.hp)
+		actor.hp += restored
+		arena.recover(actor.name,restored)
+		message = "%s recovered %d HP." % [actor.name,restored]
+		refresh(message)
+	elif action == "Guard":
 		actor["guard"] = true
 		combat_event.emit(str(actor["name"]),action,str(actor["name"]),0)
 	else:

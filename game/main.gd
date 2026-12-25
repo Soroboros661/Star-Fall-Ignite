@@ -1,290 +1,331 @@
 extends Node3D
+
 const Chapter = preload("res://scripts/chapter.gd")
-const Site = preload("res://scripts/landing_site.gd")
-var objective: Label
-var marker: MeshInstance3D
-var guardian: Node3D
-var hero: CharacterBody3D
-var camera: Camera3D
-var status: Label
-var touch := Vector2.ZERO
-var beacon: MeshInstance3D
-var activated := false
-var outfit := 0
+const Map = preload("res://scripts/field_map.gd")
+const Hud = preload("res://scripts/field_hud.gd")
 const Visual = preload("res://scripts/character_visual.gd")
-var visual: Node3D
-var nysera: Sprite3D
-var portrait: NyseraPortrait
-var previous_motion_speed := 0.0
 const NyseraPortrait = preload("res://scripts/nysera_portrait.gd")
-var met_nysera := false
-var interaction_held := false
 const Battle = preload("res://scripts/battle.gd")
-var battle: Control
-var rescued := false
-var ui_layer: CanvasLayer
 const Progress = preload("res://scripts/progress.gd")
-var progress = Progress.new()
+const Astral = preload("res://scripts/astral_ui.gd")
+const Emberfall = preload("res://scripts/emberfall.gd")
+const Inspection = preload("res://scripts/inspection.gd")
+
+const SPEED := 4.25
+const REACH := 1.65
+var field := Map.new()
+var hud := Hud.new()
+var hero := CharacterBody3D.new()
+var visual := Visual.new()
+var progress := Progress.new()
+var portrait := NyseraPortrait.new()
+var status: Label
+var ui_root := Control.new()
 var inventory_panel: PanelContainer
 var inventory_text: Label
-const Astral = preload("res://scripts/astral_ui.gd")
-var ui_root: Control
-const Emberfall = preload("res://scripts/emberfall.gd")
 var village_panel: PanelContainer
-var village_root: Node3D
-var crop_root: Node3D
-var interior: Node3D
-var crop_signature := ""
-const Inspection = preload("res://scripts/inspection.gd")
 var inspection: PanelContainer
+var journal: PanelContainer
+var battle: Control
+var activated := false
+var rescued := false
+var met_nysera := false
+var outfit := 0
+var previous_motion_speed := 0.0
+var interaction_held := false
+var destination := Vector3.ZERO
+var destination_id := ""
+var walking := false
 
-func box(parent: Node3D, pos: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
-	var mesh := MeshInstance3D.new()
-	var shape := BoxMesh.new()
-	shape.size = dimensions
-	mesh.mesh = shape
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mesh.material_override = mat
-	parent.add_child(mesh)
-	mesh.position = pos
-	return mesh
-
-func _ready():
+func _ready() -> void:
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("#263b50")
+	env.environment.background_color = Color("#111729")
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color("#aabbe9")
-	env.environment.ambient_light_energy = 0.65
+	env.environment.ambient_light_color = Color("#c1d2ff")
+	env.environment.ambient_light_energy = 0.8
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	add_child(sun)
-	sun.shadow_enabled = true
-	sun.light_color = Color("#ffdeb7")
-	sun.light_energy = 0.78
-	sun.rotation_degrees = Vector3(-55, -35, 0)
-	box(self, Vector3(0,-0.25,0), Vector3(30,0.5,30), Color("#394d46"))
-	var site := Site.new()
-	add_child(site)
-	marker = site.shape(Vector3.ZERO,0.0,0.28,0.52,"ffd887",4)
-	marker.material_override = StandardMaterial3D.new()
-	marker.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	marker.material_override.albedo_color = Color("#ffd887")
-	hero = CharacterBody3D.new()
+	sun.light_color = Color("#ffdfbf")
+	sun.light_energy = 1.0
+	sun.rotation_degrees = Vector3(-45,20,0)
+	add_child(field)
 	add_child(hero)
-	visual = Visual.new()
 	hero.add_child(visual)
-	var collider := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.3
-	capsule.height = 1.8
-	collider.shape = capsule
-	hero.add_child(collider)
-	collider.position.y = 0.9
-	beacon = box(self, Vector3(3,0.7,2), Vector3(0.7,1.4,0.7), Color.CYAN)
-	var wreck := StaticBody3D.new()
-	add_child(wreck)
-	wreck.position = Vector3(-5,1,3)
-	box(wreck, Vector3.ZERO, Vector3(6,2,3), Color("#727e90"))
-	var wreck_collision := CollisionShape3D.new()
-	var wreck_shape := BoxShape3D.new()
-	wreck_shape.size = Vector3(6,2,3)
-	wreck_collision.shape = wreck_shape
-	wreck.add_child(wreck_collision)
-	nysera = Sprite3D.new()
-	var production_art := load("res://art/nysera/0_neutral_full.png") as Texture2D
-	nysera.texture = production_art if production_art != null else preload("res://art/nysera_concept.svg")
-	nysera.pixel_size = 1.8 / float(nysera.texture.get_height())
-	nysera.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(nysera)
-	nysera.position = Vector3(7,1,5)
-	nysera.visible = false
-	camera = Camera3D.new()
-	add_child(camera)
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 12
-	camera.current = true
+	field.shadow(hero,1.15)
 	var ui := CanvasLayer.new()
-	ui_layer = ui
 	add_child(ui)
-	ui_root = Control.new()
 	ui.add_child(ui_root)
 	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.theme = Astral.make_theme()
-	var hud := PanelContainer.new()
+	hud.field = field
 	ui_root.add_child(hud)
-	hud.position = Vector2(24,20)
-	var hud_layout := VBoxContainer.new()
-	hud.add_child(hud_layout)
-	objective = Astral.heading("I   /   BROKEN HORIZON")
-	hud_layout.add_child(objective)
-	status = Label.new()
-	status.custom_minimum_size.x = 780
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hud_layout.add_child(status)
-	portrait = NyseraPortrait.new()
-	portrait.position = Vector2(950,100)
-	portrait.size = Vector2(310,400)
+	hud.tapped.connect(on_field_tap)
+	hud.requested.connect(interaction)
+	hud.guide.connect(follow_goal)
+	hud.bag.connect(toggle_inventory)
+	hud.dress.connect(open_inspection)
+	hud.options.connect(open_journal)
+	status = hud.status
+	portrait.position = Vector2(960,137)
+	portrait.size = Vector2(300,400)
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(portrait)
 	portrait.hide()
-	status.text = "Your ship fell out of orbit. A distress signal pulses beyond the wreck."
 	progress.load_game()
-	activated = progress.state["beacon"]
-	rescued = progress.state["rescued"]
-	nysera.visible = activated
-	visual.equip(1 if progress.state["weapon"] in ["hunter_blade","starblade"] else 0)
-	if rescued: status.text = "Nysera has joined. Progress restored."
-	elif activated: status.text = "Beacon recovered. Find Nysera."
-	var controls := HBoxContainer.new()
-	ui_root.add_child(controls)
-	controls.position = Vector2(24,600)
-	for pair in [["Left",Vector2(-1,0)],["Up",Vector2(0,-1)],["Down",Vector2(0,1)],["Right",Vector2(1,0)]]:
-		var b := Button.new()
-		b.text = pair[0]
-		b.custom_minimum_size = Vector2(100,80)
-		controls.add_child(b)
-		var direction: Vector2 = pair[1]
-		b.button_down.connect(func(): touch = direction)
-		b.button_up.connect(func(): touch = Vector2.ZERO)
-	var interact := Button.new()
-	interact.text = "Interact"
-	interact.custom_minimum_size = Vector2(130,80)
-	controls.add_child(interact)
-	interact.pressed.connect(interaction)
-	var wardrobe := Button.new()
-	wardrobe.text = "Outfit"
-	wardrobe.custom_minimum_size = Vector2(120,80)
-	controls.add_child(wardrobe)
-	wardrobe.pressed.connect(open_inspection)
-	var bag := Button.new()
-	bag.text = "Inventory"
-	bag.custom_minimum_size = Vector2(130,80)
-	controls.add_child(bag)
-	bag.pressed.connect(toggle_inventory)
-	Astral.accent(interact,Color("#f8cd83"))
-	for child in controls.get_children():
-		Astral.wire_button(child)
-	var motion := Button.new()
-	motion.text = "Motion: On"
-	controls.add_child(motion)
-	motion.pressed.connect(func():
-		Astral.reduced_motion = not Astral.reduced_motion
-		motion.text = "Motion: Off" if Astral.reduced_motion else "Motion: On")
-	Astral.wire_button(motion)
-	Astral.stagger(controls)
-	visual.apply_cosmetics(progress.state["wardrobe"],progress.state["dyes"],progress.DYES)
-	if progress.state["village"]: enter_village()
+	activated = progress.state.beacon
+	rescued = progress.state.rescued
+	Astral.reduced_motion = progress.state.reduced_motion
+	outfit = 1 if progress.state.weapon in ["hunter_blade","starblade"] else 0
+	visual.equip(outfit)
+	visual.apply_cosmetics(progress.state.wardrobe,progress.state.dyes,progress.DYES)
+	if progress.state.village:
+		enter_village()
+	else:
+		place(Map.SPAWN[Map.Zone.IMPACT])
+		status.text = "Your ship fell out of orbit. Tap the beacon to follow the signal, or drag the compass to walk."
+		if rescued: status.text = "Nysera is ready to guide you to Emberfall."
+		elif activated: status.text = "The beacon picked up a voice beyond the wreck."
+	update_objective()
+
+func blocked() -> bool:
+	return is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection) or is_instance_valid(journal)
+
+func place(at: Vector2) -> void:
+	stop_walk()
+	hero.position = field.limit(field.ground(at))
+	hero.velocity = Vector3.ZERO
+	visual.animate_motion(Vector3.ZERO,0.0)
+	field.follow(hero.position)
+	previous_motion_speed = 0.0
+	portrait.hide()
 	update_objective()
 
 func update_objective() -> void:
 	var stage := Chapter.stage(progress.state)
 	var step: Array = Chapter.STEPS[stage]
-	marker.visible = stage < 6 and not is_instance_valid(interior) and not is_instance_valid(battle)
-	marker.position = step[1]+Vector3.UP*2.55
-	var offset: Vector3 = step[1]-hero.position
-	var angle := atan2(offset.z+offset.x,offset.x-offset.z)
-	var arrow: String = ["→","↘","↓","↙","←","↖","↑","↗"][posmod(roundi(angle*4/PI),8)]
-	var hint := "Interact" if offset.length() < 1.8 else "%s  %d m" % [arrow,ceili(offset.length())]
-	if stage == 6: hint = "Free roam"
-	if is_instance_valid(interior): hint = "Exit south"
-	objective.text = "I   /   BROKEN HORIZON     •     %s    %s" % [step[0],hint]
-	beacon.visible = not activated
-	if is_instance_valid(guardian): guardian.visible = not progress.state.recorder
+	hud.active_points.clear()
+	hud.goal = step[1]
+	match field.zone:
+		Map.Zone.IMPACT:
+			field.nysera.visible = activated
+			hud.active_points.append("stranger" if activated else "beacon")
+			if not progress.state.salvaged: hud.active_points.append("engine")
+		Map.Zone.VILLAGE:
+			hud.active_points.append_array(["courier","cottage","market","companion","garden"])
+			field.guardian.visible = stage == 4
+			if field.guardian.visible: hud.active_points.append("gate")
+		Map.Zone.HOME:
+			hud.active_points.append_array(["door","bed","hearth"])
+			hud.goal = "door"
+	hud.area.text = Map.NAMES[field.zone]
+	hud.player = field.pixels(hero.position)
+	var label: String = "Return to Emberfall" if field.zone == Map.Zone.HOME else step[0]
+	if hud.goal != "":
+		var dist := hero.position.distance_to(field.point(hud.goal))
+		label += "   ·   %d m" % ceili(dist) if dist > REACH else "   ·   Here"
+	hud.objective.text = label
+	var nearby := closest()
+	if walking:
+		hud.use.text = "Stop walking"
+	elif nearby != "":
+		hud.use.text = verb(nearby)
+	else:
+		hud.use.text = "Follow trail" if hud.goal != "" else "Journal"
+
+func verb(id: String) -> String:
+	match id:
+		"stranger":
+			if rescued: return "To Emberfall"
+			return "Fight hunters" if met_nysera else "Talk"
+		"beacon": return "Recover"
+		"gate": return "Challenge"
+		"cottage": return "Enter home" if progress.state.farm_owned else "Buy home"
+		"bed": return "Rest"
+		"door": return "Leave"
+		"engine": return "Salvage"
+		"hearth": return "Cook"
+		"market": return "Trade"
+		"garden": return "Tend plots"
+		_: return "Talk"
+
+func closest() -> String:
+	var radius := REACH
+	var found := ""
+	for id in hud.active_points:
+		var distance := hero.position.distance_to(field.point(id))
+		if distance <= radius:
+			found = id
+			radius = distance
+	return found
+
+func stop_walk() -> void:
+	walking = false
+	hud.travel_to = Vector2.ZERO
+	destination_id = ""
+
+func walk_to(where: Vector3, id := "") -> void:
+	if blocked(): return
+	destination = field.limit(where)
+	destination_id = id
+	walking = true
+	hud.travel_to = field.pixels(destination)
+
+func on_field_tap(pos: Vector2) -> void:
+	if blocked(): return
+	var id := hud.target_at(pos)
+	if id == "":
+		walk_to(field.from_screen(pos))
+	else:
+		visit(id)
+
+func visit(id: String) -> void:
+	if blocked() or not hud.active_points.has(id): return
+	stop_walk()
+	if hero.position.distance_to(field.point(id)) <= REACH:
+		use_point(id)
+	else:
+		walk_to(field.point(id),id)
+
+func follow_goal() -> void:
+	if blocked(): return
+	if hud.goal == "": open_journal()
+	else: visit(hud.goal)
+
+func interaction() -> void:
+	if blocked(): return
+	if walking:
+		stop_walk()
+		return
+	var id := closest()
+	if id == "": follow_goal()
+	else: use_point(id)
+
+func use_point(id: String) -> void:
+	match id:
+		"bed":
+			progress.rest()
+			status.text = "Rested until day %d. Watered crops have grown." % progress.state.day
+		"hearth":
+			status.text = progress.cook()
+		"door":
+			field.set_zone(Map.Zone.VILLAGE)
+			place(Map.POINTS.cottage+Vector2(0,64))
+			status.text = "Back in Emberfall. Tap the top left panel to find your next objective."
+		"courier":
+			if Chapter.report(progress):
+				status.text = "Chapter I complete. The missing villagers boarded your ship before launch. +50 XP, +30 credits, Royal Starblade."
+			elif progress.state.case_closed:
+				status.text = "Courier: The Queen has your evidence. Equip the Royal Starblade in your pack."
+			else:
+				progress.state.commission = true
+				progress.save_game()
+				status.text = "Courier: Someone cut your engines. The guardian took your recorder. Guard both heroes when its core turns red."
+		"gate": start_encounter(false,true)
+		"cottage":
+			if progress.state.farm_owned: enter_home()
+			else: open_homestead()
+		"companion": open_homestead(Emberfall.Page.COMPANION)
+		"market": open_homestead(Emberfall.Page.MARKET)
+		"garden": open_homestead()
+		"stranger":
+			if rescued: enter_village()
+			elif met_nysera: start_encounter(false)
+			else:
+				met_nysera = true
+				portrait.show()
+				Astral.reveal(portrait)
+				status.text = "Nysera: Those hunters are after me. Please, draw their fire. I’ll take the scout."
+		"beacon":
+			activated = true
+			progress.state.beacon = true
+			progress.save_game()
+			status.text = "A woman’s voice breaks through the static. She’s on the eastern trail."
+		"engine":
+			if progress.salvage(): status.text = "You pry two healing flasks from the flight kit. Use them in battle to restore 20 HP."
+	update_objective()
+
+func enter_village() -> void:
+	if not progress.state.village:
+		progress.state.village = true
+		progress.save_game()
+	field.set_zone(Map.Zone.VILLAGE)
+	place(Map.SPAWN[Map.Zone.VILLAGE])
+	status.text = "The Queen’s courier has been asking about the crash."
+	if progress.state.case_closed: status.text = "Emberfall is safe. The patrol board, market and homestead are open."
+	elif progress.state.recorder: status.text = "The flight recorder is intact. Deliver it to the courier."
+	elif progress.state.commission: status.text = "The guardian waits by the north gate. Guard both heroes during Red Pulse."
+
+func enter_home() -> void:
+	if not progress.state.farm_owned: return
+	field.set_zone(Map.Zone.HOME)
+	place(Map.SPAWN[Map.Zone.HOME])
+	status.text = "Rest at the bed or brew a flask at the hearth with two Sungrain."
+
+func open_journal() -> void:
+	if blocked(): return
+	journal = PanelContainer.new()
+	ui_root.add_child(journal)
+	journal.position = Vector2(165,88)
+	var body := VBoxContainer.new()
+	journal.add_child(body)
+	body.add_child(Astral.heading("I   /   Broken Horizon"))
+	var chapter := Chapter.stage(progress.state)
+	for i in range(6):
+		var line := Label.new()
+		line.text = "%02d     %s" % [i+1,Chapter.STEPS[i][0] if i <= chapter else "—"]
+		line.modulate = Astral.GOLD if i == chapter else (Astral.MINT if i < chapter else Color("#8d97a8"))
+		body.add_child(line)
+	var row := HBoxContainer.new()
+	body.add_child(row)
+	for id in hud.active_points:
+		var b := Button.new()
+		b.text = Hud.TAGS[id]
+		b.custom_minimum_size = Vector2(139,62)
+		row.add_child(b)
+		b.pressed.connect(func():
+			journal.queue_free()
+			journal = null
+			visit(id))
+		Astral.wire_button(b)
+	var footer := HBoxContainer.new()
+	body.add_child(footer)
+	var motion := CheckButton.new()
+	motion.text = "Reduced motion"
+	motion.button_pressed = Astral.reduced_motion
+	motion.toggled.connect(func(enabled):
+		Astral.reduced_motion = enabled
+		progress.state.reduced_motion = enabled
+		progress.save_game())
+	footer.add_child(motion)
+	var close := Button.new()
+	close.text = "Return to field"
+	close.pressed.connect(journal.queue_free)
+	footer.add_child(close)
+	close.grab_focus()
+	Astral.reveal(journal)
 
 func open_inspection() -> void:
-	if is_instance_valid(inspection) or is_instance_valid(battle) or is_instance_valid(village_panel) or is_instance_valid(inventory_panel): return
+	if blocked(): return
 	inspection = Inspection.new()
 	ui_root.add_child(inspection)
 	inspection.position = Vector2(250,120)
 	inspection.begin(progress,visual)
 	Astral.reveal(inspection)
 
-func enter_village() -> void:
-	if is_instance_valid(village_root): return
-	progress.state["village"] = true
-	progress.save_game()
-	village_root = Node3D.new()
-	add_child(village_root)
-	for i in range(3):
-		var x := 9.0 + i * 3.0
-		box(village_root,Vector3(x,1,-8),Vector3(2.5,2,3),Color("#c9a87a"))
-		var roof := box(village_root,Vector3(x,2.2,-8),Vector3(2.8,0.4,3.3),Color("#824c3d"))
-		roof.rotation.z = 0.08
-	for i in range(4):
-		box(village_root,Vector3(8+i%2*2,0.08,-3-i/2*2),Vector3(1.6,0.16,1.6),Color("#69442c"))
-	box(village_root,Vector3(12,0.65,-3),Vector3(1.6,1.3,0.8),Color("#c99d55"))
-	var merchant := Visual.new()
-	village_root.add_child(merchant)
-	merchant.position = Vector3(12,0,-4)
-	var courier := Visual.new()
-	village_root.add_child(courier)
-	courier.position = Chapter.COURIER
-	courier.apply_cosmetics({},{"cloak":3,"torso":1},progress.DYES)
-	guardian = Node3D.new()
-	village_root.add_child(guardian)
-	guardian.position = Chapter.RELAY
-	box(guardian,Vector3.UP,Vector3(1.2,1.2,1.2),Color("#343451")).rotation.z = PI/4
-	box(guardian,Vector3(0,1,0.62),Vector3(0.9,0.16,0.12),Color("#ff6848"))
-	for side in [-1,1]:
-		box(guardian,Vector3(side,1,0),Vector3(0.25,1.8,0.4),Color("#d2a662"))
-	crop_root = Node3D.new()
-	village_root.add_child(crop_root)
-	nysera.position = Vector3(10,1,-1)
-	hero.position = Vector3(8,0,-1)
-	status.text = "EMBERFALL | Approach the gold merchant stall and interact."
-
-func refresh_crops() -> void:
-	if not is_instance_valid(crop_root): return
-	var signature := JSON.stringify(progress.state["plots"])
-	if signature == crop_signature: return
-	crop_signature = signature
-	for child in crop_root.get_children(): child.queue_free()
-	for i in range(4):
-		var p: Dictionary = progress.state["plots"][i]
-		if p.is_empty(): continue
-		var pos := Vector3(8+i%2*2,0.2,-3-i/2*2)
-		var h := 0.25 + int(p["growth"])*0.25
-		for j in range(3):
-			box(crop_root,pos+Vector3(j*0.35-0.35,h/2,0),Vector3(0.13,h,0.13),Color("#80b66e"))
-			if p.get("crop","sungrain") == "moonroot":
-				var plant := Sprite3D.new()
-				plant.texture = preload("res://art/moonroot.svg")
-				plant.pixel_size = h/128.0
-				plant.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-				crop_root.add_child(plant)
-				plant.position = pos+Vector3(j*0.35-0.35,h,0)
-			else: box(crop_root,pos+Vector3(j*0.35-0.35,h,0),Vector3(0.2,0.25,0.2),Color("#e5c46b"))
-
-func enter_home() -> void:
-	if not progress.state["farm_owned"]:
-		status.text = "Purchase the farmhouse from Mira first."
-		return
-	interior = Node3D.new()
-	add_child(interior)
-	village_root.hide()
-	nysera.hide()
-	box(interior,Vector3(0,0.02,0),Vector3(8,0.1,7),Color("#a27b59"))
-	box(interior,Vector3(0,1.2,-3.5),Vector3(8,2.4,0.2),Color("#e1c7a1"))
-	box(interior,Vector3(-4,1.2,0),Vector3(0.2,2.4,7),Color("#e1c7a1"))
-	box(interior,Vector3(-2,0.4,-2),Vector3(1.5,0.8,2.3),Color("#566e91"))
-	box(interior,Vector3(2,0.65,-2),Vector3(1.4,1.3,0.8),Color("#805438"))
-	hero.position = Vector3(0,0,2)
-	status.text = "FARMHOUSE | Interact near bed to rest; near entrance to leave."
-
-func open_homestead() -> void:
+func open_homestead(page := Emberfall.Page.GARDEN) -> void:
+	if blocked(): return
 	village_panel = Emberfall.new()
 	ui_root.add_child(village_panel)
-	village_panel.position = Vector2(310,70)
 	village_panel.patrol_requested.connect(start_encounter.bind(true))
-	village_panel.begin(progress)
+	village_panel.begin(progress,page)
 	Astral.reveal(village_panel)
 
 func toggle_inventory() -> void:
-	if is_instance_valid(battle) or is_instance_valid(inspection) or is_instance_valid(village_panel): return
+	if blocked() and not is_instance_valid(inventory_panel): return
 	if is_instance_valid(inventory_panel):
 		inventory_panel.queue_free()
 		inventory_panel = null
@@ -341,7 +382,8 @@ func equip_item(id: String) -> void:
 	if progress.equip_weapon(id):
 		inventory_text.text = progress.summary()
 		refresh_weapons(inventory_panel.get_node("Columns/Weapons"))
-		visual.equip(1 if id in ["hunter_blade","starblade"] else 0)
+		outfit = 1 if id in ["hunter_blade","starblade"] else 0
+		visual.equip(outfit)
 		visual.apply_cosmetics(progress.state["wardrobe"],progress.state["dyes"],progress.DYES)
 
 func change_outfit():
@@ -349,66 +391,25 @@ func change_outfit():
 	visual.equip(outfit)
 
 func _unhandled_input(event):
+	if event.is_action_pressed("ui_cancel"):
+		for panel in [journal,inventory_panel,inspection,village_panel]:
+			if is_instance_valid(panel):
+				panel.queue_free()
+				get_viewport().set_input_as_handled()
+				return
+		stop_walk()
+	if blocked(): return
+	if event.is_action_pressed("ui_accept") and event is InputEventKey and event.keycode == KEY_ENTER:
+		interaction()
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_J: open_journal()
+			KEY_I: toggle_inventory()
+			KEY_C: open_inspection()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
 		change_outfit()
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X:
 		change_outfit()
-
-func interaction():
-	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection): return
-	if is_instance_valid(interior):
-		if hero.position.distance_to(Vector3(-2,0,-2)) < 1.8:
-			progress.rest()
-			status.text = "Rested. Day %d." % progress.state["day"]
-		elif hero.position.z > 1.5:
-			interior.queue_free()
-			interior = null
-			village_root.show()
-			nysera.show()
-			hero.position = Vector3(9,0,-6)
-			status.text = "EMBERFALL | Welcome home."
-		return
-	if progress.state.village and hero.position.distance_to(Chapter.COURIER) < 1.8:
-		if Chapter.report(progress):
-			status.text = "CHAPTER I COMPLETE • The missing villagers boarded your ship before launch. The Queen summons you. +50 XP, +30 credits, Royal Starblade."
-		elif progress.state.case_closed:
-			status.text = "Courier: The Queen has your evidence. Equip the Royal Starblade in Inventory."
-		else:
-			progress.state.commission = true
-			progress.save_game()
-			status.text = "Courier: Your engines were sabotaged. The relay holds your flight recorder. Guard when its core glows red."
-		return
-	if Chapter.stage(progress.state) == 4 and hero.position.distance_to(Chapter.RELAY) < 1.8:
-		start_encounter(false,true)
-		return
-	if progress.state["village"] and hero.position.distance_to(Vector3(9,0,-7)) < 2.0:
-		enter_home()
-		return
-	if progress.state["village"] and hero.position.distance_to(Vector3(10,0,-1)) < 1.5:
-		status.text = "Nysera: I never expected to find peace here. Thank you."
-		open_homestead()
-		return
-	if progress.state["village"] and hero.position.distance_to(Vector3(12,0,-3)) < 2.5:
-		open_homestead()
-		return
-	if activated and not progress.state.village and hero.position.distance_to(Vector3(7,0,5)) < 2.0:
-		if rescued:
-			enter_village()
-			status.text = "EMBERFALL | Approach the gold merchant stall and interact."
-			return
-		if met_nysera:
-			start_encounter(false)
-			return
-		met_nysera = true
-		portrait.show()
-		Astral.reveal(portrait)
-		status.text = "Nysera: The hunters are close. Help me fight them. Interact again to begin."
-	elif not activated and hero.position.distance_to(Vector3(3,0,2)) < 2.0:
-		activated = true
-		progress.state["beacon"] = true
-		progress.save_game()
-		nysera.visible = true
-		status.text = "Beacon recovered. Investigate the silver-haired stranger to the southeast."
 
 func start_encounter(patrol: bool, boss := false) -> void:
 	portrait.hide()
@@ -429,7 +430,7 @@ func start_encounter(patrol: bool, boss := false) -> void:
 	battle.combat_event.connect(_on_combat_event)
 	battle.action_performed.connect(_on_combat_action)
 	portrait.clear_combat_motion()
-	battle.begin(members,opponents)
+	battle.begin(members,opponents,progress)
 	Astral.reveal(battle)
 func _on_combat_action(actor_name: String, action: String) -> void:
 	if actor_name == "Nysera" and action in ["Attack","Skill"]:
@@ -459,42 +460,46 @@ func encounter_result(victory: bool, patrol: bool, boss := false) -> void:
 	rescued = victory
 	if victory: progress.recruit_nysera()
 	status.text = "Nysera joins! +25 XP. Next destination: Emberfall." if victory else "The hunters remain. Interact with Nysera to retry."
-func _physics_process(delta):
-	refresh_crops()
-	update_objective()
-	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection):
+
+func _physics_process(delta: float) -> void:
+	hud.visible = not blocked()
+	if not hud.visible:
+		stop_walk()
 		hero.velocity = Vector3.ZERO
 		visual.animate_motion(Vector3.ZERO,delta)
-		update_portrait_motion(delta)
+		interaction_held = true
 		return
-	var d := touch
+	var d := hud.stick
 	d.x += float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	d.y += float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 	var pressed := Input.is_physical_key_pressed(KEY_SPACE)
 	if Input.get_connected_joypads().size() > 0:
 		var pad := Input.get_connected_joypads()[0]
-		d += Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X),Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
-		pressed = pressed or Input.is_joy_button_pressed(pad, JOY_BUTTON_A)
+		d += Vector2(Input.get_joy_axis(pad,JOY_AXIS_LEFT_X),Input.get_joy_axis(pad,JOY_AXIS_LEFT_Y))
+		pressed = pressed or Input.is_joy_button_pressed(pad,JOY_BUTTON_A)
 	if pressed and not interaction_held: interaction()
 	interaction_held = pressed
+	if blocked(): return
 	var start := hero.position
+	var finish_id := ""
 	if d.length() > 0.18:
-		d = d.limit_length()
-		hero.velocity = Vector3(d.x+d.y,0,d.y-d.x) * 3.0
-		hero.move_and_slide()
-		
-	else:
-		hero.velocity = Vector3.ZERO
-	if is_instance_valid(interior):
-		hero.position.x = clampf(hero.position.x,-3.7,3.7)
-		hero.position.z = clampf(hero.position.z,-3.2,3.2)
-	hero.position.x = clampf(hero.position.x,-14,14)
-	hero.position.z = clampf(hero.position.z,-14,14)
-	hero.velocity = (hero.position-start)/delta
+		stop_walk()
+		var dir := (Map.RIGHT*d.x+Map.FORWARD*d.y/Map.DEPTH).normalized()
+		hero.position = field.limit(start+dir*minf(1.0,d.length())*SPEED*delta)
+	elif walking:
+		var stop_at := 1.04 if destination_id != "" else 0.0
+		var distance := maxf(0.0,start.distance_to(destination)-stop_at)
+		hero.position = start.move_toward(destination,minf(distance,SPEED*delta))
+		if distance <= SPEED*delta:
+			finish_id = destination_id
+			stop_walk()
+	hero.velocity = (hero.position-start)/maxf(delta,0.00001)
 	visual.animate_motion(hero.velocity,delta)
+	field.follow(hero.position)
+	if portrait.visible and closest() != "stranger": portrait.hide()
 	update_portrait_motion(delta)
-	camera.position = hero.position + Vector3(8,10,8)
-	camera.look_at(hero.position)
+	if finish_id != "": use_point(finish_id)
+	update_objective()
 
 func update_portrait_motion(delta: float) -> void:
 	var current_speed := hero.velocity.length()

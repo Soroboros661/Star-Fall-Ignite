@@ -4,8 +4,8 @@ var save_path := PATH
 const DYES := ["#394963","#883d56","#397d78","#c4a66b","#ded8e9"]
 const SLOTS := ["torso","legs","boots","gloves","cloak","weapon"]
 const CROPS := {"sungrain":{"seed":"grain_seed","days":2,"buy":3,"sell":8},"moonroot":{"seed":"moon_seed","days":3,"buy":5,"sell":12}}
-const ITEMS := {"starblade":{"name":"Royal Starblade","attack":9},"moon_seed":{"name":"Moonroot Seed","attack":0},"moonroot":{"name":"Moonroot","attack":0},"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
-var state: Dictionary = {"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
+const ITEMS := {"flask":{"name":"Healing Flask","attack":0},"starblade":{"name":"Royal Starblade","attack":9},"moon_seed":{"name":"Moonroot Seed","attack":0},"moonroot":{"name":"Moonroot","attack":0},"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
+var state: Dictionary = {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
 func load_game() -> bool:
 	if not FileAccess.file_exists(save_path): return false
 	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
@@ -135,3 +135,26 @@ func relationship_stage() -> String:
 	if a >= 60: return "Close companion"
 	if a >= 25: return "Friend"
 	return "Acquaintance"
+
+func salvage() -> bool:
+	if state.salvaged: return false
+	state.salvaged = true
+	state.inventory.flask = int(state.inventory.get("flask",0))+2
+	save_game()
+	return true
+
+func cook() -> String:
+	if not state.farm_owned or int(state.inventory.get("sungrain",0)) < 2:
+		return "The recipe needs two Sungrain. Plant and water seeds at your garden."
+	state.inventory.sungrain -= 2
+	state.inventory.flask = int(state.inventory.get("flask",0))+1
+	save_game()
+	return "Brewed a healing flask. Use it in combat to recover 20 HP."
+
+func spend_flask() -> bool:
+	var count := int(state.inventory.get("flask",0))
+	if count <= 0: return false
+	state.inventory.flask = count-1
+	if save_game(): return true
+	state.inventory.flask = count
+	return false

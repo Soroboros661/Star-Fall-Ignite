@@ -6,73 +6,75 @@ var coat: Node3D
 var legs: Array[Node3D] = []
 const Astral = preload("res://scripts/astral_ui.gd")
 const BONE := 0.38
-const HIP_HEIGHT := 0.82
+const HIP_HEIGHT := 0.873
 const SOLE := 0.12
 const STEP := 0.52
 var knees: Array[Node3D] = []
 var ankles: Array[Node3D] = []
 var phase := PI/2.0
 var travel := 0.0
-var foot_targets := [Vector2.ZERO,Vector2.ZERO]
+var foot_targets: Array[Vector2] = [Vector2.ZERO,Vector2.ZERO]
 var slots: Dictionary = {}
 var arms: Array[Node3D] = []
 var hair: Node3D
-func piece(parent: Node3D, pos: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	m.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	m.material_override = mat
-	parent.add_child(m)
-	m.position = pos
-	return m
+const Model = preload("res://scripts/traveler_mesh.gd")
+var upper := Node3D.new()
+var elbows: Array[Node3D] = []
+var breath := 0.0
+
+func pivot(parent: Node3D, at: Vector3) -> Node3D:
+	var joint := Node3D.new()
+	parent.add_child(joint)
+	joint.position = at
+	return joint
+
 func _ready() -> void:
-	torso = piece(self, Vector3(0,1.1,0), Vector3(0.48,0.55,0.28), Color("#394963"))
-	piece(self, Vector3(0,1.55,0), Vector3(0.32,0.36,0.3), Color("#e5bda2"))
+	add_child(upper)
+	upper.position = Vector3.UP*1.15
+	torso = Model.part(upper,"armor",Color("#ede3ce"))
+	var head := pivot(upper,Vector3(0,0.437,0.016))
+	Model.part(head,"face")
 	hair = Spring.new()
-	add_child(hair)
-	hair.position = Vector3(0,1.73,0)
-	piece(hair,Vector3.ZERO,Vector3(0.34,0.12,0.32),Color("#483a35"))
+	head.add_child(hair)
+	Model.part(hair,"hair")
 	slots = {"torso":[torso],"legs":[],"boots":[],"gloves":[]}
+	var gaiters: Array[MeshInstance3D] = []
 	for side in [-1,1]:
-		var pivot := Node3D.new()
-		add_child(pivot)
-		pivot.position = Vector3(side*0.13,HIP_HEIGHT,0)
-		var knee := Node3D.new()
-		pivot.add_child(knee)
-		knee.position.y = -BONE
+		var hip := pivot(self,Vector3(side*0.121,HIP_HEIGHT,0))
+		var knee := pivot(hip,Vector3.DOWN*BONE)
+		var ankle := pivot(knee,Vector3.DOWN*BONE)
+		legs.append(hip)
 		knees.append(knee)
-		var ankle := Node3D.new()
-		knee.add_child(ankle)
-		ankle.position.y = -BONE
 		ankles.append(ankle)
-		for bone in [pivot,knee]:
-			slots["legs"].append(piece(bone,Vector3.DOWN*BONE*0.5,Vector3(0.2,BONE+0.02,0.23),Color("#293249")))
-		slots["boots"].append(piece(ankle,Vector3.ZERO,Vector3(0.22,SOLE*2.0,0.32),Color("#202737")))
-		legs.append(pivot)
-		var arm := Node3D.new()
-		add_child(arm)
-		arm.position = Vector3(side*0.32,1.35,0)
+		slots.legs.append(Model.part(hip,"trouser",Color("#234255"),side))
+		slots.boots.append(Model.part(ankle,"shoe",Color("#59372c")))
+		gaiters.append(Model.part(knee,"shin",Color("#513539")))
+		var arm := pivot(upper,Vector3(side*0.262,0.152,0))
 		arms.append(arm)
-		piece(arm,Vector3(0,-0.18,0),Vector3(0.16,0.36,0.2),Color("#647c91"))
-		slots["gloves"].append(piece(arm,Vector3(0,-0.43,0),Vector3(0.17,0.18,0.2),Color("#293249")))
+		slots.torso.append(Model.part(arm,"sleeve",Color("#254b56"),side))
+		var elbow := pivot(arm,Vector3(0,-0.284,0))
+		elbows.append(elbow)
+		slots.gloves.append(Model.part(elbow,"bracer",Color("#285163"),side))
+	slots.boots.append_array(gaiters)
 	coat = Spring.new()
-	add_child(coat)
-	coat.position = Vector3(0,1.3,0.18)
-	slots["cloak"] = [piece(coat,Vector3(0,-0.35,0),Vector3(0.45,0.7,0.07),Color("#455c87"))]
-	weapon = piece(self,Vector3(0.48,0.9,0),Vector3(0.09,1.25,0.1),Color("#a5e8ff"))
-	slots["weapon"] = [weapon]
+	upper.add_child(coat)
+	coat.position = Vector3(0,0.208,-0.101)
+	slots.cloak = [Model.part(coat,"mantle",Color("#efa227"))]
+	weapon = Model.part(upper,"sword",Color("#54dcf1"))
+	weapon.position = Vector3(-0.244,-0.204,-0.047)
+	weapon.quaternion = Quaternion(Vector3.UP,Vector3(-0.235,-0.54,-0.81).normalized())
+	slots.weapon = [weapon]
 	equip(0)
 	animate_motion(Vector3.ZERO,0.0)
+
 func equip(index: int) -> void:
-	var mat := torso.material_override as StandardMaterial3D
-	mat.albedo_color = Color("#485e9b") if index == 1 else Color("#394963")
+	torso.material_override.set_shader_parameter("dye",Color("#3f8da0") if index == 1 else Color("#ede3ce"))
 	weapon.visible = index == 1
-	coat.visible = index == 0
+	coat.visible = true
+
 func animate_motion(velocity: Vector3, delta: float) -> void:
 	var distance := velocity.length()*delta
+	breath = 0.0 if Astral.reduced_motion else fposmod(breath+delta*2.9,TAU)
 	if distance > 0.00001:
 		rotation.y = atan2(velocity.x,velocity.z)
 	var moving := distance > 0.00001 and not Astral.reduced_motion
@@ -101,14 +103,31 @@ func animate_motion(velocity: Vector3, delta: float) -> void:
 			if last.y == 0.0 and absf(last.x) > delta*2.0:
 				target.y = 0.025
 		foot_targets[i] = target
-		solve_leg(i,target.x,target.y)
-	coat.drive(cos(phase) * 0.18 if moving else 0.0)
+	# Lower the pelvis only as far as needed to reach the planted ankles.
+	var height := HIP_HEIGHT
+	for target in foot_targets:
+		var reach := sqrt(pow(BONE*2.0-0.007,2.0) - target.x*target.x)
+		height = minf(height,SOLE+target.y+reach)
+	for i in range(legs.size()):
+		legs[i].position.y = height
+		solve_leg(i,foot_targets[i].x,foot_targets[i].y)
+	var swing := cos(phase) if moving else 0.0
+	upper.position.y = height+0.33+0.008*sin(breath)
+	upper.rotation = Vector3(0.10 if moving else 0.0,-0.105*swing,0.035*swing)
+	coat.rotation.x = lerpf(coat.rotation.x,0.35 if moving else 0.02,1.0-exp(-delta*10.0))
+	if Astral.reduced_motion:
+		hair.reset_motion()
+		coat.reset_motion()
+		coat.rotation.x = 0.0
+	coat.drive(swing*0.12)
 	hair.drive(cos(phase) * 0.08 if moving else 0.0)
 	for i in range(arms.size()):
-		arms[i].rotation.x = cos(phase+i*PI)*0.3 if moving else 0.0
+		arms[i].rotation.x = cos(phase+i*PI)*0.52 if moving else 0.075+0.04*sin(breath)
+		arms[i].rotation.z = (-1 if i == 0 else 1)*(0.14+0.013*sin(breath))
+		elbows[i].rotation.x = -0.82 if moving else -0.29
 
 func solve_leg(index: int, forward: float, lift: float) -> void:
-	var down := HIP_HEIGHT-SOLE-lift
+	var down: float = legs[index].position.y-SOLE-lift
 	var reach := Vector2(down,forward).length()
 	var bend := acos(clampf(reach/(2.0*BONE),0.0,1.0))
 	legs[index].rotation.x = -atan2(forward,down)-bend
@@ -122,4 +141,4 @@ func apply_cosmetics(variants: Dictionary, dyes: Dictionary, palette: Array) -> 
 				mesh.scale = Vector3(1.2,1.0,1.15) if int(variants[slot]) == 1 else Vector3.ONE
 			if dyes.has(slot):
 				var index := clampi(int(dyes[slot]),0,palette.size()-1)
-				mesh.material_override.albedo_color = Color(palette[index])
+				mesh.material_override.set_shader_parameter("dye",Color(palette[index]))

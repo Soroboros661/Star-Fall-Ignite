@@ -173,3 +173,18 @@ func burst(at: Vector2, tint: Color, shield: bool) -> void:
 	tween.tween_property(effect,"scale",Vector2.ONE,0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(effect,"modulate:a",0.0,0.32)
 	tween.tween_callback(effect.queue_free)
+
+func recover(id: String, amount: int) -> void:
+	var label := Astral.heading("+%d HP" % amount)
+	label.add_theme_color_override("font_color",Astral.MINT)
+	label.add_theme_constant_override("outline_size",6)
+	label.position = positions[id]+Vector2(-48,-248)
+	label.z_index = 3
+	add_child(label)
+	var tween := label.create_tween()
+	if not Astral.reduced_motion:
+		burst(positions[id]+Vector2(0,-125),Astral.MINT,true)
+		tween.tween_property(label,"position:y",label.position.y-48,0.5)
+	else:
+		tween.tween_interval(0.55)
+	tween.tween_callback(label.queue_free)
