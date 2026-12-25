@@ -25,6 +25,9 @@ var ui_root: Control
 const Emberfall = preload("res://scripts/emberfall.gd")
 var village_panel: PanelContainer
 var village_root: Node3D
+var crop_root: Node3D
+var interior: Node3D
+var crop_signature := ""
 
 func box(parent: Node3D, pos: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
@@ -170,8 +173,52 @@ func enter_village() -> void:
 	for i in range(4):
 		box(village_root,Vector3(8+i%2*2,0.08,-3-i/2*2),Vector3(1.6,0.16,1.6),Color("#69442c"))
 	box(village_root,Vector3(12,0.65,-3),Vector3(1.6,1.3,0.8),Color("#c99d55"))
+	var merchant := Visual.new()
+	village_root.add_child(merchant)
+	merchant.position = Vector3(12,0,-4)
+	crop_root = Node3D.new()
+	village_root.add_child(crop_root)
+	nysera.position = Vector3(10,1,-1)
 	hero.position = Vector3(8,0,-1)
 	status.text = "EMBERFALL | Approach the gold merchant stall and interact."
+
+func refresh_crops() -> void:
+	if not is_instance_valid(crop_root): return
+	var signature := JSON.stringify(progress.state["plots"])
+	if signature == crop_signature: return
+	crop_signature = signature
+	for child in crop_root.get_children(): child.queue_free()
+	for i in range(4):
+		var p: Dictionary = progress.state["plots"][i]
+		if p.is_empty(): continue
+		var pos := Vector3(8+i%2*2,0.2,-3-i/2*2)
+		var h := 0.25 + int(p["growth"])*0.25
+		for j in range(3):
+			box(crop_root,pos+Vector3(j*0.35-0.35,h/2,0),Vector3(0.13,h,0.13),Color("#80b66e"))
+			if p.get("crop","sungrain") == "moonroot":
+				var plant := Sprite3D.new()
+				plant.texture = preload("res://art/moonroot.svg")
+				plant.pixel_size = h/128.0
+				plant.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				crop_root.add_child(plant)
+				plant.position = pos+Vector3(j*0.35-0.35,h,0)
+			else: box(crop_root,pos+Vector3(j*0.35-0.35,h,0),Vector3(0.2,0.25,0.2),Color("#e5c46b"))
+
+func enter_home() -> void:
+	if not progress.state["farm_owned"]:
+		status.text = "Purchase the farmhouse from Mira first."
+		return
+	interior = Node3D.new()
+	add_child(interior)
+	village_root.hide()
+	nysera.hide()
+	box(interior,Vector3(0,0.02,0),Vector3(8,0.1,7),Color("#a27b59"))
+	box(interior,Vector3(0,1.2,-3.5),Vector3(8,2.4,0.2),Color("#e1c7a1"))
+	box(interior,Vector3(-4,1.2,0),Vector3(0.2,2.4,7),Color("#e1c7a1"))
+	box(interior,Vector3(-2,0.4,-2),Vector3(1.5,0.8,2.3),Color("#566e91"))
+	box(interior,Vector3(2,0.65,-2),Vector3(1.4,1.3,0.8),Color("#805438"))
+	hero.position = Vector3(0,0,2)
+	status.text = "FARMHOUSE | Interact near bed to rest; near entrance to leave."
 
 func open_homestead() -> void:
 	village_panel = Emberfall.new()
@@ -226,6 +273,25 @@ func _unhandled_input(event):
 
 func interaction():
 	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel): return
+	if is_instance_valid(interior):
+		if hero.position.distance_to(Vector3(-2,0,-2)) < 1.8:
+			progress.rest()
+			status.text = "Rested. Day %d." % progress.state["day"]
+		elif hero.position.z > 1.5:
+			interior.queue_free()
+			interior = null
+			village_root.show()
+			nysera.show()
+			hero.position = Vector3(9,0,-6)
+			status.text = "EMBERFALL | Welcome home."
+		return
+	if progress.state["village"] and hero.position.distance_to(Vector3(9,0,-7)) < 2.0:
+		enter_home()
+		return
+	if progress.state["village"] and hero.position.distance_to(Vector3(10,0,-1)) < 1.5:
+		status.text = "Nysera: I never expected to find peace here. Thank you."
+		open_homestead()
+		return
 	if progress.state["village"] and hero.position.distance_to(Vector3(12,0,-3)) < 2.5:
 		open_homestead()
 		return
@@ -239,7 +305,7 @@ func interaction():
 			return
 		met_nysera = true
 		portrait.show()
-	Astral.reveal(portrait)
+		Astral.reveal(portrait)
 		status.text = "Nysera: The hunters are close. Help me fight them. Interact again to begin."
 	elif not activated and hero.position.distance_to(Vector3(3,0,2)) < 2.0:
 		activated = true
@@ -265,6 +331,7 @@ func rescue_result(victory: bool) -> void:
 	battle = null
 	interaction_held = true
 func _physics_process(delta):
+	refresh_crops()
 	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel):
 		hero.velocity = Vector3.ZERO
 		visual.animate_motion(Vector3.ZERO,delta)
@@ -287,6 +354,9 @@ func _physics_process(delta):
 	else:
 		hero.velocity = Vector3.ZERO
 	visual.animate_motion(hero.velocity, delta)
+	if is_instance_valid(interior):
+		hero.position.x = clampf(hero.position.x,-3.7,3.7)
+		hero.position.z = clampf(hero.position.z,-3.2,3.2)
 	hero.position.x = clampf(hero.position.x,-14,14)
 	hero.position.z = clampf(hero.position.z,-14,14)
 	camera.position = hero.position + Vector3(8,10,8)
