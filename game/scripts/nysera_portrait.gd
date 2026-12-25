@@ -75,6 +75,8 @@ func _process(delta: float) -> void:
 	if Astral.reduced_motion:
 		for part in parts: part.rotation = 0.0; part.scale = Vector2.ONE
 		face.texture = EXPRESSIONS[expression]
+		swing = 0.0
+		speed = 0.0
 		body_offset = 0.0
 		body_velocity = 0.0
 		cloth_offset = 0.0
@@ -84,16 +86,11 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	face.texture = EXPRESSIONS["blink"] if fmod(elapsed,5.2) > 5.06 else EXPRESSIONS[expression]
-	var step := minf(delta,0.033)
-	speed += (sin(elapsed*1.6)*0.025*motion_strength-swing)*stiffness*step
-	speed *= exp(-damping*step)
-	swing += speed*step
-	body_velocity += (sin(elapsed*1.8)*0.006*body_motion-body_offset)*90.0*step
-	body_velocity *= exp(-15.0*step)
-	body_offset = clampf(body_offset+body_velocity*step,-0.008,0.008)
-	cloth_velocity += (sin(elapsed*1.3)*0.004-cloth_offset)*45.0*step
-	cloth_velocity *= exp(-9.0*step)
-	cloth_offset = clampf(cloth_offset+cloth_velocity*step,-0.006,0.006)
+	var remaining := clampf(delta,0.0,0.1)
+	while remaining > 0.000001:
+		var step := minf(remaining,1.0/120.0)
+		advance_springs(step)
+		remaining -= step
 	if raster_motion != null:
 		raster_motion.set_shader_parameter("hair_motion",swing*0.18)
 		raster_motion.set_shader_parameter("torso_motion",body_offset)
@@ -104,3 +101,14 @@ func _process(delta: float) -> void:
 	parts[2].scale.y += body_offset
 	parts[0].rotation = swing
 	parts[3].rotation = swing*0.4
+
+func advance_springs(step: float) -> void:
+	speed += (sin(elapsed*1.6)*0.025*motion_strength-swing)*stiffness*step
+	speed *= exp(-damping*step)
+	swing += speed*step
+	body_velocity += (sin(elapsed*1.8)*0.006*body_motion-body_offset)*90.0*step
+	body_velocity *= exp(-15.0*step)
+	body_offset = clampf(body_offset+body_velocity*step,-0.008,0.008)
+	cloth_velocity += (sin(elapsed*1.3)*0.004-cloth_offset)*45.0*step
+	cloth_velocity *= exp(-9.0*step)
+	cloth_offset = clampf(cloth_offset+cloth_velocity*step,-0.006,0.006)
