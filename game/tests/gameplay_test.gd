@@ -121,7 +121,13 @@ func test_rig() -> void:
 	offsets["head"] = "invalid"
 	check(not rig.configure(pivots,textures,offsets),"Reject malformed offset")
 	offsets["head"] = Vector2.ZERO
-	check(rig.configure(pivots,textures,offsets),"Reconfigure valid rig")
+	check(rig.configure(pivots,textures,offsets,{"hair":-3,"head":4}),"Reconfigure valid rig with depths")
+	var hair_sprite := rig.joints["hair"].get_child(0) as Sprite2D
+	var head_sprite := rig.joints["head"].get_child(0) as Sprite2D
+	check(hair_sprite.z_index == -3 and head_sprite.z_index == 4,"Apply independent sprite depths")
+	check(not hair_sprite.z_as_relative,"Depth does not inherit parent order")
+	check(not rig.configure(pivots,textures,offsets,{"head":"bad"}),"Reject malformed depth")
+	check(not rig.configure(pivots,textures,offsets,{"head":101}),"Reject excessive depth")
 	check(rig.get_child_count() == 1 and original_root.get_parent() == null,"Old hierarchy detached immediately")
 	check(rig.joints.size() == 17,"Reconfigured rig retains all joints")
 	rig.free()
