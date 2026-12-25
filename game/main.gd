@@ -20,6 +20,8 @@ const Progress = preload("res://scripts/progress.gd")
 var progress = Progress.new()
 var inventory_panel: PanelContainer
 var inventory_text: Label
+const Astral = preload("res://scripts/astral_ui.gd")
+var ui_root: Control
 
 func box(parent: Node3D, pos: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
@@ -82,9 +84,21 @@ func _ready():
 	var ui := CanvasLayer.new()
 	ui_layer = ui
 	add_child(ui)
+	ui_root = Control.new()
+	ui.add_child(ui_root)
+	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_root.theme = Astral.make_theme()
+	var hud := PanelContainer.new()
+	ui_root.add_child(hud)
+	hud.position = Vector2(24,20)
+	var hud_layout := VBoxContainer.new()
+	hud.add_child(hud_layout)
+	hud_layout.add_child(Astral.heading("STAR FALL  /  IGNITE"))
 	status = Label.new()
-	ui.add_child(status)
-	status.position = Vector2(24,24)
+	status.custom_minimum_size.x = 780
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hud_layout.add_child(status)
 	portrait = TextureRect.new()
 	portrait.texture = nysera.texture
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -92,11 +106,18 @@ func _ready():
 	portrait.position = Vector2(970,100)
 	portrait.size = Vector2(280,450)
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(portrait)
+	ui_root.add_child(portrait)
 	portrait.hide()
-	status.text = "STAR FALL: IGNITE | Approach the cyan distress beacon"
+	status.text = "BROKEN HORIZON  |  Recover the distress beacon"
+	progress.load_game()
+	activated = progress.state["beacon"]
+	rescued = progress.state["rescued"]
+	nysera.visible = activated
+	visual.equip(1 if progress.state["weapon"] == "hunter_blade" else 0)
+	if rescued: status.text = "Nysera has joined. Progress restored."
+	elif activated: status.text = "Beacon recovered. Find Nysera."
 	var controls := HBoxContainer.new()
-	ui.add_child(controls)
+	ui_root.add_child(controls)
 	controls.position = Vector2(24,600)
 	for pair in [["Left",Vector2(-1,0)],["Up",Vector2(0,-1)],["Down",Vector2(0,1)],["Right",Vector2(1,0)]]:
 		var b := Button.new()
@@ -121,6 +142,15 @@ func _ready():
 	bag.custom_minimum_size = Vector2(130,80)
 	controls.add_child(bag)
 	bag.pressed.connect(toggle_inventory)
+	for child in controls.get_children():
+		Astral.wire_button(child)
+	var motion := Button.new()
+	motion.text = "Motion: On"
+	controls.add_child(motion)
+	motion.pressed.connect(func():
+		Astral.reduced_motion = not Astral.reduced_motion
+		motion.text = "Motion: Off" if Astral.reduced_motion else "Motion: On")
+	Astral.wire_button(motion)
 
 func toggle_inventory() -> void:
 	if is_instance_valid(battle): return
@@ -129,10 +159,11 @@ func toggle_inventory() -> void:
 		inventory_panel = null
 		return
 	inventory_panel = PanelContainer.new()
-	ui_layer.add_child(inventory_panel)
+	ui_root.add_child(inventory_panel)
 	inventory_panel.position = Vector2(320,100)
 	var layout := VBoxContainer.new()
 	inventory_panel.add_child(layout)
+	layout.add_child(Astral.heading("FIELD INVENTORY  /  EQUIPMENT"))
 	inventory_text = Label.new()
 	inventory_text.custom_minimum_size = Vector2(420,150)
 	layout.add_child(inventory_text)
@@ -148,6 +179,7 @@ func toggle_inventory() -> void:
 	layout.add_child(close)
 	close.pressed.connect(toggle_inventory)
 	close.grab_focus()
+	Astral.reveal(inventory_panel)
 
 func equip_item(id: String) -> void:
 	if progress.equip_weapon(id):
@@ -175,6 +207,7 @@ func interaction():
 			return
 		met_nysera = true
 		portrait.show()
+	Astral.reveal(portrait)
 		status.text = "Nysera: The hunters are close. Help me fight them. Interact again to begin."
 	elif not activated and hero.position.distance_to(Vector3(3,0,2)) < 2.0:
 		activated = true
@@ -186,12 +219,13 @@ func interaction():
 func start_rescue() -> void:
 	portrait.hide()
 	battle = Battle.new()
-	ui_layer.add_child(battle)
+	ui_root.add_child(battle)
 	battle.position = Vector2(310,100)
 	var members: Array[Dictionary] = [{"name":"Traveler","hp":55,"max_hp":55,"attack":6 + progress.attack_bonus()},{"name":"Nysera","hp":45,"max_hp":45,"attack":12}]
 	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":38,"max_hp":38,"attack":8},{"name":"Scout","hp":26,"max_hp":26,"attack":6}]
 	battle.finished.connect(rescue_result)
 	battle.begin(members,opponents)
+	Astral.reveal(battle)
 func rescue_result(victory: bool) -> void:
 	rescued = victory
 	if victory: progress.recruit_nysera()
