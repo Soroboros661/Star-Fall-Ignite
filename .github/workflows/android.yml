@@ -59,6 +59,16 @@ jobs:
           cp "$HOME/.android/debug.keystore" build/debug.keystore
           printf '\nkeystore/debug="%s"\nkeystore/debug_user="androiddebugkey"\nkeystore/debug_password="android"\n' "$GITHUB_WORKSPACE/build/debug.keystore" >> game/export_presets.cfg
           test -f "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
+          # Explicitly enable the texture format required by Android export.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("game/project.godot")
+          s = p.read_text()
+          if "textures/vram_compression/import_etc2_astc" not in s:
+              s = s.replace("[rendering]", "[rendering]\ntextures/vram_compression/import_etc2_astc=true")
+          p.write_text(s)
+          PY
+          godot --headless --path game --editor --import
           godot --headless --verbose --path game --export-debug Android "$GITHUB_WORKSPACE/build/Star-Fall-Ignite.apk"
           test -s build/Star-Fall-Ignite.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify build/Star-Fall-Ignite.apk
