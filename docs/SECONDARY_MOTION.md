@@ -1,0 +1,5 @@
+# Secondary motion requirements
+
+User reference: Jiggle Example.gif, supplied in project conversation. Motion reference only; explicitly do not reproduce its pixel-art style or character design.
+
+Adult character animation should include responsive breast secondary motion, hair, loose fabric, tails, ears, wings and accessories. Preserve painterly high-detail anime art direction. Use damped spring motion with configurable stiffness, damping, amplitude and angular limits per body archetype and outfit. Supportive garments and rigid armor reduce movement. Apply to idle, locomotion, combat, animated dialogue and character inspection where appropriate. Avoid clipping, uncontrolled oscillation and distortion. Use fixed-step or delta-stable simulation, reset on teleports and scene transitions, and provide reduced-motion/off settings. Proposed implementation: layered skeletal rigs with secondary bones and mobile quality tiers. Exact tuning requires original assets and device testing. No reference GIF copied into repository; no physics implementation yet.
