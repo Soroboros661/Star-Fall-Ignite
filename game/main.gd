@@ -335,16 +335,18 @@ func start_rescue() -> void:
 	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":38,"max_hp":38,"attack":8},{"name":"Scout","hp":26,"max_hp":26,"attack":6}]
 	battle.finished.connect(rescue_result)
 	battle.combat_event.connect(_on_combat_event)
+	battle.action_performed.connect(_on_combat_action)
 	portrait.clear_combat_motion()
 	portrait.show()
 	battle.begin(members,opponents)
 	Astral.reveal(battle)
+func _on_combat_action(actor_name: String, action: String) -> void:
+	if actor_name == "Nysera" and action in ["Attack","Skill"]:
+		portrait.play_attack(1.0 if action == "Skill" else 0.75)
+
 func _on_combat_event(actor_name: String, action: String, target_name: String, damage: int) -> void:
-	if actor_name == "Nysera":
-		if action in ["Attack","Skill"]:
-			portrait.play_attack(1.0 if action == "Skill" else 0.75)
-		elif action == "Guard":
-			portrait.play_reaction("guard")
+	if actor_name == "Nysera" and action == "Guard":
+		portrait.play_reaction("guard")
 	if target_name == "Nysera" and damage > 0:
 		portrait.play_reaction("hit")
 
