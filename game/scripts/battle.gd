@@ -1,6 +1,8 @@
 extends PanelContainer
 signal finished(victory: bool)
 const MAX_PARTY := 5
+const Astral = preload("res://scripts/astral_ui.gd")
+var gauges: Array[ProgressBar] = []
 var party: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
 var log_label: Label
@@ -14,6 +16,17 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary]) -> void:
 	active = true
 	var layout := VBoxContainer.new()
 	add_child(layout)
+	layout.add_child(Astral.heading("ENCOUNTER  /  HUNTERS"))
+	for unit in party + enemies:
+		var bar := ProgressBar.new()
+		bar.max_value = float(unit["max_hp"])
+		bar.value = float(unit["hp"])
+		bar.custom_minimum_size = Vector2(480,18)
+		bar.show_percentage = false
+		bar.add_theme_stylebox_override("background",Astral.frame(Color("#111a29"),Color("#47536a")))
+		bar.add_theme_stylebox_override("fill",Astral.frame(Color("#398b81") if gauges.size() < party.size() else Color("#b65d62"),Color("#c4b49a")))
+		layout.add_child(bar)
+		gauges.append(bar)
 	log_label = Label.new()
 	log_label.custom_minimum_size = Vector2(560,180)
 	layout.add_child(log_label)
@@ -24,6 +37,7 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary]) -> void:
 		b.text = action
 		b.custom_minimum_size = Vector2(140,65)
 		actions.add_child(b)
+		Astral.wire_button(b)
 		b.pressed.connect(take_turn.bind(action))
 	actions.get_child(0).grab_focus()
 	refresh("The hunters block your escape.")
@@ -41,6 +55,10 @@ func refresh(message: String) -> void:
 	if active:
 		lines.append("Turn: " + str(party[cursor]["name"]))
 	log_label.text = "\n".join(lines)
+	var units := party + enemies
+	for i in range(gauges.size()):
+		if Astral.reduced_motion: gauges[i].value = float(units[i]["hp"])
+		else: gauges[i].create_tween().tween_property(gauges[i],"value",float(units[i]["hp"]),0.25)
 func take_turn(action: String) -> void:
 	if not active: return
 	var target := living(enemies)
