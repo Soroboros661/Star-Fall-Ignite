@@ -14,6 +14,8 @@ var cloth_offset := 0.0
 var cloth_velocity := 0.0
 const RASTER_PATH := "res://art/nysera_master.png"
 var outfit_index := 0
+var production_variants: Dictionary = {}
+const PRODUCTION_DIR := "res://art/nysera/"
 const EXPRESSIONS = {"neutral":null,"smile":preload("res://art/nysera_smile.svg"),"blink":preload("res://art/nysera_blink.svg")}
 var swing := 0.0
 var speed := 0.0
@@ -53,23 +55,41 @@ func _ready() -> void:
 			raster.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			add_child(raster)
 			raster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			refresh_mode()
+	parts[2].texture = TRAVEL if outfit_index == 1 else LAYERS[2]
+	refresh_mode()
 func set_expression(value: String) -> void:
 	if EXPRESSIONS.has(value):
 		expression = value
 		refresh_mode()
 
 func set_outfit(index: int) -> void:
-	if parts.size() < 4: return
+	if index < 0 or index > 1: return
 	outfit_index = index
+	if parts.size() < 4: return
 	parts[2].texture = TRAVEL if index == 1 else LAYERS[2]
 	refresh_mode()
 
 func refresh_mode() -> void:
-	var use_raster := is_instance_valid(raster) and outfit_index == 0 and expression == "neutral"
-	if is_instance_valid(raster): raster.visible = use_raster
+	var use_raster := is_instance_valid(raster)
+	if use_raster:
+		var requested := production_texture(outfit_index, expression)
+		if requested == null: requested = production_texture(outfit_index, "neutral")
+		if requested == null: requested = production_texture(0, expression)
+		if requested == null: requested = production_texture(0, "neutral")
+		raster.texture = requested
+		raster.visible = requested != null
+		use_raster = raster.visible
 	for part in parts: part.visible = not use_raster
 	if is_instance_valid(face): face.visible = not use_raster
+func production_texture(outfit: int, mood: String) -> Texture2D:
+	var key := "%d_%s" % [outfit, mood]
+	if production_variants.has(key): return production_variants[key] as Texture2D
+	var path := RASTER_PATH if key == "0_neutral" else PRODUCTION_DIR + key + ".png"
+	var texture: Texture2D = null
+	if ResourceLoader.exists(path): texture = load(path) as Texture2D
+	production_variants[key] = texture
+	return texture
+
 func _process(delta: float) -> void:
 	if parts.size() < 4: return
 	if Astral.reduced_motion:
