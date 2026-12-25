@@ -55,6 +55,7 @@ func finish_timed_tests() -> void:
 	test_traveler_gait()
 	test_stance_motion()
 	await test_timed_combo()
+	await test_target_switch()
 	await test_patrol()
 	await test_chapter()
 	print("GAMEPLAY TEST FAILURES: ",failures)
@@ -295,7 +296,7 @@ func test_timed_combo() -> void:
 	check(events.size() == 1 and battle.enemies[0]["hp"] == 15,"Right jab resolves independently")
 	await create_timer(0.25).timeout
 	check(events.size() == 2 and battle.enemies[0]["hp"] == 11,"Left jab resolves independently")
-	await create_timer(0.5).timeout
+	await create_timer(1.0).timeout
 	check(not battle.combo_busy and events.size() == 3,"Recovery unlocks turn after retaliation")
 	battle.free()
 	astral.reduced_motion = previous
@@ -467,4 +468,37 @@ func test_stance_motion() -> void:
 	stance._process(0.016)
 	check(stance.pose == stance.Pose.READY and stance.speed == 0 and stance.bounce == 0,"Motion off cancels stance and spring")
 	stance.free()
+	astral.reduced_motion = previous
+
+func test_target_switch() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var previous: bool = astral.reduced_motion
+	astral.reduced_motion = false
+	var battle := Battle.new()
+	root.add_child(battle)
+	var members: Array[Dictionary] = [{"name":"Nysera","hp":20,"max_hp":20,"attack":10}]
+	var foes: Array[Dictionary] = [{"name":"Hunter","hp":15,"max_hp":15,"attack":2},{"name":"Scout","hp":4,"max_hp":4,"attack":3}]
+	battle.begin(members,foes)
+	battle.targets.get_child(1).pressed.emit()
+	check(battle.selected == 1,"Select Scout via target menu")
+	var contacts: Array = []
+	battle.combat_event.connect(func(actor, _move, target, _amount):
+		if actor == "Nysera":
+			var location: Vector2 = battle.arena.fighters.Nysera.position
+			contacts.append(location.distance_to(battle.arena.contact(actor,target)) < 2.0))
+	battle.take_turn("Attack")
+	battle.choose_target(0)
+	check(battle.selected == 1,"Cannot redirect an attack during windup")
+	await create_timer(1.32).timeout
+	battle.take_turn("Skill")
+	check(battle.combo_busy and battle.party[0].focus == 2,"Counterattack locks player commands")
+	await create_timer(0.65).timeout
+	check(contacts == [true,true],"Both jabs reach their actual targets")
+	check(battle.enemies[1].hp == 0 and battle.enemies[0].hp == 10,"Second jab transfers to surviving foe")
+	check(battle.party[0].hp == 18 and not battle.combo_busy,"Only surviving enemy retaliates")
+	battle.choose_target(1)
+	check(battle.selected == 0,"Defeated enemy cannot be selected")
+	for id in battle.arena.fighters:
+		check(battle.arena.fighters[id].position == battle.arena.positions[id],"Fighters return home")
+	battle.free()
 	astral.reduced_motion = previous

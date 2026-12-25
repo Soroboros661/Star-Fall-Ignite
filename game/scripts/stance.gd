@@ -55,7 +55,7 @@ func act(action: String) -> void:
 		sequence.tween_callback(set_pose.bind(Pose.PUNCH,-810.0))
 		sequence.tween_interval(0.17)
 	else:
-		sequence.tween_interval(0.08)
+		sequence.tween_interval(0.17)
 		sequence.tween_callback(set_pose.bind(Pose.PUNCH,-800.0))
 		sequence.tween_interval(0.2)
 	sequence.tween_callback(set_pose.bind(Pose.READY,700.0))

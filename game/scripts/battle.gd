@@ -21,6 +21,27 @@ var cursor := 0
 var active := false
 var current_action := ""
 var round_number := 1
+var selected := 0
+var targets: HBoxContainer
+
+func choose_target(index: int) -> void:
+	if not active or combo_busy or index < 0 or index >= enemies.size() or enemies[index].hp <= 0: return
+	selected = index
+	refresh("Targeting " + str(enemies[index].name))
+
+func live_target() -> int:
+	if selected < 0 or enemies[selected].hp <= 0: selected = living(enemies)
+	return selected
+
+func sync_targets() -> void:
+	var target := live_target()
+	targets.visible = active and enemies.size() > 1
+	for i in range(enemies.size()):
+		var button := targets.get_child(i) as Button
+		button.disabled = enemies[i].hp <= 0
+		button.text = ("◆ " if target == i else "") + str(enemies[i].name) + ("  ·  %d" % enemies[i].hp if enemies[i].hp > 0 else "  ×")
+		Astral.accent(button,Color("#ffd587" if target == i else "#92ded9"))
+
 
 func pulse_due() -> bool:
 	return enemies[0].get("guardian",false) and round_number%2 == 0
@@ -36,7 +57,17 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary]) -> void:
 	add_child(arena)
 	combat_event.connect(arena.impact)
 	combat_event.connect(show_hit)
-	action_performed.connect(arena.strike)
+	targets = HBoxContainer.new()
+	targets.position = Vector2(875,24)
+	add_child(targets)
+	for i in range(enemies.size()):
+		var pick := Button.new()
+		pick.add_theme_font_size_override("font_size",18)
+		pick.custom_minimum_size = Vector2(184,60)
+		targets.add_child(pick)
+		Astral.wire_button(pick)
+		pick.pressed.connect(choose_target.bind(i))
+	Astral.stagger(targets)
 	var header := PanelContainer.new()
 	header.position = Vector2(32,24)
 	add_child(header)
@@ -90,7 +121,9 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary]) -> void:
 	Astral.reveal(panel)
 	refresh("The relay awakens." if enemies[0].get("guardian",false) else "The hunters block your escape.")
 func show_hit(_actor: String, action: String, _target: String, _damage: int) -> void:
-	if combo_busy:
+	if combo_busy and cursor >= party.size():
+		sync_health()
+	elif combo_busy:
 		refresh(current_action + "  •  " + action if action.ends_with("Jab") else current_action)
 
 func living(group: Array[Dictionary]) -> int:
@@ -99,22 +132,28 @@ func living(group: Array[Dictionary]) -> int:
 			return i
 	return -1
 func refresh(message: String) -> void:
+	sync_targets()
 	var danger := active and pulse_due()
 	banner.text = ("RELAY  /  RED PULSE    •    Guard both heroes!" if danger else "BROKEN HORIZON    /    ROUND %02d" % round_number)
 	banner.modulate = Color("#ff9980") if danger else Color.WHITE
-	for unit in party+enemies:
-		arena.sync(unit,active and unit == party[cursor])
+	sync_health()
 	log_label.text = message
 	if active:
 		var focus := int(party[cursor]["focus"])
 		actions.modulate.a = 0.6 if combo_busy else 1.0
 		actions.get_child(1).disabled = focus == 0
+		var power := int(party[cursor].attack)
+		actions.get_child(0).text = "ATTACK   %d\n+1 Focus" % power
+		actions.get_child(1).text = "SKILL   %d\n−1 Focus" % (power+5)
 		turn_title.text = "%s     /     %s   FOCUS" % [str(party[cursor].name).to_upper(),["◇ ◇","◆ ◇","◆ ◆"][focus]]
 		if cursor != last_cursor:
 			last_cursor = cursor
 			Astral.stagger(actions)
 	else:
 		turn_title.text = "ENCOUNTER COMPLETE" if living(enemies) < 0 else "REGROUP"
+func sync_health() -> void:
+	for unit in party+enemies:
+		arena.sync(unit,active and cursor < party.size() and unit == party[cursor])
 	var units := party + enemies
 	for i in range(gauges.size()):
 		if gauge_tweens.has(i):
@@ -129,7 +168,7 @@ func refresh(message: String) -> void:
 			tween.tween_property(gauges[i],"value",float(units[i]["hp"]),0.25)
 func take_turn(action: String) -> void:
 	if not active or combo_busy: return
-	var target := living(enemies)
+	var target := live_target()
 	if target < 0: return
 	var actor := party[cursor]
 	if action not in ["Attack","Skill","Guard"]: return
@@ -140,6 +179,7 @@ func take_turn(action: String) -> void:
 	var message := str(actor["name"]) + " uses " + action
 	current_action = message
 	if combo_busy: refresh(message)
+	arena.strike(actor.name,action,enemies[target].name)
 	action_performed.emit(str(actor["name"]),action)
 	if action == "Guard":
 		actor["guard"] = true
@@ -151,13 +191,15 @@ func take_turn(action: String) -> void:
 			var portions := Combo.split_damage(damage)
 			if not Astral.reduced_motion: await get_tree().create_timer(Combo.RIGHT_HIT).timeout
 			apply_jab(actor,target,"Right Jab",portions.x)
+			var next := live_target()
+			arena.follow_up(enemies[next if next >= 0 else target].name)
 			if not Astral.reduced_motion: await get_tree().create_timer(Combo.LEFT_HIT-Combo.RIGHT_HIT).timeout
-			target = living(enemies)
+			target = next
 			if target >= 0: apply_jab(actor,target,"Left Jab",portions.y)
 			if not Astral.reduced_motion: await get_tree().create_timer(Combo.DURATION-Combo.LEFT_HIT).timeout
 			combo_busy = false
 		else:
-			if timed: await get_tree().create_timer(0.13).timeout
+			if timed: await get_tree().create_timer(0.23).timeout
 			apply_jab(actor,target,action,damage)
 	if timed:
 		await get_tree().create_timer(0.24).timeout
@@ -169,9 +211,15 @@ func take_turn(action: String) -> void:
 	while cursor < party.size() and int(party[cursor]["hp"]) <= 0:
 		cursor += 1
 	if cursor >= party.size():
+		combo_busy = true
+		actions.modulate.a = 0.5
+		turn_title.text = "ENEMY TURN"
 		for enemy in enemies:
 			if int(enemy["hp"]) <= 0: continue
+			log_label.text = str(enemy.name)+" prepares to strike"
 			if pulse_due():
+				arena.pulse(enemy.name)
+				if not Astral.reduced_motion: await get_tree().create_timer(0.12).timeout
 				for unit in party:
 					if unit.hp <= 0: continue
 					var hit := mini(unit.hp,4 if unit.get("guard",false) else 23)
@@ -180,11 +228,15 @@ func take_turn(action: String) -> void:
 				continue
 			var victim := living(party)
 			if victim < 0: break
+			arena.strike(enemy.name,"Attack",party[victim].name)
+			if not Astral.reduced_motion: await get_tree().create_timer(0.23).timeout
 			var damage := int(enemy["attack"])
 			if party[victim].get("guard",false): damage = maxi(1,damage/2)
 			var actual_damage := mini(damage,int(party[victim]["hp"]))
 			party[victim]["hp"] = maxi(0,int(party[victim]["hp"])-damage)
 			combat_event.emit(str(enemy["name"]),"Attack",str(party[victim]["name"]),actual_damage)
+			if not Astral.reduced_motion: await get_tree().create_timer(0.24).timeout
+		combo_busy = false
 		round_number += 1
 		for unit in party: unit["guard"] = false
 		cursor = living(party)
