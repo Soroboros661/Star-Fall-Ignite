@@ -6,6 +6,7 @@ var avatar: Node3D
 var live_avatar: Node3D
 var slot := "torso"
 var info: Label
+const NyseraPortrait = preload("res://scripts/nysera_portrait.gd")
 func begin(data, live: Node3D) -> void:
 	progress = data
 	live_avatar = live
@@ -33,6 +34,15 @@ func begin(data, live: Node3D) -> void:
 	right.add_child(Astral.heading("TRAVELER / WARDROBE"))
 	info = Label.new()
 	right.add_child(info)
+	if progress.state["rescued"]:
+		var portrait := NyseraPortrait.new()
+		portrait.custom_minimum_size = Vector2(180,216)
+		right.add_child(portrait)
+		var outfit := Button.new()
+		outfit.text = "Nysera / alternate palette"
+		right.add_child(outfit)
+		outfit.toggle_mode = true
+		outfit.toggled.connect(func(on): portrait.set_outfit(1 if on else 0))
 	var options := OptionButton.new()
 	right.add_child(options)
 	for s in progress.SLOTS: options.add_item(s.capitalize())
