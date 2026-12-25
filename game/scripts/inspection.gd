@@ -52,6 +52,23 @@ func begin(data, live: Node3D) -> void:
 		portrait.clothing_motion = read_motion("cloth",1.0)
 		portrait.custom_minimum_size = Vector2(180,216)
 		right.add_child(portrait)
+		var framing := CheckButton.new()
+		framing.text = "Close-up framing"
+		right.add_child(framing)
+		framing.toggled.connect(portrait.set_dialogue_crop)
+		var zoom := HSlider.new()
+		zoom.min_value = 1.0
+		zoom.max_value = 2.0
+		zoom.step = 0.1
+		zoom.value = 1.0
+		zoom.custom_minimum_size = Vector2(0,36)
+		var zoom_label := Label.new()
+		zoom_label.text = "Preview size: 100%"
+		right.add_child(zoom_label)
+		right.add_child(zoom)
+		zoom.value_changed.connect(func(value: float):
+			portrait.custom_minimum_size = Vector2(300,360)*value
+			zoom_label.text = "Preview size: %d%%" % roundi(value*100.0))
 		var outfit := Button.new()
 		outfit.text = "Nysera / travel outfit"
 		right.add_child(outfit)
