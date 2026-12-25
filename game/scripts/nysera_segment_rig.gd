@@ -30,3 +30,9 @@ func pose_joint(key: String, angle: float) -> void:
 
 func reset_pose() -> void:
 	for joint in joints.values(): joint.rotation = 0.0
+
+## Apply independently simulated motion from the portrait controller.
+func apply_secondary_motion(hair: float, torso: float, cloth: float, reduced: bool = false) -> void:
+	pose_joint("hair",0.0 if reduced else hair)
+	pose_joint("torso",0.0 if reduced else torso)
+	pose_joint("cloak",0.0 if reduced else cloth)
