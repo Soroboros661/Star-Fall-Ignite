@@ -88,6 +88,14 @@ func test_rig() -> void:
 		check(is_equal_approx(rig.joints["upper_arm_l"].rotation,0.5),"Joint pose applied")
 		rig.reset_pose()
 		check(is_zero_approx(rig.joints["upper_arm_l"].rotation),"Joint pose reset")
+	rig.apply_walk_pose(PI/2.0,1.0)
+	check(rig.joints["thigh_l"].rotation > 0.0 and rig.joints["thigh_r"].rotation < 0.0,"Opposing walk strides")
+	rig.apply_walk_pose(PI/2.0,0.0)
+	check(is_zero_approx(rig.joints["thigh_l"].rotation),"Zero walk blend resets legs")
+	rig.apply_attack_pose(0.5)
+	check(rig.joints["upper_arm_r"].rotation < -0.5,"Attack reaches articulated peak")
+	rig.apply_attack_pose(1.0)
+	check(is_zero_approx(rig.joints["upper_arm_r"].rotation),"Attack returns to neutral")
 	var original_root: Node2D = rig.joints["pelvis"]
 	pivots["head"] = Vector2(NAN,20)
 	check(not rig.configure(pivots,textures,offsets),"Reject nonfinite pivot")
@@ -106,6 +114,10 @@ func test_rig() -> void:
 	var master := portrait.production_texture(0,"neutral")
 	check(master != null and master.get_height() == 1536 and master.get_width() == 1024,"Full body master selected")
 	check(FileAccess.get_sha256("res://art/nysera/0_neutral_full.png") == "101c722c1bb3dd6c6b98cbd1a28839c549a0ffc34d31e116dbc117533d47879c","Full body PNG integrity")
+	if master != null:
+		var pixels := master.get_image()
+		if pixels.is_compressed(): pixels.decompress()
+		check(pixels.detect_alpha() != Image.ALPHA_NONE,"Production full body contains nonopaque pixels")
 	portrait.dialogue_crop = true
 	check(portrait.framed_texture(master) is AtlasTexture,"Dialogue reuses master atlas")
 	portrait.free()
