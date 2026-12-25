@@ -88,6 +88,19 @@ func test_rig() -> void:
 		check(is_equal_approx(rig.joints["upper_arm_l"].rotation,0.5),"Joint pose applied")
 		rig.reset_pose()
 		check(is_zero_approx(rig.joints["upper_arm_l"].rotation),"Joint pose reset")
+	var original_root: Node2D = rig.joints["pelvis"]
+	pivots["head"] = Vector2(NAN,20)
+	check(not rig.configure(pivots,textures,offsets),"Reject nonfinite pivot")
+	check(rig.joints["pelvis"] == original_root,"Invalid pivot preserves existing rig")
+	pivots["head"] = Vector2(10,20)
+	offsets["head"] = Vector2(INF,0)
+	check(not rig.configure(pivots,textures,offsets),"Reject nonfinite offset")
+	offsets["head"] = "invalid"
+	check(not rig.configure(pivots,textures,offsets),"Reject malformed offset")
+	offsets["head"] = Vector2.ZERO
+	check(rig.configure(pivots,textures,offsets),"Reconfigure valid rig")
+	check(rig.get_child_count() == 1 and original_root.get_parent() == null,"Old hierarchy detached immediately")
+	check(rig.joints.size() == 17,"Reconfigured rig retains all joints")
 	rig.free()
 	var portrait := Portrait.new()
 	var master := portrait.production_texture(0,"neutral")
