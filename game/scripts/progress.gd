@@ -1,11 +1,14 @@
 extends RefCounted
 const PATH := "user://progress.json"
+var save_path := PATH
+const DYES := ["#394963","#883d56","#397d78","#c4a66b","#ded8e9"]
+const SLOTS := ["torso","legs","boots","gloves","cloak","weapon"]
 const CROPS := {"sungrain":{"seed":"grain_seed","days":2,"buy":3,"sell":8},"moonroot":{"seed":"moon_seed","days":3,"buy":5,"sell":12}}
 const ITEMS := {"moon_seed":{"name":"Moonroot Seed","attack":0},"moonroot":{"name":"Moonroot","attack":0},"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
-var state: Dictionary = {"version":1,"beacon":false,"rescued":false,"party":["traveler"],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0}
+var state: Dictionary = {"version":1,"beacon":false,"rescued":false,"party":["traveler"],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
 func load_game() -> bool:
-	if not FileAccess.file_exists(PATH): return false
-	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if not FileAccess.file_exists(save_path): return false
+	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if not data is Dictionary: return false
 	if data.get("version",0) != 1: return false
 	for key in state.keys():
@@ -15,7 +18,7 @@ func load_game() -> bool:
 			state[key] = data[key]
 	return true
 func save_game() -> bool:
-	var file := FileAccess.open(PATH,FileAccess.WRITE)
+	var file := FileAccess.open(save_path,FileAccess.WRITE)
 	if file == null: return false
 	file.store_string(JSON.stringify(state))
 	file.close()
@@ -104,3 +107,21 @@ func gift_nysera(crop: String) -> String:
 	state["gift_day"] = state["day"]
 	save_game()
 	return "Nysera: Thank you. I will remember this."
+
+func set_cosmetic(slot: String, variant: int) -> bool:
+	if not SLOTS.has(slot) or variant < 0 or variant > 1: return false
+	state["wardrobe"][slot] = variant
+	save_game()
+	return true
+func set_dye(slot: String, index: int) -> bool:
+	if not SLOTS.has(slot) or index < 0 or index >= DYES.size(): return false
+	state["dyes"][slot] = index
+	save_game()
+	return true
+func relationship_stage() -> String:
+	if not state["rescued"]: return "Stranger"
+	var a := int(state["affection"])
+	if state["romance"]: return "Romantic interest"
+	if a >= 60: return "Close companion"
+	if a >= 25: return "Friend"
+	return "Acquaintance"
