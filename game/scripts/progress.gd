@@ -1,7 +1,8 @@
 extends RefCounted
 const PATH := "user://progress.json"
-const ITEMS := {"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
-var state: Dictionary = {"version":1,"beacon":false,"rescued":false,"party":["traveler"],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}]}
+const CROPS := {"sungrain":{"seed":"grain_seed","days":2,"buy":3,"sell":8},"moonroot":{"seed":"moon_seed","days":3,"buy":5,"sell":12}}
+const ITEMS := {"moon_seed":{"name":"Moonroot Seed","attack":0},"moonroot":{"name":"Moonroot","attack":0},"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
+var state: Dictionary = {"version":1,"beacon":false,"rescued":false,"party":["traveler"],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0}
 func load_game() -> bool:
 	if not FileAccess.file_exists(PATH): return false
 	var data = JSON.parse_string(FileAccess.get_file_as_string(PATH))
@@ -48,32 +49,37 @@ func buy_farm() -> bool:
 	state["inventory"]["grain_seed"] = int(state["inventory"].get("grain_seed",0)) + 4
 	save_game()
 	return true
-func trade(buy: bool) -> bool:
+func trade(buy: bool, crop: String = "sungrain") -> bool:
+	if not CROPS.has(crop): return false
+	var spec: Dictionary = CROPS[crop]
 	var bag: Dictionary = state["inventory"]
 	if buy:
-		if state["credits"] < 3: return false
-		state["credits"] -= 3
-		bag["grain_seed"] = int(bag.get("grain_seed",0)) + 1
+		if state["credits"] < spec["buy"]: return false
+		state["credits"] -= spec["buy"]
+		bag[spec["seed"]] = int(bag.get(spec["seed"],0)) + 1
 	else:
-		if int(bag.get("sungrain",0)) < 1: return false
-		bag["sungrain"] -= 1
-		state["credits"] += 8
+		if int(bag.get(crop,0)) < 1: return false
+		bag[crop] -= 1
+		state["credits"] += spec["sell"]
 	save_game()
 	return true
-func tend_plot(index: int) -> String:
+func tend_plot(index: int, crop: String = "sungrain") -> String:
+	if not CROPS.has(crop): return "Unknown crop."
 	if not state["farm_owned"] or index < 0 or index >= state["plots"].size(): return "Plot unavailable."
 	var plot: Dictionary = state["plots"][index]
 	var bag: Dictionary = state["inventory"]
 	var message := ""
+	var planted: String = plot.get("crop",crop if plot.is_empty() else "sungrain")
+	var spec: Dictionary = CROPS[planted]
 	if plot.is_empty():
-		if int(bag.get("grain_seed",0)) < 1: return "Buy seeds from the merchant."
-		bag["grain_seed"] -= 1
-		state["plots"][index] = {"growth":0,"watered":false}
-		message = "Sungrain planted."
-	elif int(plot["growth"]) >= 2:
+		if int(bag.get(spec["seed"],0)) < 1: return "Buy seeds from the merchant."
+		bag[spec["seed"]] -= 1
+		state["plots"][index] = {"growth":0,"watered":false,"crop":planted}
+		message = str(ITEMS[planted]["name"]) + " planted."
+	elif int(plot["growth"]) >= int(spec["days"]):
 		bag["sungrain"] = int(bag.get("sungrain",0)) + 2
 		state["plots"][index] = {}
-		message = "Harvested two Sungrain."
+		message = "Harvested two " + str(ITEMS[planted]["name"]) + "."
 	elif not plot["watered"]:
 		plot["watered"] = true
 		message = "Crop watered."
@@ -85,6 +91,16 @@ func rest() -> void:
 	state["day"] += 1
 	for plot in state["plots"]:
 		if not plot.is_empty() and plot["watered"]:
-			plot["growth"] = mini(2,int(plot["growth"])+1)
+			plot["growth"] = mini(int(CROPS[plot.get("crop","sungrain")]["days"]),int(plot["growth"])+1)
 			plot["watered"] = false
 	save_game()
+
+func gift_nysera(crop: String) -> String:
+	if not state["rescued"]: return "Nysera has not joined."
+	if state["gift_day"] == state["day"]: return "You have already given Nysera a gift today."
+	if not CROPS.has(crop) or int(state["inventory"].get(crop,0)) < 1: return "You do not own this gift."
+	state["inventory"][crop] -= 1
+	state["affection"] = mini(100,int(state["affection"])+(8 if crop == "moonroot" else 4))
+	state["gift_day"] = state["day"]
+	save_game()
+	return "Nysera: Thank you. I will remember this."
