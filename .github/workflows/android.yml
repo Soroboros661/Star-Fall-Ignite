@@ -51,7 +51,17 @@ jobs:
       - name: Smoke test
         run: godot --headless --path game --quit-after 120
       - name: Export debug APK
-        run: godot --headless --path game --export-debug Android "$GITHUB_WORKSPACE/build/Star-Fall-Ignite.apk"
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/build/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          cp "$HOME/.android/debug.keystore" build/debug.keystore
+          printf '\nkeystore/debug="%s"\nkeystore/debug_user="androiddebugkey"\nkeystore/debug_password="android"\n' "$GITHUB_WORKSPACE/build/debug.keystore" >> game/export_presets.cfg
+          test -f "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
+          godot --headless --verbose --path game --export-debug Android "$GITHUB_WORKSPACE/build/Star-Fall-Ignite.apk"
+          test -s build/Star-Fall-Ignite.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify build/Star-Fall-Ignite.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Star-Fall-Ignite-Android
