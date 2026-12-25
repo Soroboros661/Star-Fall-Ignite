@@ -1,6 +1,7 @@
 extends Control
 const Combo = preload("res://scripts/nysera_combo.gd")
 var combo_offset := Vector2.ZERO
+var combo_acceleration := 0.0
 const Astral = preload("res://scripts/astral_ui.gd")
 const LAYERS = [preload("res://art/nysera_back_hair.svg"),preload("res://art/nysera_body.svg"),preload("res://art/nysera_outfit.svg"),preload("res://art/nysera_front_hair.svg")]
 const SegmentRig = preload("res://scripts/nysera_segment_rig.gd")
@@ -27,6 +28,7 @@ func clear_combat_motion() -> void:
 	reaction_kind = ""
 	position -= combo_offset
 	combo_offset = Vector2.ZERO
+	combo_acceleration = 0.0
 	rotation = 0.0
 	modulate = Color.WHITE
 
@@ -251,6 +253,10 @@ func _process(delta: float) -> void:
 	position -= combo_offset
 	var combo_time := attack_progress*Combo.DURATION
 	var travel := Combo.root_motion(combo_time)
+	var launch_phase := clampf((combo_time-0.15)/0.30,0.0,1.0)
+	combo_acceleration = (1.0-2.0*launch_phase)*attack_strength if combo_time >= 0.15 and combo_time < 0.45 else 0.0
+	if combo_time >= 0.45 and combo_time < 0.55:
+		combo_acceleration = -attack_strength*(1.0-smoothstep(0.45,0.55,combo_time))
 	var recovery := 1.0-smoothstep(0.85,Combo.DURATION,combo_time)
 	combo_offset = travel*Vector2(size.x*0.25,size.y*0.25)*recovery*attack_strength*motion_strength
 	position += combo_offset
@@ -312,7 +318,7 @@ func _process(delta: float) -> void:
 func advance_springs(step: float) -> void:
 	if not is_finite(step) or step <= 0.0: return
 	step = minf(step,1.0/120.0)
-	var acceleration := movement_acceleration
+	var acceleration := clampf(movement_acceleration+combo_acceleration,-1.0,1.0)
 	if hair_motion <= 0.0 or motion_strength <= 0.0:
 		swing = 0.0
 		speed = 0.0
