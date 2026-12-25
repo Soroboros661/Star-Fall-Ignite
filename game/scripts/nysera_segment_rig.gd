@@ -41,3 +41,25 @@ func apply_secondary_motion(hair: float, torso: float, cloth: float, reduced: bo
 	pose_joint("hair",0.0 if reduced else hair)
 	pose_joint("torso",0.0 if reduced else torso)
 	pose_joint("cloak",0.0 if reduced else cloth)
+
+## Normalized locomotion blend; phase is in radians.
+func apply_walk_pose(phase: float, blend: float) -> void:
+	if not is_finite(phase) or not is_finite(blend): return
+	var weight := clampf(blend,0.0,1.0)
+	var stride := sin(phase)*weight
+	pose_joint("thigh_l",stride*0.24)
+	pose_joint("thigh_r",-stride*0.24)
+	pose_joint("shin_l",maxf(0.0,-stride)*0.32)
+	pose_joint("shin_r",maxf(0.0,stride)*0.32)
+	pose_joint("upper_arm_l",-stride*0.18)
+	pose_joint("upper_arm_r",stride*0.18)
+	pose_joint("forearm_l",absf(stride)*0.10)
+	pose_joint("forearm_r",absf(stride)*0.10)
+
+## One-shot attack pose, returning to neutral at both endpoints.
+func apply_attack_pose(progress: float, strength: float = 1.0) -> void:
+	if not is_finite(progress) or not is_finite(strength): return
+	var arc := sin(clampf(progress,0.0,1.0)*PI)*clampf(strength,0.0,1.0)
+	pose_joint("upper_arm_r",-arc*0.85)
+	pose_joint("forearm_r",arc*0.55)
+	pose_joint("torso",-arc*0.12)
