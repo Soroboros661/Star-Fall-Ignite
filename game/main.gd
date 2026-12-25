@@ -22,6 +22,9 @@ var inventory_panel: PanelContainer
 var inventory_text: Label
 const Astral = preload("res://scripts/astral_ui.gd")
 var ui_root: Control
+const Emberfall = preload("res://scripts/emberfall.gd")
+var village_panel: PanelContainer
+var village_root: Node3D
 
 func box(parent: Node3D, pos: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
@@ -151,6 +154,31 @@ func _ready():
 		Astral.reduced_motion = not Astral.reduced_motion
 		motion.text = "Motion: Off" if Astral.reduced_motion else "Motion: On")
 	Astral.wire_button(motion)
+	if progress.state["village"]: enter_village()
+
+func enter_village() -> void:
+	if is_instance_valid(village_root): return
+	progress.state["village"] = true
+	progress.save_game()
+	village_root = Node3D.new()
+	add_child(village_root)
+	for i in range(3):
+		var x := 9.0 + i * 3.0
+		box(village_root,Vector3(x,1,-8),Vector3(2.5,2,3),Color("#c9a87a"))
+		var roof := box(village_root,Vector3(x,2.2,-8),Vector3(2.8,0.4,3.3),Color("#824c3d"))
+		roof.rotation.z = 0.08
+	for i in range(4):
+		box(village_root,Vector3(8+i%2*2,0.08,-3-i/2*2),Vector3(1.6,0.16,1.6),Color("#69442c"))
+	box(village_root,Vector3(12,0.65,-3),Vector3(1.6,1.3,0.8),Color("#c99d55"))
+	hero.position = Vector3(8,0,-1)
+	status.text = "EMBERFALL | Approach the gold merchant stall and interact."
+
+func open_homestead() -> void:
+	village_panel = Emberfall.new()
+	ui_root.add_child(village_panel)
+	village_panel.position = Vector2(310,70)
+	village_panel.begin(progress)
+	Astral.reveal(village_panel)
 
 func toggle_inventory() -> void:
 	if is_instance_valid(battle): return
@@ -197,10 +225,14 @@ func _unhandled_input(event):
 		change_outfit()
 
 func interaction():
-	if is_instance_valid(battle) or is_instance_valid(inventory_panel): return
+	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel): return
+	if progress.state["village"] and hero.position.distance_to(Vector3(12,0,-3)) < 2.5:
+		open_homestead()
+		return
 	if activated and hero.position.distance_to(Vector3(7,0,5)) < 2.0:
 		if rescued:
-			status.text = "Nysera: Emberfall lies beyond the ridge. Thank you, stranger."
+			enter_village()
+			status.text = "EMBERFALL | Approach the gold merchant stall and interact."
 			return
 		if met_nysera:
 			start_rescue()
@@ -233,7 +265,7 @@ func rescue_result(victory: bool) -> void:
 	battle = null
 	interaction_held = true
 func _physics_process(delta):
-	if is_instance_valid(battle) or is_instance_valid(inventory_panel):
+	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel):
 		hero.velocity = Vector3.ZERO
 		visual.animate_motion(Vector3.ZERO,delta)
 		return
