@@ -9,6 +9,9 @@ var body_velocity := 0.0
 @export_range(0.0,1.0) var body_motion := 0.35
 var face: TextureRect
 var raster: TextureRect
+var raster_motion: ShaderMaterial
+var cloth_offset := 0.0
+var cloth_velocity := 0.0
 const RASTER_PATH := "res://art/nysera_master.png"
 var outfit_index := 0
 const EXPRESSIONS = {"neutral":null,"smile":preload("res://art/nysera_smile.svg"),"blink":preload("res://art/nysera_blink.svg")}
@@ -42,6 +45,9 @@ func _ready() -> void:
 		if texture != null:
 			raster = TextureRect.new()
 			raster.texture = texture
+			raster_motion = ShaderMaterial.new()
+			raster_motion.shader = preload("res://art/nysera_motion.gdshader")
+			raster.material = raster_motion
 			raster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			raster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			raster.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -71,6 +77,10 @@ func _process(delta: float) -> void:
 		face.texture = EXPRESSIONS[expression]
 		body_offset = 0.0
 		body_velocity = 0.0
+		cloth_offset = 0.0
+		cloth_velocity = 0.0
+		if raster_motion != null:
+			for key in ["hair_motion","torso_motion","cloth_motion"]: raster_motion.set_shader_parameter(key,0.0)
 		return
 	elapsed += delta
 	face.texture = EXPRESSIONS["blink"] if fmod(elapsed,5.2) > 5.06 else EXPRESSIONS[expression]
@@ -81,6 +91,13 @@ func _process(delta: float) -> void:
 	body_velocity += (sin(elapsed*1.8)*0.006*body_motion-body_offset)*90.0*step
 	body_velocity *= exp(-15.0*step)
 	body_offset = clampf(body_offset+body_velocity*step,-0.008,0.008)
+	cloth_velocity += (sin(elapsed*1.3)*0.004-cloth_offset)*45.0*step
+	cloth_velocity *= exp(-9.0*step)
+	cloth_offset = clampf(cloth_offset+cloth_velocity*step,-0.006,0.006)
+	if raster_motion != null:
+		raster_motion.set_shader_parameter("hair_motion",swing*0.18)
+		raster_motion.set_shader_parameter("torso_motion",body_offset)
+		raster_motion.set_shader_parameter("cloth_motion",cloth_offset*motion_strength)
 	for part in parts:
 		part.pivot_offset = part.size*Vector2(0.5,0.25)
 		part.scale = Vector2(1.0,1.0+sin(elapsed*1.8)*0.004*motion_strength)
