@@ -12,6 +12,9 @@ var raster: TextureRect
 var raster_motion: ShaderMaterial
 var cloth_offset := 0.0
 var cloth_velocity := 0.0
+@export_range(0.0,1.0) var hair_motion := 1.0
+@export_range(0.0,1.0) var clothing_motion := 1.0
+var blink_active := false
 const RASTER_PATH := "res://art/nysera_master.png"
 var outfit_index := 0
 var production_variants: Dictionary = {}
@@ -72,7 +75,9 @@ func set_outfit(index: int) -> void:
 func refresh_mode() -> void:
 	var use_raster := is_instance_valid(raster)
 	if use_raster:
-		var requested := production_texture(outfit_index, expression)
+		var requested: Texture2D = null
+		if blink_active: requested = production_texture(outfit_index, "blink")
+		if requested == null: requested = production_texture(outfit_index, expression)
 		if requested == null: requested = production_texture(outfit_index, "neutral")
 		if requested == null: requested = production_texture(0, expression)
 		if requested == null: requested = production_texture(0, "neutral")
@@ -94,6 +99,9 @@ func _process(delta: float) -> void:
 	if parts.size() < 4: return
 	if Astral.reduced_motion:
 		for part in parts: part.rotation = 0.0; part.scale = Vector2.ONE
+		if blink_active:
+			blink_active = false
+			refresh_mode()
 		face.texture = EXPRESSIONS[expression]
 		swing = 0.0
 		speed = 0.0
@@ -105,7 +113,11 @@ func _process(delta: float) -> void:
 			for key in ["hair_motion","torso_motion","cloth_motion"]: raster_motion.set_shader_parameter(key,0.0)
 		return
 	elapsed += delta
-	face.texture = EXPRESSIONS["blink"] if fmod(elapsed,5.2) > 5.06 else EXPRESSIONS[expression]
+	var next_blink := fmod(elapsed,5.2) > 5.06
+	if next_blink != blink_active:
+		blink_active = next_blink
+		refresh_mode()
+	face.texture = EXPRESSIONS["blink"] if blink_active else EXPRESSIONS[expression]
 	var remaining := clampf(delta,0.0,0.1)
 	while remaining > 0.000001:
 		var step := minf(remaining,1.0/120.0)
@@ -123,12 +135,12 @@ func _process(delta: float) -> void:
 	parts[3].rotation = swing*0.4
 
 func advance_springs(step: float) -> void:
-	speed += (sin(elapsed*1.6)*0.025*motion_strength-swing)*stiffness*step
+	speed += (sin(elapsed*1.6)*0.025*motion_strength*hair_motion-swing)*stiffness*step
 	speed *= exp(-damping*step)
 	swing += speed*step
 	body_velocity += (sin(elapsed*1.8)*0.006*body_motion-body_offset)*90.0*step
 	body_velocity *= exp(-15.0*step)
 	body_offset = clampf(body_offset+body_velocity*step,-0.008,0.008)
-	cloth_velocity += (sin(elapsed*1.3)*0.004-cloth_offset)*45.0*step
+	cloth_velocity += (sin(elapsed*1.3)*0.004*clothing_motion-cloth_offset)*45.0*step
 	cloth_velocity *= exp(-9.0*step)
 	cloth_offset = clampf(cloth_offset+cloth_velocity*step,-0.006,0.006)
