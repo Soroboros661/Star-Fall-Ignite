@@ -51,7 +51,13 @@ func begin(data, live: Node3D) -> void:
 		portrait.body_motion = read_motion("torso",0.35)
 		portrait.clothing_motion = read_motion("cloth",1.0)
 		portrait.custom_minimum_size = Vector2(180,216)
-		right.add_child(portrait)
+		var portrait_view := ScrollContainer.new()
+		portrait_view.custom_minimum_size = Vector2(0,360)
+		portrait_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		portrait_view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		portrait_view.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		right.add_child(portrait_view)
+		portrait_view.add_child(portrait)
 		var framing := CheckButton.new()
 		framing.text = "Close-up framing"
 		right.add_child(framing)
@@ -69,6 +75,13 @@ func begin(data, live: Node3D) -> void:
 		zoom.value_changed.connect(func(value: float):
 			portrait.custom_minimum_size = Vector2(300,360)*value
 			zoom_label.text = "Preview size: %d%%" % roundi(value*100.0))
+		var center_preview := Button.new()
+		center_preview.text = "Reset zoom and pan"
+		right.add_child(center_preview)
+		center_preview.pressed.connect(func():
+			zoom.value = 1.0
+			portrait_view.scroll_horizontal = 0
+			portrait_view.scroll_vertical = 0)
 		var outfit := Button.new()
 		outfit.text = "Nysera / travel outfit"
 		right.add_child(outfit)
