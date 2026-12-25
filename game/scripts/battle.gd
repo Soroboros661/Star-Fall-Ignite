@@ -1,5 +1,6 @@
 extends PanelContainer
 signal finished(victory: bool)
+signal action_performed(actor_name: String, action: String)
 const MAX_PARTY := 5
 const Astral = preload("res://scripts/astral_ui.gd")
 var gauges: Array[ProgressBar] = []
@@ -65,6 +66,7 @@ func take_turn(action: String) -> void:
 	if target < 0: return
 	var actor := party[cursor]
 	var message := str(actor["name"]) + " uses " + action
+	action_performed.emit(str(actor["name"]),action)
 	if action == "Guard":
 		actor["guard"] = true
 	else:
