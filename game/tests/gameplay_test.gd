@@ -50,11 +50,12 @@ func _initialize() -> void:
 	call_deferred("finish_timed_tests")
 
 func finish_timed_tests() -> void:
-	test_combat_events()
-	test_focus()
+	await test_combat_events()
+	await test_focus()
 	test_traveler_gait()
 	await test_timed_combo()
 	await test_patrol()
+	await test_chapter()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -220,12 +221,12 @@ func test_combat_events() -> void:
 	var members: Array[Dictionary] = [{"name":"Nysera","hp":20,"max_hp":20,"attack":8}]
 	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":10,"max_hp":10,"attack":6}]
 	battle.begin(members,opponents)
-	battle.take_turn("Guard")
+	await battle.take_turn("Guard")
 	check(events.size() == 2,"Guard and retaliation emit events")
 	if events.size() == 2:
 		check(events[0] == ["Nysera","Guard","Nysera",0],"Guard event targets actor")
 		check(events[1] == ["Hunter","Attack","Nysera",3],"Retaliation reports mitigated damage")
-	battle.take_turn("Skill")
+	await battle.take_turn("Skill")
 	check(events.size() == 3,"Lethal skill emits one event without retaliation")
 	if events.size() == 3:
 		check(events[2] == ["Nysera","Skill","Hunter",10],"Overkill reports actual HP lost")
@@ -304,10 +305,10 @@ func test_focus() -> void:
 	var members: Array[Dictionary] = [{"name":"Traveler","hp":30,"max_hp":30,"attack":5}]
 	var enemies: Array[Dictionary] = [{"name":"Hunter","hp":40,"max_hp":40,"attack":4}]
 	battle.begin(members,enemies)
-	battle.take_turn("Skill")
-	battle.take_turn("Skill")
+	await battle.take_turn("Skill")
+	await battle.take_turn("Skill")
 	check(battle.enemies[0].hp == 30 and battle.party[0].hp == 26,"Empty focus blocks skill and retaliation")
-	battle.take_turn("Guard")
+	await battle.take_turn("Guard")
 	check(battle.party[0].focus == 1 and battle.party[0].hp == 24,"Guard restores focus and halves damage")
 	battle.free()
 
@@ -384,3 +385,60 @@ func test_traveler_gait() -> void:
 	check(is_equal_approx(visual.phase,PI/2.0),"Reduced motion suppresses stepping")
 	astral.reduced_motion = previous
 	visual.free()
+
+func test_chapter() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var previous: bool = astral.reduced_motion
+	astral.reduced_motion = true
+	var world = preload("res://main.gd").new()
+	world.progress.save_path = "user://chapter_%d.json" % Time.get_ticks_usec()
+	root.add_child(world)
+	var p = world.progress
+	world.hero.position = Vector3(3,0,2)
+	world.interaction()
+	check(p.state.beacon and world.nysera.visible,"Beacon reveals Nysera")
+	world.hero.position = Vector3(7,0,5)
+	world.interaction()
+	world.interaction()
+	for turn in range(12):
+		if not world.battle.active: break
+		world.battle.take_turn("Attack")
+	world.battle.actions.get_child(-1).pressed.emit()
+	await process_frame
+	world.interaction()
+	check(p.state.village and p.state.rescued,"Rescue unlocks Emberfall")
+	world.hero.position = world.Chapter.COURIER
+	world.interaction()
+	check(world.Chapter.stage(p.state) == 4,"Courier unlocks relay")
+	world.hero.position = world.Chapter.RELAY
+	world.interaction()
+	for turn in range(16):
+		if not world.battle.active: break
+		world.battle.take_turn("Attack")
+	check(world.battle.living(world.battle.party) == -1,"Ignoring pulses can lose the fight")
+	world.battle.actions.get_child(-1).pressed.emit()
+	await process_frame
+	check(not p.state.recorder and p.state.rescued,"Defeat keeps rescue and allows retry")
+	world.interaction()
+	var fight: Battle = world.battle
+	for turn in range(20):
+		if not fight.active: break
+		fight.take_turn("Guard" if fight.pulse_due() else "Skill")
+		if turn == 3:
+			check(fight.party[0].hp == 42 and fight.party[1].hp == 41,"Guard mitigates both pulse hits")
+	check(fight.living(fight.enemies) == -1,"Guard and skill rotation wins")
+	fight.actions.get_child(-1).pressed.emit()
+	await process_frame
+	var loaded := Progress.new()
+	loaded.save_path = p.save_path
+	check(loaded.load_game() and world.Chapter.stage(loaded.state) == 5,"Recorder survives reload")
+	world.hero.position = world.Chapter.COURIER
+	world.interaction()
+	world.interaction()
+	check(loaded.load_game() and world.Chapter.stage(loaded.state) == 6,"Chapter completion persists")
+	check(loaded.state.xp == 75 and loaded.state.credits == 70,"One-time courier rewards")
+	check(loaded.equip_weapon("starblade") and loaded.attack_bonus() == 9,"Equip chapter reward")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
+	world.queue_free()
+	await process_frame
+	astral.reduced_motion = previous

@@ -1,4 +1,9 @@
 extends Node3D
+const Chapter = preload("res://scripts/chapter.gd")
+const Site = preload("res://scripts/landing_site.gd")
+var objective: Label
+var marker: MeshInstance3D
+var guardian: Node3D
 var hero: CharacterBody3D
 var camera: Camera3D
 var status: Label
@@ -15,7 +20,7 @@ const NyseraPortrait = preload("res://scripts/nysera_portrait.gd")
 var met_nysera := false
 var interaction_held := false
 const Battle = preload("res://scripts/battle.gd")
-var battle: PanelContainer
+var battle: Control
 var rescued := false
 var ui_layer: CanvasLayer
 const Progress = preload("res://scripts/progress.gd")
@@ -51,13 +56,22 @@ func _ready():
 	env.environment.background_mode = Environment.BG_COLOR
 	env.environment.background_color = Color("#263b50")
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color.WHITE
+	env.environment.ambient_light_color = Color("#aabbe9")
 	env.environment.ambient_light_energy = 0.65
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	add_child(sun)
+	sun.shadow_enabled = true
+	sun.light_color = Color("#ffdeb7")
+	sun.light_energy = 0.78
 	sun.rotation_degrees = Vector3(-55, -35, 0)
-	box(self, Vector3(0,-0.25,0), Vector3(30,0.5,30), Color("#536b4c"))
+	box(self, Vector3(0,-0.25,0), Vector3(30,0.5,30), Color("#394d46"))
+	var site := Site.new()
+	add_child(site)
+	marker = site.shape(Vector3.ZERO,0.0,0.28,0.52,"ffd887",4)
+	marker.material_override = StandardMaterial3D.new()
+	marker.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker.material_override.albedo_color = Color("#ffd887")
 	hero = CharacterBody3D.new()
 	add_child(hero)
 	visual = Visual.new()
@@ -72,7 +86,7 @@ func _ready():
 	beacon = box(self, Vector3(3,0.7,2), Vector3(0.7,1.4,0.7), Color.CYAN)
 	var wreck := StaticBody3D.new()
 	add_child(wreck)
-	wreck.position = Vector3(-5,1,-4)
+	wreck.position = Vector3(-5,1,3)
 	box(wreck, Vector3.ZERO, Vector3(6,2,3), Color("#727e90"))
 	var wreck_collision := CollisionShape3D.new()
 	var wreck_shape := BoxShape3D.new()
@@ -105,7 +119,8 @@ func _ready():
 	hud.position = Vector2(24,20)
 	var hud_layout := VBoxContainer.new()
 	hud.add_child(hud_layout)
-	hud_layout.add_child(Astral.heading("STAR FALL  /  IGNITE"))
+	objective = Astral.heading("I   /   BROKEN HORIZON")
+	hud_layout.add_child(objective)
 	status = Label.new()
 	status.custom_minimum_size.x = 780
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -116,12 +131,12 @@ func _ready():
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(portrait)
 	portrait.hide()
-	status.text = "BROKEN HORIZON  |  Recover the distress beacon"
+	status.text = "Your ship fell out of orbit. A distress signal pulses beyond the wreck."
 	progress.load_game()
 	activated = progress.state["beacon"]
 	rescued = progress.state["rescued"]
 	nysera.visible = activated
-	visual.equip(1 if progress.state["weapon"] == "hunter_blade" else 0)
+	visual.equip(1 if progress.state["weapon"] in ["hunter_blade","starblade"] else 0)
 	if rescued: status.text = "Nysera has joined. Progress restored."
 	elif activated: status.text = "Beacon recovered. Find Nysera."
 	var controls := HBoxContainer.new()
@@ -161,6 +176,22 @@ func _ready():
 	Astral.wire_button(motion)
 	visual.apply_cosmetics(progress.state["wardrobe"],progress.state["dyes"],progress.DYES)
 	if progress.state["village"]: enter_village()
+	update_objective()
+
+func update_objective() -> void:
+	var stage := Chapter.stage(progress.state)
+	var step: Array = Chapter.STEPS[stage]
+	marker.visible = stage < 6 and not is_instance_valid(interior) and not is_instance_valid(battle)
+	marker.position = step[1]+Vector3.UP*2.55
+	var offset: Vector3 = step[1]-hero.position
+	var angle := atan2(offset.z+offset.x,offset.x-offset.z)
+	var arrow: String = ["→","↘","↓","↙","←","↖","↑","↗"][posmod(roundi(angle*4/PI),8)]
+	var hint := "Interact" if offset.length() < 1.8 else "%s  %d m" % [arrow,ceili(offset.length())]
+	if stage == 6: hint = "Free roam"
+	if is_instance_valid(interior): hint = "Exit south"
+	objective.text = "I   /   BROKEN HORIZON     •     %s    %s" % [step[0],hint]
+	beacon.visible = not activated
+	if is_instance_valid(guardian): guardian.visible = not progress.state.recorder
 
 func open_inspection() -> void:
 	if is_instance_valid(inspection) or is_instance_valid(battle) or is_instance_valid(village_panel) or is_instance_valid(inventory_panel): return
@@ -187,6 +218,17 @@ func enter_village() -> void:
 	var merchant := Visual.new()
 	village_root.add_child(merchant)
 	merchant.position = Vector3(12,0,-4)
+	var courier := Visual.new()
+	village_root.add_child(courier)
+	courier.position = Chapter.COURIER
+	courier.apply_cosmetics({},{"cloak":3,"torso":1},progress.DYES)
+	guardian = Node3D.new()
+	village_root.add_child(guardian)
+	guardian.position = Chapter.RELAY
+	box(guardian,Vector3.UP,Vector3(1.2,1.2,1.2),Color("#343451")).rotation.z = PI/4
+	box(guardian,Vector3(0,1,0.62),Vector3(0.9,0.16,0.12),Color("#ff6848"))
+	for side in [-1,1]:
+		box(guardian,Vector3(side,1,0),Vector3(0.25,1.8,0.4),Color("#d2a662"))
 	crop_root = Node3D.new()
 	village_root.add_child(crop_root)
 	nysera.position = Vector3(10,1,-1)
@@ -255,7 +297,7 @@ func toggle_inventory() -> void:
 	inventory_text.custom_minimum_size = Vector2(420,150)
 	layout.add_child(inventory_text)
 	inventory_text.text = progress.summary()
-	for id in ["survival_blade","hunter_blade"]:
+	for id in ["survival_blade","hunter_blade","starblade"]:
 		var b := Button.new()
 		b.text = "Equip " + str(progress.ITEMS[id]["name"])
 		b.disabled = not progress.state["inventory"].has(id)
@@ -271,7 +313,7 @@ func toggle_inventory() -> void:
 func equip_item(id: String) -> void:
 	if progress.equip_weapon(id):
 		inventory_text.text = progress.summary()
-		visual.equip(1 if id == "hunter_blade" else 0)
+		visual.equip(1 if id in ["hunter_blade","starblade"] else 0)
 		visual.apply_cosmetics(progress.state["wardrobe"],progress.state["dyes"],progress.DYES)
 
 func change_outfit():
@@ -298,6 +340,19 @@ func interaction():
 			hero.position = Vector3(9,0,-6)
 			status.text = "EMBERFALL | Welcome home."
 		return
+	if progress.state.village and hero.position.distance_to(Chapter.COURIER) < 1.8:
+		if Chapter.report(progress):
+			status.text = "CHAPTER I COMPLETE • The missing villagers boarded your ship before launch. The Queen summons you. +50 XP, +30 credits, Royal Starblade."
+		elif progress.state.case_closed:
+			status.text = "Courier: The Queen has your evidence. Equip the Royal Starblade in Inventory."
+		else:
+			progress.state.commission = true
+			progress.save_game()
+			status.text = "Courier: Your engines were sabotaged. The relay holds your flight recorder. Guard when its core glows red."
+		return
+	if Chapter.stage(progress.state) == 4 and hero.position.distance_to(Chapter.RELAY) < 1.8:
+		start_encounter(false,true)
+		return
 	if progress.state["village"] and hero.position.distance_to(Vector3(9,0,-7)) < 2.0:
 		enter_home()
 		return
@@ -308,7 +363,7 @@ func interaction():
 	if progress.state["village"] and hero.position.distance_to(Vector3(12,0,-3)) < 2.5:
 		open_homestead()
 		return
-	if activated and hero.position.distance_to(Vector3(7,0,5)) < 2.0:
+	if activated and not progress.state.village and hero.position.distance_to(Vector3(7,0,5)) < 2.0:
 		if rescued:
 			enter_village()
 			status.text = "EMBERFALL | Approach the gold merchant stall and interact."
@@ -327,11 +382,11 @@ func interaction():
 		nysera.visible = true
 		status.text = "Beacon recovered. Investigate the silver-haired stranger to the southeast."
 
-func start_encounter(patrol: bool) -> void:
+func start_encounter(patrol: bool, boss := false) -> void:
 	portrait.hide()
 	battle = Battle.new()
 	ui_root.add_child(battle)
-	battle.position = Vector2(310,100)
+	battle.position = Vector2.ZERO
 	var bonus: int = progress.party_level()-1
 	var members: Array[Dictionary] = [{"name":"Traveler","hp":55,"max_hp":55,"attack":6 + progress.attack_bonus() + bonus},{"name":"Nysera","hp":45,"max_hp":45,"attack":12 + bonus}]
 	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":38,"max_hp":38,"attack":8},{"name":"Scout","hp":26,"max_hp":26,"attack":6}]
@@ -340,11 +395,12 @@ func start_encounter(patrol: bool) -> void:
 			enemy.hp += 4*bonus
 			enemy.max_hp = enemy.hp
 			enemy.attack += bonus/3
-	battle.finished.connect(encounter_result.bind(patrol))
+	if boss:
+		opponents = [{"name":"Relay Guardian","hp":124,"max_hp":124,"attack":9,"guardian":true}]
+	battle.finished.connect(encounter_result.bind(patrol,boss))
 	battle.combat_event.connect(_on_combat_event)
 	battle.action_performed.connect(_on_combat_action)
 	portrait.clear_combat_motion()
-	portrait.show()
 	battle.begin(members,opponents)
 	Astral.reveal(battle)
 func _on_combat_action(actor_name: String, action: String) -> void:
@@ -357,11 +413,17 @@ func _on_combat_event(actor_name: String, action: String, target_name: String, d
 	if target_name == "Nysera" and damage > 0:
 		portrait.play_reaction("hit")
 
-func encounter_result(victory: bool, patrol: bool) -> void:
+func encounter_result(victory: bool, patrol: bool, boss := false) -> void:
 	portrait.clear_combat_motion()
 	portrait.hide()
 	battle = null
 	interaction_held = true
+	if boss:
+		if victory:
+			progress.state.recorder = true
+			progress.save_game()
+		status.text = "Nysera: That is my brother’s name on the passenger list. Take this to the courier." if victory else "Regroup. Guard the red pulse and use Skills between pulses."
+		return
 	if patrol:
 		if victory: progress.patrol_reward()
 		status.text = "Patrol won! +25 XP, +5 credits. Party Lv %d" % progress.party_level() if victory else "Patrol lost. Regroup in Emberfall."
@@ -371,6 +433,7 @@ func encounter_result(victory: bool, patrol: bool) -> void:
 	status.text = "Nysera joins! +25 XP. Next destination: Emberfall." if victory else "The hunters remain. Interact with Nysera to retry."
 func _physics_process(delta):
 	refresh_crops()
+	update_objective()
 	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection):
 		hero.velocity = Vector3.ZERO
 		visual.animate_motion(Vector3.ZERO,delta)

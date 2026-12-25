@@ -1,4 +1,7 @@
-extends PanelContainer
+extends Control
+const Arena = preload("res://scripts/arena.gd")
+var arena: Arena
+var banner: Label
 signal finished(victory: bool)
 signal action_performed(actor_name: String, action: String)
 signal combat_event(actor_name: String, action: String, target_name: String, damage: int)
@@ -14,15 +17,35 @@ var log_label: Label
 var actions: HBoxContainer
 var cursor := 0
 var active := false
+var current_action := ""
+var round_number := 1
+
+func pulse_due() -> bool:
+	return enemies[0].get("guardian",false) and round_number%2 == 0
 func begin(members: Array[Dictionary], opponents: Array[Dictionary]) -> void:
+	round_number = 1
 	party = members.slice(0, MAX_PARTY).duplicate(true)
 	enemies = opponents.duplicate(true)
 	for member in party: member["focus"] = 1
 	cursor = 0
 	active = true
-	var layout := VBoxContainer.new()
-	add_child(layout)
-	layout.add_child(Astral.heading("ENCOUNTER  /  HUNTERS"))
+	size = Vector2(1280,720)
+	arena = Arena.new()
+	add_child(arena)
+	combat_event.connect(arena.impact)
+	combat_event.connect(show_hit)
+	action_performed.connect(arena.strike)
+	var header := PanelContainer.new()
+	header.position = Vector2(32,24)
+	add_child(header)
+	banner = Astral.heading("")
+	header.add_child(banner)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(32,582)
+	panel.custom_minimum_size = Vector2(1216,112)
+	add_child(panel)
+	var layout := HBoxContainer.new()
+	panel.add_child(layout)
 	for unit in party + enemies:
 		var bar := ProgressBar.new()
 		bar.max_value = float(unit["max_hp"])
@@ -31,38 +54,49 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary]) -> void:
 		bar.show_percentage = false
 		bar.add_theme_stylebox_override("background",Astral.frame(Color("#111a29"),Color("#47536a")))
 		bar.add_theme_stylebox_override("fill",Astral.frame(Color("#398b81") if gauges.size() < party.size() else Color("#b65d62"),Color("#c4b49a")))
-		layout.add_child(bar)
+		var ally := gauges.size() < party.size()
+		for style in ["background","fill"]:
+			bar.get_theme_stylebox(style).set_content_margin_all(0)
+		arena.add_unit(unit,ally,gauges.size() if ally else gauges.size()-party.size(),bar)
 		gauges.append(bar)
 	log_label = Label.new()
-	log_label.custom_minimum_size = Vector2(560,180)
+	log_label.custom_minimum_size = Vector2(535,72)
+	log_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	log_label.add_theme_font_size_override("font_size",19)
 	layout.add_child(log_label)
 	actions = HBoxContainer.new()
 	layout.add_child(actions)
 	for action in ["Attack","Skill","Guard"]:
 		var b := Button.new()
 		b.text = action
-		b.custom_minimum_size = Vector2(140,65)
+		b.custom_minimum_size = Vector2(145,72)
 		actions.add_child(b)
 		Astral.wire_button(b)
 		b.pressed.connect(take_turn.bind(action))
 	actions.get_child(0).grab_focus()
-	refresh("The hunters block your escape.")
+	refresh("The relay awakens." if enemies[0].get("guardian",false) else "The hunters block your escape.")
+func show_hit(_actor: String, action: String, _target: String, _damage: int) -> void:
+	if combo_busy:
+		refresh(current_action + "  •  " + action if action.ends_with("Jab") else current_action)
+
 func living(group: Array[Dictionary]) -> int:
 	for i in range(group.size()):
 		if int(group[i]["hp"]) > 0:
 			return i
 	return -1
 func refresh(message: String) -> void:
-	var lines := PackedStringArray([message,""])
-	for unit in party:
-		lines.append("%s  HP %d/%d" % [unit["name"],unit["hp"],unit["max_hp"]])
-	for unit in enemies:
-		lines.append("%s  HP %d/%d" % [unit["name"],unit["hp"],unit["max_hp"]])
+	var danger := active and pulse_due()
+	banner.text = ("RELAY  /  RED PULSE    •    Guard both heroes!" if danger else "BROKEN HORIZON    /    ROUND %02d" % round_number)
+	banner.modulate = Color("#ff9980") if danger else Color.WHITE
+	for unit in party+enemies:
+		arena.sync(unit,active and unit == party[cursor])
+	log_label.text = message
 	if active:
 		var focus := int(party[cursor]["focus"])
+		actions.modulate.a = 0.6 if combo_busy else 1.0
 		actions.get_child(1).disabled = focus == 0
-		lines.append("Turn: %s • Focus %d/2 • Attack or Guard +1, Skill −1" % [party[cursor]["name"],focus])
-	log_label.text = "\n".join(lines)
+		log_label.text = "%s   •   Focus %d/2     |     %s
+%s" % [party[cursor].name,focus,"Guard against pulse" if danger else "Skill costs 1",message]
 	var units := party + enemies
 	for i in range(gauges.size()):
 		if gauge_tweens.has(i):
@@ -82,8 +116,12 @@ func take_turn(action: String) -> void:
 	var actor := party[cursor]
 	if action not in ["Attack","Skill","Guard"]: return
 	if action == "Skill" and actor["focus"] == 0: return
+	var timed: bool = not Astral.reduced_motion and not (actor.name == "Nysera" and action == "Attack")
+	combo_busy = not Astral.reduced_motion
 	actor["focus"] = mini(2,int(actor["focus"]) + (-1 if action == "Skill" else 1))
 	var message := str(actor["name"]) + " uses " + action
+	current_action = message
+	if combo_busy: refresh(message)
 	action_performed.emit(str(actor["name"]),action)
 	if action == "Guard":
 		actor["guard"] = true
@@ -101,7 +139,11 @@ func take_turn(action: String) -> void:
 			if not Astral.reduced_motion: await get_tree().create_timer(Combo.DURATION-Combo.LEFT_HIT).timeout
 			combo_busy = false
 		else:
+			if timed: await get_tree().create_timer(0.13).timeout
 			apply_jab(actor,target,action,damage)
+	if timed:
+		await get_tree().create_timer(0.24).timeout
+		combo_busy = false
 	if living(enemies) < 0:
 		end_battle(true)
 		return
@@ -111,6 +153,13 @@ func take_turn(action: String) -> void:
 	if cursor >= party.size():
 		for enemy in enemies:
 			if int(enemy["hp"]) <= 0: continue
+			if pulse_due():
+				for unit in party:
+					if unit.hp <= 0: continue
+					var hit := mini(unit.hp,4 if unit.get("guard",false) else 23)
+					unit.hp -= hit
+					combat_event.emit(enemy.name,"Red Pulse",unit.name,hit)
+				continue
 			var victim := living(party)
 			if victim < 0: break
 			var damage := int(enemy["attack"])
@@ -118,17 +167,19 @@ func take_turn(action: String) -> void:
 			var actual_damage := mini(damage,int(party[victim]["hp"]))
 			party[victim]["hp"] = maxi(0,int(party[victim]["hp"])-damage)
 			combat_event.emit(str(enemy["name"]),"Attack",str(party[victim]["name"]),actual_damage)
+		round_number += 1
 		for unit in party: unit["guard"] = false
 		cursor = living(party)
 		if cursor < 0:
 			end_battle(false)
 			return
-		message += " | Hunters retaliate."
+		message += " | Enemy retaliation."
 	refresh(message)
 func end_battle(victory: bool) -> void:
 	active = false
 	refresh("Victory!" if victory else "Defeat. You can retry.")
-	for b in actions.get_children(): b.disabled = true
+	actions.modulate = Color.WHITE
+	for b in actions.get_children(): b.hide()
 	var close := Button.new()
 	close.text = "Continue"
 	actions.add_child(close)
