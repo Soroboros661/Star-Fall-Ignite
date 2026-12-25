@@ -1,6 +1,7 @@
 extends SceneTree
 const Progress = preload("res://scripts/progress.gd")
 const Portrait = preload("res://scripts/nysera_portrait.gd")
+const Rig = preload("res://scripts/nysera_segment_rig.gd")
 var failures := 0
 func check(condition: bool, description: String) -> void:
 	if not condition:
@@ -36,6 +37,7 @@ func _initialize() -> void:
 	check(q.state["dyes"].get("boots") == 3,"Restore dye")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
 	test_portrait()
+	test_rig()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -64,4 +66,31 @@ func test_portrait() -> void:
 	check(portrait.production_texture(1,"neutral") != null,"Production travel texture loads")
 	var travel_path := "res://art/nysera/1_neutral.png"
 	check(FileAccess.get_sha256(travel_path) == "720ae47e5243acd224a7d967a489fe3bd056b3784ca46a1c17f801d68f34643b","Production travel PNG integrity")
+	portrait.free()
+
+func test_rig() -> void:
+	var rig := Rig.new()
+	check(not rig.configure({}, {}, {}),"Reject incomplete rig")
+	var pivots := {}
+	var textures := {}
+	var offsets := {}
+	var texture := ImageTexture.create_from_image(Image.create(2,2,false,Image.FORMAT_RGBA8))
+	for key in Rig.HIERARCHY:
+		pivots[key] = Vector2(10,20)
+		textures[key] = texture
+		offsets[key] = Vector2.ZERO
+	check(rig.configure(pivots,textures,offsets),"Configure complete rig")
+	check(rig.joints.size() == 17,"All articulated joints created")
+	if rig.joints.has("forearm_l") and rig.joints.has("upper_arm_l"):
+		check(rig.joints["forearm_l"].get_parent() == rig.joints["upper_arm_l"],"Elbow follows upper arm")
+		rig.pose_joint("upper_arm_l",0.5)
+		check(is_equal_approx(rig.joints["upper_arm_l"].rotation,0.5),"Joint pose applied")
+		rig.reset_pose()
+		check(is_zero_approx(rig.joints["upper_arm_l"].rotation),"Joint pose reset")
+	rig.free()
+	var portrait := Portrait.new()
+	var master := portrait.production_texture(0,"neutral")
+	check(master != null and master.get_height() == 1536 and master.get_width() == 1024,"Full body master selected")
+	portrait.dialogue_crop = true
+	check(portrait.framed_texture(master) is AtlasTexture,"Dialogue reuses master atlas")
 	portrait.free()
