@@ -16,9 +16,33 @@ var attack_progress := 1.0
 var attack_strength := 1.0
 var reaction_progress := 1.0
 var reaction_kind := ""
+var reaction_queue: Array[String] = []
+
+func clear_combat_motion() -> void:
+	reaction_queue.clear()
+	reaction_progress = 1.0
+	attack_progress = 1.0
+	reaction_kind = ""
+	rotation = 0.0
+	modulate = Color.WHITE
+
+func advance_reactions(delta: float) -> void:
+	if not is_finite(delta) or delta <= 0.0: return
+	var remaining := delta/0.35
+	while remaining > 0.0:
+		if reaction_progress >= 1.0:
+			if reaction_queue.is_empty(): return
+			reaction_kind = reaction_queue.pop_front()
+			reaction_progress = 0.0
+		var step := minf(remaining,1.0-reaction_progress)
+		reaction_progress = minf(1.0,reaction_progress+step)
+		remaining -= step
 
 func play_reaction(kind: String) -> void:
 	if kind not in ["guard","hit"]: return
+	if reaction_progress < 1.0:
+		if reaction_queue.size() < 8: reaction_queue.append(kind)
+		return
 	reaction_kind = kind
 	reaction_progress = 0.0
 
@@ -200,10 +224,7 @@ func production_texture(outfit: int, mood: String) -> Texture2D:
 func _process(delta: float) -> void:
 	if parts.size() < 4 or not is_visible_in_tree(): return
 	if Astral.reduced_motion:
-		attack_progress = 1.0
-		reaction_progress = 1.0
-		modulate = Color.WHITE
-		rotation = 0.0
+		clear_combat_motion()
 		for part in parts: part.rotation = 0.0; part.scale = Vector2.ONE
 		if blink_active:
 			blink_active = false
@@ -221,7 +242,7 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	attack_progress = minf(1.0,attack_progress + delta/0.45)
-	reaction_progress = minf(1.0,reaction_progress + delta/0.35)
+	advance_reactions(delta)
 	var weight := reaction_weight()
 	pivot_offset = size*0.5
 	rotation = -0.06*weight if reaction_kind == "hit" else 0.04*weight
