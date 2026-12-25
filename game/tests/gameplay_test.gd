@@ -104,6 +104,9 @@ func test_rig() -> void:
 	check(rig.joints["thigh_l"].rotation > 0.0 and rig.joints["thigh_r"].rotation < 0.0,"Opposing walk strides")
 	rig.apply_walk_pose(PI/2.0,0.0)
 	check(is_zero_approx(rig.joints["thigh_l"].rotation),"Zero walk blend resets legs")
+	check(Rig.attack_arc(0.125) < 0.0,"Attack anticipates opposite strike direction")
+	check(is_equal_approx(Rig.attack_arc(0.45),1.0),"Attack peaks at impact")
+	check(Rig.attack_arc(0.75) < Rig.attack_arc(0.45),"Attack recovers after impact")
 	rig.apply_attack_pose(0.5)
 	check(rig.joints["upper_arm_r"].rotation < -0.5,"Attack reaches articulated peak")
 	rig.apply_attack_pose(1.0)
@@ -208,4 +211,7 @@ func test_combat_reactions() -> void:
 	portrait.motion_strength = 0.0
 	portrait.reaction_progress = 0.5
 	check(is_zero_approx(portrait.reaction_weight()),"Disabled motion suppresses reaction")
+	portrait.play_reaction("guard")
+	portrait.clear_combat_motion()
+	check(portrait.reaction_queue.is_empty() and portrait.reaction_progress == 1.0,"Combat reset clears pending reactions")
 	portrait.free()
