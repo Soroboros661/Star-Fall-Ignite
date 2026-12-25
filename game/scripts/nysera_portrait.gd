@@ -90,7 +90,7 @@ func refresh_mode() -> void:
 	if is_instance_valid(face): face.visible = not use_raster
 func framed_texture(source: Texture2D) -> Texture2D:
 	if source == null or not dialogue_crop: return source
-	if source.get_height() < source.get_width()*1.6: return source
+	if source.get_height() < source.get_width()*1.45: return source
 	var key := source.get_instance_id()
 	if crop_cache.has(key): return crop_cache[key] as Texture2D
 	var crop := AtlasTexture.new()
