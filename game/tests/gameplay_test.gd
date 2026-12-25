@@ -38,6 +38,7 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
 	test_portrait()
 	test_rig()
+	test_inertia()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -91,6 +92,26 @@ func test_rig() -> void:
 	var portrait := Portrait.new()
 	var master := portrait.production_texture(0,"neutral")
 	check(master != null and master.get_height() == 1536 and master.get_width() == 1024,"Full body master selected")
+	check(FileAccess.get_sha256("res://art/nysera/0_neutral_full.png") == "101c722c1bb3dd6c6b98cbd1a28839c549a0ffc34d31e116dbc117533d47879c","Full body PNG integrity")
 	portrait.dialogue_crop = true
 	check(portrait.framed_texture(master) is AtlasTexture,"Dialogue reuses master atlas")
+	portrait.free()
+
+func test_inertia() -> void:
+	var portrait := Portrait.new()
+	portrait.set_movement_acceleration(100.0)
+	check(is_equal_approx(portrait.movement_acceleration,1.0),"Acceleration clamped")
+	portrait.set_movement_acceleration(NAN)
+	check(is_zero_approx(portrait.movement_acceleration),"Reject nonfinite acceleration")
+	portrait.body_motion = 1.0
+	portrait.set_movement_acceleration(1.0)
+	for i in range(240): portrait.advance_springs(1.0/120.0)
+	var armored := portrait.body_offset
+	portrait.set_outfit(1)
+	for i in range(240): portrait.advance_springs(1.0/120.0)
+	check(portrait.body_offset > armored,"Travel outfit permits greater torso response")
+	check(absf(portrait.body_offset) <= 0.008,"Inertial torso displacement bounded")
+	portrait.body_motion = 0.0
+	portrait.advance_springs(1.0/120.0)
+	check(is_zero_approx(portrait.body_offset),"Zero intensity resets inertial motion")
 	portrait.free()
