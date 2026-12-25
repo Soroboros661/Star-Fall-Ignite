@@ -386,6 +386,7 @@ func _physics_process(delta):
 		pressed = pressed or Input.is_joy_button_pressed(pad, JOY_BUTTON_A)
 	if pressed and not interaction_held: interaction()
 	interaction_held = pressed
+	var start := hero.position
 	if d.length() > 0.18:
 		d = d.limit_length()
 		hero.velocity = Vector3(d.x+d.y,0,d.y-d.x) * 3.0
@@ -393,13 +394,14 @@ func _physics_process(delta):
 		
 	else:
 		hero.velocity = Vector3.ZERO
-	visual.animate_motion(hero.velocity, delta)
-	update_portrait_motion(delta)
 	if is_instance_valid(interior):
 		hero.position.x = clampf(hero.position.x,-3.7,3.7)
 		hero.position.z = clampf(hero.position.z,-3.2,3.2)
 	hero.position.x = clampf(hero.position.x,-14,14)
 	hero.position.z = clampf(hero.position.z,-14,14)
+	hero.velocity = (hero.position-start)/delta
+	visual.animate_motion(hero.velocity,delta)
+	update_portrait_motion(delta)
 	camera.position = hero.position + Vector3(8,10,8)
 	camera.look_at(hero.position)
 

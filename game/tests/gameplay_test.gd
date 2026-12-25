@@ -52,6 +52,7 @@ func _initialize() -> void:
 func finish_timed_tests() -> void:
 	test_combat_events()
 	test_focus()
+	test_traveler_gait()
 	await test_timed_combo()
 	await test_patrol()
 	print("GAMEPLAY TEST FAILURES: ",failures)
@@ -340,3 +341,46 @@ func test_patrol() -> void:
 	world.queue_free()
 	await process_frame
 	astral.reduced_motion = previous
+
+func test_traveler_gait() -> void:
+	var visual := preload("res://scripts/character_visual.gd").new()
+	root.add_child(visual)
+	var astral = preload("res://scripts/astral_ui.gd")
+	var previous: bool = astral.reduced_motion
+	astral.reduced_motion = false
+	for fps in [30,60,120]:
+		visual.animate_motion(Vector3.ZERO,0.0)
+		var velocity := Vector3(1,0,-1).normalized()*3.7
+		var anchors := {}
+		var swings := 0
+		for frame in range(fps):
+			visual.position += velocity/fps
+			visual.animate_motion(velocity,1.0/fps)
+			for i in range(2):
+				var hip: Vector3 = visual.legs[i].global_position
+				var knee: Vector3 = visual.knees[i].global_position
+				var boot: Node3D = visual.slots.boots[i]
+				var foot := boot.global_position
+				check(absf(hip.distance_to(knee)-visual.BONE) < 0.0001 and absf(knee.distance_to(foot)-visual.BONE) < 0.0001,"Traveler bone lengths")
+				check(boot.global_basis.y.is_equal_approx(Vector3.UP),"Level Traveler boots")
+				if fposmod(visual.phase/PI+i,2.0) < 1.0:
+					check(absf(foot.y-visual.SOLE) < 0.0001,"Sole touches ground")
+					if anchors.has(i):
+						check(foot.distance_to(anchors[i]) < 0.0001,"Stance stays fixed in world space")
+					anchors[i] = foot
+				else:
+					anchors.erase(i)
+					check(foot.y >= visual.SOLE-0.0001,"Swing avoids floor penetration")
+					if foot.y > visual.SOLE+0.08: swings += 1
+		check(swings > 0,"Traveler lifts swinging boot")
+	var before: Vector3 = visual.ankles[0].global_position
+	visual.animate_motion(Vector3.ZERO,0.016)
+	check(before.distance_to(visual.ankles[0].global_position) < 0.05,"Bounded stop transition")
+	for frame in range(12): visual.animate_motion(Vector3.ZERO,0.016)
+	for boot in visual.slots.boots:
+		check(absf(boot.global_position.y-visual.SOLE) < 0.0001,"Both feet grounded at rest")
+	astral.reduced_motion = true
+	visual.animate_motion(Vector3.RIGHT,0.1)
+	check(is_equal_approx(visual.phase,PI/2.0),"Reduced motion suppresses stepping")
+	astral.reduced_motion = previous
+	visual.free()
