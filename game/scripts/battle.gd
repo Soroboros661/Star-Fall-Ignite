@@ -4,6 +4,7 @@ signal action_performed(actor_name: String, action: String)
 const MAX_PARTY := 5
 const Astral = preload("res://scripts/astral_ui.gd")
 var gauges: Array[ProgressBar] = []
+var gauge_tweens: Dictionary = {}
 var party: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
 var log_label: Label
@@ -58,8 +59,16 @@ func refresh(message: String) -> void:
 	log_label.text = "\n".join(lines)
 	var units := party + enemies
 	for i in range(gauges.size()):
-		if Astral.reduced_motion: gauges[i].value = float(units[i]["hp"])
-		else: gauges[i].create_tween().tween_property(gauges[i],"value",float(units[i]["hp"]),0.25)
+		if gauge_tweens.has(i):
+			var previous: Tween = gauge_tweens[i]
+			if previous.is_valid(): previous.kill()
+			gauge_tweens.erase(i)
+		if Astral.reduced_motion:
+			gauges[i].value = float(units[i]["hp"])
+		else:
+			var tween := gauges[i].create_tween()
+			gauge_tweens[i] = tween
+			tween.tween_property(gauges[i],"value",float(units[i]["hp"]),0.25)
 func take_turn(action: String) -> void:
 	if not active: return
 	var target := living(enemies)
