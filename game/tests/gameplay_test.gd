@@ -42,6 +42,7 @@ func _initialize() -> void:
 	test_inertia()
 	test_secondary_reversal()
 	test_combat_events()
+	test_combat_reactions()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -189,3 +190,20 @@ func test_combat_events() -> void:
 	if events.size() == 3:
 		check(events[2] == ["Nysera","Skill","Hunter",10],"Overkill reports actual HP lost")
 	battle.free()
+
+func test_combat_reactions() -> void:
+	var portrait := Portrait.new()
+	portrait.play_reaction("guard")
+	check(portrait.reaction_kind == "guard" and portrait.reaction_progress == 0.0,"Guard reaction starts")
+	portrait.reaction_progress = 0.5
+	check(is_equal_approx(portrait.reaction_weight(),portrait.motion_strength),"Reaction peaks at midpoint")
+	portrait.play_reaction("hit")
+	check(portrait.reaction_kind == "hit" and portrait.reaction_progress == 0.0,"Hit replaces guard reaction")
+	portrait.play_reaction("invalid")
+	check(portrait.reaction_kind == "hit","Unknown reaction ignored")
+	portrait.reaction_progress = 1.0
+	check(is_zero_approx(portrait.reaction_weight()),"Reaction settles at endpoint")
+	portrait.motion_strength = 0.0
+	portrait.reaction_progress = 0.5
+	check(is_zero_approx(portrait.reaction_weight()),"Disabled motion suppresses reaction")
+	portrait.free()
