@@ -235,24 +235,32 @@ func _process(delta: float) -> void:
 	parts[3].rotation = swing*0.4
 
 func advance_springs(step: float) -> void:
+	if not is_finite(step) or step <= 0.0: return
+	step = minf(step,1.0/120.0)
+	var acceleration := movement_acceleration
 	if hair_motion <= 0.0 or motion_strength <= 0.0:
 		swing = 0.0
 		speed = 0.0
-	if body_motion <= 0.0:
+	else:
+		var hair_target := (sin(elapsed*1.6)*0.025-acceleration*0.08)*motion_strength*hair_motion
+		speed += (hair_target-swing)*stiffness*step
+		speed *= exp(-damping*step)
+		swing = clampf(swing+speed*step,-0.12,0.12)
+	if body_motion <= 0.0 or motion_strength <= 0.0:
 		body_offset = 0.0
 		body_velocity = 0.0
+	else:
+		var support := 0.45 if outfit_index == 0 else 0.8
+		var mass := clampf(anatomical_mass,0.5,2.0)
+		var target := (sin(elapsed*1.8)*0.004 - 0.001 + acceleration*0.006)*body_motion*support*motion_strength
+		body_velocity += (target-body_offset)*90.0/mass*step
+		body_velocity *= exp(-(15.0/support)*step)
+		body_offset = clampf(body_offset+body_velocity*step,-0.008,0.008)
 	if clothing_motion <= 0.0 or motion_strength <= 0.0:
 		cloth_offset = 0.0
 		cloth_velocity = 0.0
-	speed += (sin(elapsed*1.6)*0.025*motion_strength*hair_motion-swing)*stiffness*step
-	speed *= exp(-damping*step)
-	swing += speed*step
-	var support := 0.45 if outfit_index == 0 else 0.8
-	var mass := clampf(anatomical_mass,0.5,2.0)
-	var target := (sin(elapsed*1.8)*0.004 - 0.001 + movement_acceleration*0.004)*body_motion*support
-	body_velocity += (target-body_offset)*90.0/mass*step
-	body_velocity *= exp(-(15.0/support)*step)
-	body_offset = clampf(body_offset+body_velocity*step,-0.008,0.008)
-	cloth_velocity += (sin(elapsed*1.3)*0.004*clothing_motion-cloth_offset)*45.0*step
-	cloth_velocity *= exp(-9.0*step)
-	cloth_offset = clampf(cloth_offset+cloth_velocity*step,-0.006,0.006)
+	else:
+		var cloth_target := (sin(elapsed*1.3)*0.004-acceleration*0.005)*clothing_motion
+		cloth_velocity += (cloth_target-cloth_offset)*45.0*step
+		cloth_velocity *= exp(-9.0*step)
+		cloth_offset = clampf(cloth_offset+cloth_velocity*step,-0.006,0.006)
