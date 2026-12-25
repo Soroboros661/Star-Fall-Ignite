@@ -23,7 +23,7 @@ func configure(pivots: Dictionary, textures: Dictionary, offsets: Dictionary, de
 		if not pivots[key].is_finite(): return false
 		var offset: Variant = offsets.get(key,Vector2.ZERO)
 		if not offset is Vector2 or not offset.is_finite(): return false
-	if depths.has(key) and (not depths[key] is int or absi(depths[key]) > 100): return false
+		if depths.has(key) and (not depths[key] is int or absi(depths[key]) > 100): return false
 	if joints.has("pelvis") and is_instance_valid(joints["pelvis"]):
 		var old_root: Node2D = joints["pelvis"]
 		remove_child(old_root)
