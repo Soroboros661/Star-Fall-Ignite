@@ -39,6 +39,7 @@ func _initialize() -> void:
 	test_portrait()
 	test_rig()
 	test_inertia()
+	test_secondary_reversal()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -139,4 +140,23 @@ func test_inertia() -> void:
 	portrait.body_motion = 0.0
 	portrait.advance_springs(1.0/120.0)
 	check(is_zero_approx(portrait.body_offset),"Zero intensity resets inertial motion")
+	portrait.free()
+
+func test_secondary_reversal() -> void:
+	var portrait := Portrait.new()
+	portrait.body_motion = 1.0
+	portrait.set_movement_acceleration(1.0)
+	for i in range(600): portrait.advance_springs(1.0/120.0)
+	check(portrait.swing < 0.0 and portrait.cloth_offset < 0.0 and portrait.body_offset > 0.0,"Acceleration drives independent springs")
+	portrait.set_movement_acceleration(-1.0)
+	for i in range(600): portrait.advance_springs(1.0/120.0)
+	check(portrait.swing > 0.0 and portrait.cloth_offset > 0.0 and portrait.body_offset < 0.0,"Reversal changes spring direction")
+	portrait.set_movement_acceleration(0.0)
+	for i in range(600): portrait.advance_springs(1.0/120.0)
+	check(absf(portrait.swing) < 0.001 and absf(portrait.cloth_offset) < 0.001,"Hair and clothing settle after acceleration")
+	portrait.motion_strength = 0.0
+	portrait.set_movement_acceleration(1.0)
+	portrait.advance_springs(1.0/120.0)
+	check(portrait.swing == 0.0 and portrait.body_offset == 0.0 and portrait.cloth_offset == 0.0,"Global motion disable clears displacement")
+	check(portrait.speed == 0.0 and portrait.body_velocity == 0.0 and portrait.cloth_velocity == 0.0,"Global motion disable clears velocity")
 	portrait.free()
