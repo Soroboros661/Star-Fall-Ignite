@@ -77,7 +77,7 @@ func tend_plot(index: int, crop: String = "sungrain") -> String:
 		state["plots"][index] = {"growth":0,"watered":false,"crop":planted}
 		message = str(ITEMS[planted]["name"]) + " planted."
 	elif int(plot["growth"]) >= int(spec["days"]):
-		bag["sungrain"] = int(bag.get("sungrain",0)) + 2
+		bag[planted] = int(bag.get(planted,0)) + 2
 		state["plots"][index] = {}
 		message = "Harvested two " + str(ITEMS[planted]["name"]) + "."
 	elif not plot["watered"]:
