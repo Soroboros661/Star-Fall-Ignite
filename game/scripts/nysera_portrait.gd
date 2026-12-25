@@ -278,7 +278,7 @@ func _process(delta: float) -> void:
 				segment_rig.pose_joint("forearm_r",weight*0.9)
 		if segment_rig.visible: return
 	if attack_progress < 1.0 and reaction_progress >= 1.0:
-		rotation = -sin(attack_progress*PI)*attack_strength*motion_strength*0.08
+		rotation = -SegmentRig.attack_arc(attack_progress)*attack_strength*motion_strength*0.08
 	if raster_motion != null:
 		raster_motion.set_shader_parameter("hair_motion",swing*0.18)
 		raster_motion.set_shader_parameter("torso_motion",body_offset)
