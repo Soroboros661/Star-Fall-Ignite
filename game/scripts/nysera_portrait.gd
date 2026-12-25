@@ -2,13 +2,19 @@ extends Control
 const Astral = preload("res://scripts/astral_ui.gd")
 const LAYERS = [preload("res://art/nysera_back_hair.svg"),preload("res://art/nysera_body.svg"),preload("res://art/nysera_outfit.svg"),preload("res://art/nysera_front_hair.svg")]
 const SegmentRig = preload("res://scripts/nysera_segment_rig.gd")
-var segment_rig: Node2D
+var segment_rig: SegmentRig
 var rig_outfit := -1
 var parts: Array[TextureRect] = []
 var elapsed := 0.0
 var expression := "neutral"
 var body_offset := 0.0
 var body_velocity := 0.0
+var movement_acceleration := 0.0
+@export_range(0.5,2.0) var anatomical_mass := 1.0
+
+func set_movement_acceleration(value: float) -> void:
+	movement_acceleration = clampf(value,-1.0,1.0) if is_finite(value) else 0.0
+
 @export_range(0.0,1.0) var body_motion := 0.35
 var face: TextureRect
 var raster: TextureRect
@@ -216,8 +222,11 @@ func advance_springs(step: float) -> void:
 	speed += (sin(elapsed*1.6)*0.025*motion_strength*hair_motion-swing)*stiffness*step
 	speed *= exp(-damping*step)
 	swing += speed*step
-	body_velocity += (sin(elapsed*1.8)*0.006*body_motion-body_offset)*90.0*step
-	body_velocity *= exp(-15.0*step)
+	var support := 0.45 if outfit_index == 0 else 0.8
+	var mass := clampf(anatomical_mass,0.5,2.0)
+	var target := (sin(elapsed*1.8)*0.004 - 0.001 + movement_acceleration*0.004)*body_motion*support
+	body_velocity += (target-body_offset)*90.0/mass*step
+	body_velocity *= exp(-(15.0/support)*step)
 	body_offset = clampf(body_offset+body_velocity*step,-0.008,0.008)
 	cloth_velocity += (sin(elapsed*1.3)*0.004*clothing_motion-cloth_offset)*45.0*step
 	cloth_velocity *= exp(-9.0*step)
