@@ -12,6 +12,10 @@ var nysera: Sprite3D
 var portrait: TextureRect
 var met_nysera := false
 var interaction_held := false
+const Battle = preload("res://scripts/battle.gd")
+var battle: PanelContainer
+var rescued := false
+var ui_layer: CanvasLayer
 
 func box(parent: Node3D, pos: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
@@ -72,6 +76,7 @@ func _ready():
 	camera.size = 12
 	camera.current = true
 	var ui := CanvasLayer.new()
+	ui_layer = ui
 	add_child(ui)
 	status = Label.new()
 	ui.add_child(status)
@@ -119,16 +124,41 @@ func _unhandled_input(event):
 		change_outfit()
 
 func interaction():
+	if is_instance_valid(battle): return
 	if activated and hero.position.distance_to(Vector3(7,0,5)) < 2.0:
+		if rescued:
+			status.text = "Nysera: Emberfall lies beyond the ridge. Thank you, stranger."
+			return
+		if met_nysera:
+			start_rescue()
+			return
 		met_nysera = true
 		portrait.show()
-		status.text = "Nysera: You are not with the hunters? Then perhaps we can help each other."
+		status.text = "Nysera: The hunters are close. Help me fight them. Interact again to begin."
 	elif not activated and hero.position.distance_to(Vector3(3,0,2)) < 2.0:
 		activated = true
 		nysera.visible = true
 		status.text = "Beacon recovered. Investigate the silver-haired stranger to the southeast."
 
+func start_rescue() -> void:
+	portrait.hide()
+	battle = Battle.new()
+	ui_layer.add_child(battle)
+	battle.position = Vector2(310,100)
+	var members: Array[Dictionary] = [{"name":"Traveler","hp":55,"max_hp":55,"attack":9},{"name":"Nysera","hp":45,"max_hp":45,"attack":12}]
+	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":38,"max_hp":38,"attack":8},{"name":"Scout","hp":26,"max_hp":26,"attack":6}]
+	battle.finished.connect(rescue_result)
+	battle.begin(members,opponents)
+func rescue_result(victory: bool) -> void:
+	rescued = victory
+	status.text = "Nysera joins your journey. Next destination: Emberfall." if victory else "The hunters remain. Interact with Nysera to retry."
+	battle = null
+	interaction_held = true
 func _physics_process(delta):
+	if is_instance_valid(battle):
+		hero.velocity = Vector3.ZERO
+		visual.animate_motion(Vector3.ZERO,delta)
+		return
 	var d := touch
 	d.x += float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	d.y += float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
