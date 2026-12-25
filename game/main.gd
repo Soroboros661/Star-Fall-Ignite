@@ -6,9 +6,12 @@ var touch := Vector2.ZERO
 var beacon: MeshInstance3D
 var activated := false
 var outfit := 0
-var body: MeshInstance3D
-var weapon: MeshInstance3D
-var elapsed := 0.0
+const Visual = preload("res://scripts/character_visual.gd")
+var visual: Node3D
+var nysera: Sprite3D
+var portrait: TextureRect
+var met_nysera := false
+var interaction_held := false
 
 func box(parent: Node3D, pos: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
@@ -37,8 +40,8 @@ func _ready():
 	box(self, Vector3(0,-0.25,0), Vector3(30,0.5,30), Color("#536b4c"))
 	hero = CharacterBody3D.new()
 	add_child(hero)
-	body = box(hero, Vector3(0,0.9,0), Vector3(0.6,1.8,0.5), Color("#d6ad65"))
-	weapon = box(hero, Vector3(0.55,0.85,0), Vector3(0.12,1.3,0.12), Color("#a5e8ff"))
+	visual = Visual.new()
+	hero.add_child(visual)
 	var collider := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.3
@@ -56,6 +59,13 @@ func _ready():
 	wreck_shape.size = Vector3(6,2,3)
 	wreck_collision.shape = wreck_shape
 	wreck.add_child(wreck_collision)
+	nysera = Sprite3D.new()
+	nysera.texture = preload("res://art/nysera_concept.svg")
+	nysera.pixel_size = 0.003
+	nysera.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(nysera)
+	nysera.position = Vector3(7,1,5)
+	nysera.visible = false
 	camera = Camera3D.new()
 	add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -66,6 +76,15 @@ func _ready():
 	status = Label.new()
 	ui.add_child(status)
 	status.position = Vector2(24,24)
+	portrait = TextureRect.new()
+	portrait.texture = nysera.texture
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.position = Vector2(970,100)
+	portrait.size = Vector2(280,450)
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(portrait)
+	portrait.hide()
 	status.text = "STAR FALL: IGNITE | Approach the cyan distress beacon"
 	var controls := HBoxContainer.new()
 	ui.add_child(controls)
@@ -91,9 +110,7 @@ func _ready():
 
 func change_outfit():
 	outfit = (outfit + 1) % 2
-	var mat := body.material_override as StandardMaterial3D
-	mat.albedo_color = Color("#485e9b") if outfit == 1 else Color("#d6ad65")
-	weapon.visible = outfit == 1
+	visual.equip(outfit)
 
 func _unhandled_input(event):
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
@@ -102,28 +119,34 @@ func _unhandled_input(event):
 		change_outfit()
 
 func interaction():
-	if hero.position.distance_to(Vector3(3,0,2)) < 2.0:
+	if activated and hero.position.distance_to(Vector3(7,0,5)) < 2.0:
+		met_nysera = true
+		portrait.show()
+		status.text = "Nysera: You are not with the hunters? Then perhaps we can help each other."
+	elif not activated and hero.position.distance_to(Vector3(3,0,2)) < 2.0:
 		activated = true
-		status.text = "Beacon recovered. An unfamiliar signal leads toward Emberfall."
+		nysera.visible = true
+		status.text = "Beacon recovered. Investigate the silver-haired stranger to the southeast."
 
 func _physics_process(delta):
 	var d := touch
 	d.x += float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	d.y += float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
+	var pressed := Input.is_physical_key_pressed(KEY_SPACE)
 	if Input.get_connected_joypads().size() > 0:
 		var pad := Input.get_connected_joypads()[0]
 		d += Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X),Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
-		if Input.is_joy_button_pressed(pad, JOY_BUTTON_A): interaction()
-	if Input.is_physical_key_pressed(KEY_SPACE): interaction()
+		pressed = pressed or Input.is_joy_button_pressed(pad, JOY_BUTTON_A)
+	if pressed and not interaction_held: interaction()
+	interaction_held = pressed
 	if d.length() > 0.18:
 		d = d.limit_length()
 		hero.velocity = Vector3(d.x+d.y,0,d.y-d.x) * 3.0
 		hero.move_and_slide()
-		elapsed += delta * 10.0
-		body.position.y = 0.9 + sin(elapsed) * 0.06
+		
 	else:
 		hero.velocity = Vector3.ZERO
-		body.position.y = 0.9
+	visual.animate_motion(hero.velocity, delta)
 	hero.position.x = clampf(hero.position.x,-14,14)
 	hero.position.z = clampf(hero.position.z,-14,14)
 	camera.position = hero.position + Vector3(8,10,8)
