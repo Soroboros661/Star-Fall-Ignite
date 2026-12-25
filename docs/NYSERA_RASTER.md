@@ -1,0 +1,2 @@
+## Nysera raster integration
+Place the original PNG at game/art/nysera_master.png, or commit its base64 encoding at game/art/nysera_master.png.b64. CI decodes before import. The portrait displays the master illustration for the neutral signature outfit, with SVG fallback for expression and outfit previews. A flattened illustration cannot support independent anatomical deformation without segmented artwork and masks. The master PNG is not yet present in the repository.
