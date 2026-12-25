@@ -29,8 +29,14 @@ func begin(data, live: Node3D) -> void:
 	cam.position = Vector3(2,1.7,3)
 	cam.look_at(Vector3(0,0.9,0))
 	cam.current = true
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(320,400)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	layout.add_child(scroll)
 	var right := VBoxContainer.new()
-	layout.add_child(right)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(right)
 	right.add_child(Astral.heading("TRAVELER / WARDROBE"))
 	info = Label.new()
 	right.add_child(info)
@@ -48,6 +54,17 @@ func begin(data, live: Node3D) -> void:
 		expression.toggle_mode = true
 		right.add_child(expression)
 		expression.toggled.connect(func(on): portrait.set_expression("smile" if on else "neutral"))
+		right.add_child(Astral.heading("NYSERA / MOTION"))
+		var hair := motion_slider(right, "Hair", portrait.hair_motion)
+		hair.value_changed.connect(func(value: float): portrait.hair_motion = value)
+		var torso := motion_slider(right, "Torso", portrait.body_motion)
+		torso.value_changed.connect(func(value: float): portrait.body_motion = value)
+		var cloth := motion_slider(right, "Clothing", portrait.clothing_motion)
+		cloth.value_changed.connect(func(value: float): portrait.clothing_motion = value)
+		var reset := Button.new()
+		reset.text = "Reset motion preview"
+		right.add_child(reset)
+		reset.pressed.connect(func(): hair.value = 1.0; torso.value = 0.35; cloth.value = 1.0)
 	var options := OptionButton.new()
 	right.add_child(options)
 	for s in progress.SLOTS: options.add_item(s.capitalize())
@@ -70,6 +87,20 @@ func begin(data, live: Node3D) -> void:
 	close.pressed.connect(queue_free)
 	close.grab_focus()
 	refresh()
+func motion_slider(parent: VBoxContainer, caption: String, initial: float) -> HSlider:
+	var label := Label.new()
+	parent.add_child(label)
+	label.text = "%s: %d%%" % [caption, roundi(initial*100.0)]
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = initial
+	slider.custom_minimum_size = Vector2(0,36)
+	parent.add_child(slider)
+	slider.value_changed.connect(func(value: float): label.text = "%s: %d%%" % [caption, roundi(value*100.0)])
+	return slider
+
 func dye(index: int) -> void:
 	progress.set_dye(slot,index)
 	refresh()
