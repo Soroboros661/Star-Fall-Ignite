@@ -8,6 +8,8 @@ var slot := "torso"
 var info: Label
 const MOTION_CONFIG := "user://nysera_motion.cfg"
 var motion_config := ConfigFile.new()
+var motion_dirty := false
+var motion_save_delay := 0.0
 const NyseraPortrait = preload("res://scripts/nysera_portrait.gd")
 func begin(data, live: Node3D) -> void:
 	progress = data
@@ -100,11 +102,20 @@ func read_motion(key: String, fallback: float) -> float:
 
 func store_motion(key: String, value: float) -> void:
 	motion_config.set_value("motion",key,value)
+	motion_dirty = true
+	motion_save_delay = 0.5
 
 func _exit_tree() -> void:
-	if motion_config.has_section("motion"):
-		var error := motion_config.save(MOTION_CONFIG)
-		if error != OK: push_warning("Unable to save Nysera motion preferences")
+	flush_motion()
+
+func flush_motion() -> void:
+	if not motion_dirty: return
+	var error := motion_config.save(MOTION_CONFIG)
+	if error == OK:
+		motion_dirty = false
+	else:
+		motion_save_delay = 5.0
+		push_warning("Unable to save Nysera motion preferences")
 
 func motion_slider(parent: VBoxContainer, caption: String, initial: float) -> HSlider:
 	var label := Label.new()
@@ -129,5 +140,8 @@ func refresh() -> void:
 		model.equip(1 if progress.state["weapon"] == "hunter_blade" else 0)
 		model.apply_cosmetics(progress.state["wardrobe"],progress.state["dyes"],progress.DYES)
 func _process(delta: float) -> void:
+	if motion_dirty:
+		motion_save_delay -= delta
+		if motion_save_delay <= 0.0: flush_motion()
 	if is_instance_valid(avatar) and not Astral.reduced_motion:
 		avatar.rotation.y += delta*0.35
