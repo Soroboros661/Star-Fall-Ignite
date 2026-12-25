@@ -2,6 +2,8 @@ extends Control
 const Arena = preload("res://scripts/arena.gd")
 var arena: Arena
 var banner: Label
+var turn_title: Label
+var last_cursor := -1
 signal finished(victory: bool)
 signal action_performed(actor_name: String, action: String)
 signal combat_event(actor_name: String, action: String, target_name: String, damage: int)
@@ -59,21 +61,33 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary]) -> void:
 			bar.get_theme_stylebox(style).set_content_margin_all(0)
 		arena.add_unit(unit,ally,gauges.size() if ally else gauges.size()-party.size(),bar)
 		gauges.append(bar)
+	var info := VBoxContainer.new()
+	info.custom_minimum_size.x = 510
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.add_theme_constant_override("separation",5)
+	layout.add_child(info)
+	turn_title = Astral.heading("")
+	turn_title.add_theme_font_size_override("font_size",23)
+	info.add_child(turn_title)
 	log_label = Label.new()
-	log_label.custom_minimum_size = Vector2(535,72)
+	log_label.custom_minimum_size = Vector2(500,28)
 	log_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	log_label.add_theme_font_size_override("font_size",19)
-	layout.add_child(log_label)
+	info.add_child(log_label)
 	actions = HBoxContainer.new()
 	layout.add_child(actions)
 	for action in ["Attack","Skill","Guard"]:
 		var b := Button.new()
-		b.text = action
-		b.custom_minimum_size = Vector2(145,72)
+		var tags := {"Attack":"+1 Focus","Skill":"−1 Focus","Guard":"+1 Focus"}
+		b.text = action.to_upper()+"\n"+tags[action]
+		b.add_theme_font_size_override("font_size",18)
+		Astral.accent(b,Color({"Attack":"#91ebdc","Skill":"#ffcf83","Guard":"#afcfff"}[action]))
+		b.custom_minimum_size = Vector2(209,80)
 		actions.add_child(b)
 		Astral.wire_button(b)
 		b.pressed.connect(take_turn.bind(action))
 	actions.get_child(0).grab_focus()
+	Astral.reveal(panel)
 	refresh("The relay awakens." if enemies[0].get("guardian",false) else "The hunters block your escape.")
 func show_hit(_actor: String, action: String, _target: String, _damage: int) -> void:
 	if combo_busy:
@@ -95,8 +109,12 @@ func refresh(message: String) -> void:
 		var focus := int(party[cursor]["focus"])
 		actions.modulate.a = 0.6 if combo_busy else 1.0
 		actions.get_child(1).disabled = focus == 0
-		log_label.text = "%s   •   Focus %d/2     |     %s
-%s" % [party[cursor].name,focus,"Guard against pulse" if danger else "Skill costs 1",message]
+		turn_title.text = "%s     /     %s   FOCUS" % [str(party[cursor].name).to_upper(),["◇ ◇","◆ ◇","◆ ◆"][focus]]
+		if cursor != last_cursor:
+			last_cursor = cursor
+			Astral.stagger(actions)
+	else:
+		turn_title.text = "ENCOUNTER COMPLETE" if living(enemies) < 0 else "REGROUP"
 	var units := party + enemies
 	for i in range(gauges.size()):
 		if gauge_tweens.has(i):
@@ -181,7 +199,10 @@ func end_battle(victory: bool) -> void:
 	actions.modulate = Color.WHITE
 	for b in actions.get_children(): b.hide()
 	var close := Button.new()
-	close.text = "Continue"
+	close.text = "Continue    →"
+	close.custom_minimum_size = Vector2(630,76)
+	Astral.accent(close,Color("#ffd388"))
+	Astral.wire_button(close)
 	actions.add_child(close)
 	close.pressed.connect(func(): finished.emit(victory); queue_free(), CONNECT_ONE_SHOT)
 	close.grab_focus()

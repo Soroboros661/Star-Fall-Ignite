@@ -2,7 +2,8 @@ extends Control
 
 const Astral = preload("res://scripts/astral_ui.gd")
 const SHEET = preload("res://art/sentinels.png")
-const NYSERA = preload("res://art/nysera/0_neutral_full.png")
+const Stance = preload("res://scripts/stance.gd")
+var nysera: Stance
 # Trace the gutters between the sword, hunter's cloak and floating armor.
 const CUTS = [
 	[0,0, 280,0, 280,156, 228,216, 228,300, 238,390, 238,512, 0,512],
@@ -40,11 +41,8 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 	shadow.color = Color(0.02,0.03,0.09,0.6)
 	body.add_child(shadow)
 	if id == "Nysera":
-		var sprite := Sprite2D.new()
-		sprite.texture = NYSERA
-		sprite.scale = Vector2.ONE*0.194
-		sprite.position.y = -149
-		body.add_child(sprite)
+		nysera = Stance.new()
+		body.add_child(nysera)
 	else:
 		var index := 2 if boss else (0 if ally else 1)
 		var sprite := Polygon2D.new()
@@ -80,6 +78,7 @@ func sync(unit: Dictionary, selected: bool) -> void:
 
 func impact(_actor: String, action: String, target: String, damage: int) -> void:
 	if not fighters.has(target): return
+	if target == "Nysera" and damage > 0 and not Astral.reduced_motion: nysera.speed = 760.0
 	var guarded := action == "Guard"
 	var label := Astral.heading("GUARD" if guarded else "−%d" % damage)
 	label.add_theme_constant_override("outline_size",7)
@@ -105,6 +104,7 @@ func impact(_actor: String, action: String, target: String, damage: int) -> void
 	fade.tween_callback(label.queue_free)
 
 func strike(id: String, action: String) -> void:
+	if id == "Nysera": nysera.act(action)
 	if Astral.reduced_motion or action == "Guard": return
 	var body: Node2D = fighters[id]
 	if effects.has(id) and effects[id].is_valid(): effects[id].kill()
@@ -113,9 +113,15 @@ func strike(id: String, action: String) -> void:
 	var lunge := body.create_tween()
 	effects[id] = lunge
 	var jab := id == "Nysera" and action == "Attack"
-	var distance := 520.0 if jab else 94.0
+	var distance := 94.0
+	var step := Vector2(distance,0)
+	if jab:
+		for target in fighters:
+			if positions[target].x > 640 and fighters[target].visible:
+				step = positions[target]-origin-Vector2(104,0)
+				break
 	lunge.tween_property(body,"position",origin+Vector2(-15,-4),0.1 if jab else 0.04)
-	lunge.tween_property(body,"position",origin+Vector2(distance,0),0.35 if jab else 0.09).set_trans(Tween.TRANS_QUAD)
+	lunge.tween_property(body,"position",origin+step,0.35 if jab else 0.09).set_trans(Tween.TRANS_QUAD)
 	if jab: lunge.tween_interval(0.32)
 	lunge.tween_property(body,"position",origin,0.33 if jab else 0.16).set_trans(Tween.TRANS_SINE)
 

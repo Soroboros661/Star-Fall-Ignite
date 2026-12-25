@@ -165,6 +165,7 @@ func _ready():
 	bag.custom_minimum_size = Vector2(130,80)
 	controls.add_child(bag)
 	bag.pressed.connect(toggle_inventory)
+	Astral.accent(interact,Color("#f8cd83"))
 	for child in controls.get_children():
 		Astral.wire_button(child)
 	var motion := Button.new()
@@ -174,6 +175,7 @@ func _ready():
 		Astral.reduced_motion = not Astral.reduced_motion
 		motion.text = "Motion: Off" if Astral.reduced_motion else "Motion: On")
 	Astral.wire_button(motion)
+	Astral.stagger(controls)
 	visual.apply_cosmetics(progress.state["wardrobe"],progress.state["dyes"],progress.DYES)
 	if progress.state["village"]: enter_village()
 	update_objective()
@@ -289,30 +291,56 @@ func toggle_inventory() -> void:
 		return
 	inventory_panel = PanelContainer.new()
 	ui_root.add_child(inventory_panel)
-	inventory_panel.position = Vector2(320,100)
+	inventory_panel.position = Vector2(138,150)
+	var columns := HBoxContainer.new()
+	columns.name = "Columns"
+	columns.add_theme_constant_override("separation",32)
+	inventory_panel.add_child(columns)
 	var layout := VBoxContainer.new()
-	inventory_panel.add_child(layout)
-	layout.add_child(Astral.heading("FIELD INVENTORY  /  EQUIPMENT"))
+	columns.add_child(layout)
+	layout.add_child(Astral.heading("01    /    FIELD PACK"))
+	var summary := ScrollContainer.new()
+	summary.custom_minimum_size = Vector2(462,310)
+	layout.add_child(summary)
 	inventory_text = Label.new()
-	inventory_text.custom_minimum_size = Vector2(420,150)
-	layout.add_child(inventory_text)
+	inventory_text.add_theme_font_size_override("font_size",19)
+	inventory_text.add_theme_constant_override("line_spacing",6)
+	summary.add_child(inventory_text)
 	inventory_text.text = progress.summary()
+	var weapons := VBoxContainer.new()
+	weapons.name = "Weapons"
+	columns.add_child(weapons)
+	weapons.add_child(Astral.heading("02    /    ARMORY"))
 	for id in ["survival_blade","hunter_blade","starblade"]:
 		var b := Button.new()
-		b.text = "Equip " + str(progress.ITEMS[id]["name"])
-		b.disabled = not progress.state["inventory"].has(id)
-		layout.add_child(b)
+		b.name = id
+		b.custom_minimum_size = Vector2(450,68)
+		b.disabled = not progress.state.inventory.has(id)
+		Astral.wire_button(b)
+		weapons.add_child(b)
 		b.pressed.connect(equip_item.bind(id))
 	var close := Button.new()
-	close.text = "Close"
-	layout.add_child(close)
+	close.text = "Return to field"
+	weapons.add_child(close)
+	Astral.wire_button(close)
 	close.pressed.connect(toggle_inventory)
 	close.grab_focus()
+	refresh_weapons(weapons)
 	Astral.reveal(inventory_panel)
+	Astral.stagger(weapons)
+
+func refresh_weapons(row: VBoxContainer) -> void:
+	for id in ["survival_blade","hunter_blade","starblade"]:
+		var b := row.get_node(id) as Button
+		var selected: bool = progress.state.weapon == id
+		var tag := "Locked" if b.disabled else ("Equipped" if selected else "Equip")
+		b.text = "%s    +%d     •     %s" % [progress.ITEMS[id].name,progress.ITEMS[id].attack,tag]
+		Astral.accent(b,Color("#f8cd83" if selected else "#92ded9"))
 
 func equip_item(id: String) -> void:
 	if progress.equip_weapon(id):
 		inventory_text.text = progress.summary()
+		refresh_weapons(inventory_panel.get_node("Columns/Weapons"))
 		visual.equip(1 if id in ["hunter_blade","starblade"] else 0)
 		visual.apply_cosmetics(progress.state["wardrobe"],progress.state["dyes"],progress.DYES)
 

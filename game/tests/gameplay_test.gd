@@ -53,6 +53,7 @@ func finish_timed_tests() -> void:
 	await test_combat_events()
 	await test_focus()
 	test_traveler_gait()
+	test_stance_motion()
 	await test_timed_combo()
 	await test_patrol()
 	await test_chapter()
@@ -441,4 +442,29 @@ func test_chapter() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
 	world.queue_free()
 	await process_frame
+	astral.reduced_motion = previous
+
+func test_stance_motion() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var previous: bool = astral.reduced_motion
+	astral.reduced_motion = false
+	var stance := preload("res://scripts/stance.gd").new()
+	root.add_child(stance)
+	stance.act("Guard")
+	check(stance.pose == stance.Pose.GUARD,"Guard raises arms")
+	stance.set_pose(stance.Pose.PUNCH,-810.0)
+	var peak := 0.0
+	for frame in range(240):
+		stance._process(1.0/120.0)
+		peak = maxf(peak,absf(stance.bounce))
+	check(peak > 15.0 and peak <= 26.0,"Strong bounded spring response")
+	check(absf(stance.bounce) < 0.02,"Secondary motion settles")
+	stance.strength = 0.0
+	stance.act("Attack")
+	stance._process(0.05)
+	check(is_zero_approx(stance.material.get_shader_parameter("bounce")),"Torso slider mutes bounce")
+	astral.reduced_motion = true
+	stance._process(0.016)
+	check(stance.pose == stance.Pose.READY and stance.speed == 0 and stance.bounce == 0,"Motion off cancels stance and spring")
+	stance.free()
 	astral.reduced_motion = previous
