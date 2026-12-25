@@ -56,8 +56,8 @@ func _ready() -> void:
 	add_child(face)
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	move_child(face,2)
-	if ResourceLoader.exists(RASTER_PATH):
-		var texture := load(RASTER_PATH) as Texture2D
+	if ResourceLoader.exists(RASTER_PATH) or ResourceLoader.exists(PRODUCTION_DIR + "0_neutral_full.png"):
+		var texture := production_texture(0, "neutral")
 		if texture != null:
 			raster = TextureRect.new()
 			raster.texture = texture
@@ -179,7 +179,7 @@ func _process(delta: float) -> void:
 		body_velocity = 0.0
 		cloth_offset = 0.0
 		cloth_velocity = 0.0
-		if is_instance_valid(segment_rig): segment_rig.apply_secondary_motion(0.0,0.0,0.0,true)
+		if is_instance_valid(segment_rig): segment_rig.reset_pose()
 		if raster_motion != null:
 			for key in ["hair_motion","torso_motion","cloth_motion"]: raster_motion.set_shader_parameter(key,0.0)
 		return
@@ -196,6 +196,11 @@ func _process(delta: float) -> void:
 		remaining -= step
 	if is_instance_valid(segment_rig):
 		segment_rig.apply_secondary_motion(swing,body_offset,cloth_offset*motion_strength)
+		var arm_sway := sin(elapsed*1.8)*0.018*motion_strength
+		segment_rig.pose_joint("upper_arm_l",arm_sway)
+		segment_rig.pose_joint("upper_arm_r",-arm_sway)
+		segment_rig.pose_joint("forearm_l",arm_sway*0.45)
+		segment_rig.pose_joint("forearm_r",-arm_sway*0.45)
 		if segment_rig.visible: return
 	if raster_motion != null:
 		raster_motion.set_shader_parameter("hair_motion",swing*0.18)
