@@ -14,6 +14,16 @@ var locomotion_blend := 0.0
 var walk_phase := 0.0
 var attack_progress := 1.0
 var attack_strength := 1.0
+var reaction_progress := 1.0
+var reaction_kind := ""
+
+func play_reaction(kind: String) -> void:
+	if kind not in ["guard","hit"]: return
+	reaction_kind = kind
+	reaction_progress = 0.0
+
+func reaction_weight() -> float:
+	return sin(clampf(reaction_progress,0.0,1.0)*PI)*motion_strength
 
 func play_attack(strength: float = 1.0) -> void:
 	attack_strength = clampf(strength,0.0,1.0)
@@ -191,6 +201,9 @@ func _process(delta: float) -> void:
 	if parts.size() < 4 or not is_visible_in_tree(): return
 	if Astral.reduced_motion:
 		attack_progress = 1.0
+		reaction_progress = 1.0
+		modulate = Color.WHITE
+		rotation = 0.0
 		for part in parts: part.rotation = 0.0; part.scale = Vector2.ONE
 		if blink_active:
 			blink_active = false
@@ -208,6 +221,11 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	attack_progress = minf(1.0,attack_progress + delta/0.45)
+	reaction_progress = minf(1.0,reaction_progress + delta/0.35)
+	var weight := reaction_weight()
+	pivot_offset = size*0.5
+	rotation = -0.06*weight if reaction_kind == "hit" else 0.04*weight
+	modulate = Color.WHITE.lerp(Color(1.0,0.55,0.55),weight) if reaction_kind == "hit" else Color.WHITE
 	var next_blink := fmod(elapsed,5.2) > 5.06
 	if next_blink != blink_active:
 		blink_active = next_blink
@@ -232,7 +250,14 @@ func _process(delta: float) -> void:
 			for key in ["thigh_l","thigh_r","shin_l","shin_r"]: segment_rig.pose_joint(key,0.0)
 		if attack_progress < 1.0:
 			segment_rig.apply_attack_pose(attack_progress,attack_strength*motion_strength)
+		if reaction_progress < 1.0:
+			segment_rig.pose_joint("torso",weight*0.15)
+			if reaction_kind == "guard":
+				segment_rig.pose_joint("forearm_l",-weight*0.9)
+				segment_rig.pose_joint("forearm_r",weight*0.9)
 		if segment_rig.visible: return
+	if attack_progress < 1.0 and reaction_progress >= 1.0:
+		rotation = -sin(attack_progress*PI)*attack_strength*motion_strength*0.08
 	if raster_motion != null:
 		raster_motion.set_shader_parameter("hair_motion",swing*0.18)
 		raster_motion.set_shader_parameter("torso_motion",body_offset)
