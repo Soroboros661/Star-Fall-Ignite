@@ -1,6 +1,9 @@
 extends Control
 const Astral = preload("res://scripts/astral_ui.gd")
 const LAYERS = [preload("res://art/nysera_back_hair.svg"),preload("res://art/nysera_body.svg"),preload("res://art/nysera_outfit.svg"),preload("res://art/nysera_front_hair.svg")]
+const SegmentRig = preload("res://scripts/nysera_segment_rig.gd")
+var segment_rig: Node2D
+var rig_outfit := -1
 var parts: Array[TextureRect] = []
 var elapsed := 0.0
 var expression := "neutral"
@@ -75,6 +78,7 @@ func set_outfit(index: int) -> void:
 	refresh_mode()
 
 func refresh_mode() -> void:
+	if is_instance_valid(raster): refresh_segment_rig()
 	var use_raster := is_instance_valid(raster)
 	if use_raster:
 		var requested: Texture2D = null
@@ -86,8 +90,48 @@ func refresh_mode() -> void:
 		raster.texture = framed_texture(requested)
 		raster.visible = requested != null
 		use_raster = raster.visible
+	if is_instance_valid(segment_rig):
+		segment_rig.visible = not dialogue_crop and expression == "neutral" and not blink_active
+		if segment_rig.visible:
+			raster.visible = false
+			use_raster = true
 	for part in parts: part.visible = not use_raster
 	if is_instance_valid(face): face.visible = not use_raster
+func refresh_segment_rig() -> void:
+	if rig_outfit == outfit_index: return
+	rig_outfit = outfit_index
+	if is_instance_valid(segment_rig):
+		segment_rig.hide()
+		segment_rig.queue_free()
+		segment_rig = null
+	var folder := PRODUCTION_DIR + "rig_%d/" % outfit_index
+	var config := ConfigFile.new()
+	if config.load(folder + "layout.cfg") != OK: return
+	var pivots := {}
+	var textures := {}
+	var offsets := {}
+	for key in SegmentRig.HIERARCHY:
+		var path := folder + key + ".png"
+		if not ResourceLoader.exists(path): return
+		pivots[key] = config.get_value("pivots",key,null)
+		offsets[key] = config.get_value("offsets",key,Vector2.ZERO)
+		if not offsets[key] is Vector2: return
+		textures[key] = load(path) as Texture2D
+	var candidate := SegmentRig.new()
+	if not candidate.configure(pivots,textures,offsets):
+		candidate.free()
+		return
+	segment_rig = candidate
+	add_child(segment_rig)
+	fit_segment_rig()
+	if not resized.is_connected(fit_segment_rig): resized.connect(fit_segment_rig)
+
+func fit_segment_rig() -> void:
+	if not is_instance_valid(segment_rig): return
+	var factor := minf(size.x/1024.0,size.y/1536.0)
+	segment_rig.scale = Vector2.ONE*factor
+	segment_rig.position = (size-Vector2(1024,1536)*factor)*0.5
+
 func framed_texture(source: Texture2D) -> Texture2D:
 	if source == null or not dialogue_crop: return source
 	if source.get_height() < source.get_width()*1.45: return source
@@ -129,6 +173,7 @@ func _process(delta: float) -> void:
 		body_velocity = 0.0
 		cloth_offset = 0.0
 		cloth_velocity = 0.0
+		if is_instance_valid(segment_rig): segment_rig.apply_secondary_motion(0.0,0.0,0.0,true)
 		if raster_motion != null:
 			for key in ["hair_motion","torso_motion","cloth_motion"]: raster_motion.set_shader_parameter(key,0.0)
 		return
@@ -143,6 +188,9 @@ func _process(delta: float) -> void:
 		var step := minf(remaining,1.0/120.0)
 		advance_springs(step)
 		remaining -= step
+	if is_instance_valid(segment_rig):
+		segment_rig.apply_secondary_motion(swing,body_offset,cloth_offset*motion_strength)
+		if segment_rig.visible: return
 	if raster_motion != null:
 		raster_motion.set_shader_parameter("hair_motion",swing*0.18)
 		raster_motion.set_shader_parameter("torso_motion",body_offset)
