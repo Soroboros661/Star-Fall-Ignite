@@ -12,6 +12,12 @@ var body_velocity := 0.0
 var movement_acceleration := 0.0
 var locomotion_blend := 0.0
 var walk_phase := 0.0
+var attack_progress := 1.0
+var attack_strength := 1.0
+
+func play_attack(strength: float = 1.0) -> void:
+	attack_strength = clampf(strength,0.0,1.0)
+	attack_progress = 0.0
 
 func set_locomotion(value: float) -> void:
 	locomotion_blend = clampf(value,0.0,1.0) if is_finite(value) else 0.0
@@ -173,6 +179,7 @@ func production_texture(outfit: int, mood: String) -> Texture2D:
 func _process(delta: float) -> void:
 	if parts.size() < 4 or not is_visible_in_tree(): return
 	if Astral.reduced_motion:
+		attack_progress = 1.0
 		for part in parts: part.rotation = 0.0; part.scale = Vector2.ONE
 		if blink_active:
 			blink_active = false
@@ -189,6 +196,7 @@ func _process(delta: float) -> void:
 			for key in ["hair_motion","torso_motion","cloth_motion"]: raster_motion.set_shader_parameter(key,0.0)
 		return
 	elapsed += delta
+	attack_progress = minf(1.0,attack_progress + delta/0.45)
 	var next_blink := fmod(elapsed,5.2) > 5.06
 	if next_blink != blink_active:
 		blink_active = next_blink
@@ -211,6 +219,8 @@ func _process(delta: float) -> void:
 			segment_rig.apply_walk_pose(walk_phase,locomotion_blend*motion_strength)
 		else:
 			for key in ["thigh_l","thigh_r","shin_l","shin_r"]: segment_rig.pose_joint(key,0.0)
+		if attack_progress < 1.0:
+			segment_rig.apply_attack_pose(attack_progress,attack_strength*motion_strength)
 		if segment_rig.visible: return
 	if raster_motion != null:
 		raster_motion.set_shader_parameter("hair_motion",swing*0.18)
