@@ -16,13 +16,14 @@ func set_head_expression(mood: String) -> bool:
 	sprite.texture = texture
 	return true
 
-func configure(pivots: Dictionary, textures: Dictionary, offsets: Dictionary) -> bool:
+func configure(pivots: Dictionary, textures: Dictionary, offsets: Dictionary, depths: Dictionary = {}) -> bool:
 	for key in HIERARCHY:
 		if not pivots.has(key) or not textures.has(key): return false
 		if not textures[key] is Texture2D or not pivots[key] is Vector2: return false
 		if not pivots[key].is_finite(): return false
 		var offset: Variant = offsets.get(key,Vector2.ZERO)
 		if not offset is Vector2 or not offset.is_finite(): return false
+	if depths.has(key) and (not depths[key] is int or absi(depths[key]) > 100): return false
 	if joints.has("pelvis") and is_instance_valid(joints["pelvis"]):
 		var old_root: Node2D = joints["pelvis"]
 		remove_child(old_root)
@@ -38,6 +39,8 @@ func configure(pivots: Dictionary, textures: Dictionary, offsets: Dictionary) ->
 		var sprite := Sprite2D.new()
 		sprite.texture = textures[key]
 		sprite.centered = false
+		sprite.z_as_relative = false
+		sprite.z_index = int(depths.get(key,0))
 		sprite.position = offsets.get(key,Vector2.ZERO)-pivots[key]
 		joint.add_child(sprite)
 		joints[key] = joint
