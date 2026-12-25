@@ -8,6 +8,9 @@ var body_offset := 0.0
 var body_velocity := 0.0
 @export_range(0.0,1.0) var body_motion := 0.35
 var face: TextureRect
+var raster: TextureRect
+const RASTER_PATH := "res://art/nysera_master.png"
+var outfit_index := 0
 const EXPRESSIONS = {"neutral":null,"smile":preload("res://art/nysera_smile.svg"),"blink":preload("res://art/nysera_blink.svg")}
 var swing := 0.0
 var speed := 0.0
@@ -34,12 +37,33 @@ func _ready() -> void:
 	add_child(face)
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	move_child(face,2)
+	if ResourceLoader.exists(RASTER_PATH):
+		var texture := load(RASTER_PATH) as Texture2D
+		if texture != null:
+			raster = TextureRect.new()
+			raster.texture = texture
+			raster.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			raster.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			raster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(raster)
+			raster.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			refresh_mode()
 func set_expression(value: String) -> void:
-	if EXPRESSIONS.has(value): expression = value
+	if EXPRESSIONS.has(value):
+		expression = value
+		refresh_mode()
 
 func set_outfit(index: int) -> void:
 	if parts.size() < 4: return
+	outfit_index = index
 	parts[2].texture = TRAVEL if index == 1 else LAYERS[2]
+	refresh_mode()
+
+func refresh_mode() -> void:
+	var use_raster := is_instance_valid(raster) and outfit_index == 0 and expression == "neutral"
+	if is_instance_valid(raster): raster.visible = use_raster
+	for part in parts: part.visible = not use_raster
+	if is_instance_valid(face): face.visible = not use_raster
 func _process(delta: float) -> void:
 	if parts.size() < 4: return
 	if Astral.reduced_motion:
