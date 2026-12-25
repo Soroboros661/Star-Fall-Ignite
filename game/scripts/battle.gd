@@ -2,7 +2,9 @@ extends PanelContainer
 signal finished(victory: bool)
 signal action_performed(actor_name: String, action: String)
 signal combat_event(actor_name: String, action: String, target_name: String, damage: int)
+const Combo = preload("res://scripts/nysera_combo.gd")
 const MAX_PARTY := 5
+var combo_busy := false
 const Astral = preload("res://scripts/astral_ui.gd")
 var gauges: Array[ProgressBar] = []
 var gauge_tweens: Dictionary = {}
@@ -71,7 +73,7 @@ func refresh(message: String) -> void:
 			gauge_tweens[i] = tween
 			tween.tween_property(gauges[i],"value",float(units[i]["hp"]),0.25)
 func take_turn(action: String) -> void:
-	if not active: return
+	if not active or combo_busy: return
 	var target := living(enemies)
 	if target < 0: return
 	var actor := party[cursor]
@@ -82,9 +84,17 @@ func take_turn(action: String) -> void:
 		combat_event.emit(str(actor["name"]),action,str(actor["name"]),0)
 	else:
 		var damage := int(actor["attack"]) + (5 if action == "Skill" else 0)
-		var actual_damage := mini(damage,int(enemies[target]["hp"]))
-		enemies[target]["hp"] = maxi(0,int(enemies[target]["hp"])-damage)
-		combat_event.emit(str(actor["name"]),action,str(enemies[target]["name"]),actual_damage)
+		if str(actor["name"]).to_lower() == "nysera" and action == "Attack":
+			combo_busy = true
+			var portions := Combo.split_damage(damage)
+			if not Astral.reduced_motion: await get_tree().create_timer(Combo.RIGHT_HIT).timeout
+			apply_jab(actor,target,"Right Jab",portions.x)
+			if not Astral.reduced_motion: await get_tree().create_timer(Combo.LEFT_HIT-Combo.RIGHT_HIT).timeout
+			apply_jab(actor,target,"Left Jab",portions.y)
+			if not Astral.reduced_motion: await get_tree().create_timer(Combo.DURATION-Combo.LEFT_HIT).timeout
+			combo_busy = false
+		else:
+			apply_jab(actor,target,action,damage)
 	if living(enemies) < 0:
 		end_battle(true)
 		return
@@ -117,3 +127,8 @@ func end_battle(victory: bool) -> void:
 	actions.add_child(close)
 	close.pressed.connect(func(): finished.emit(victory); queue_free())
 	close.grab_focus()
+
+func apply_jab(actor: Dictionary, target: int, action: String, damage: int) -> void:
+	var actual_damage := mini(maxi(0,damage),int(enemies[target]["hp"]))
+	enemies[target]["hp"] = maxi(0,int(enemies[target]["hp"])-actual_damage)
+	combat_event.emit(str(actor["name"]),action,str(enemies[target]["name"]),actual_damage)
