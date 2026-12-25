@@ -288,6 +288,15 @@ func _process(delta: float) -> void:
 		else:
 			for key in ["thigh_l","thigh_r","shin_l","shin_r"]: segment_rig.pose_joint(key,0.0)
 		if attack_progress < 1.0:
+			var airborne := sin(PI*clampf((combo_time-0.15)/0.30,0.0,1.0))
+			var landing := Combo.jab(combo_time,0.45)
+			var leg_weight := attack_strength*motion_strength
+			segment_rig.pose_joint("thigh_l",(-0.22*airborne-0.08*landing)*leg_weight)
+			segment_rig.pose_joint("shin_l",(0.28*airborne+0.12*landing)*leg_weight)
+			segment_rig.pose_joint("foot_l",(-0.06*airborne-0.04*landing)*leg_weight)
+			segment_rig.pose_joint("thigh_r",(0.18*airborne+0.08*landing)*leg_weight)
+			segment_rig.pose_joint("shin_r",(0.18*airborne+0.10*landing)*leg_weight)
+			segment_rig.pose_joint("foot_r",(-0.36*airborne-0.18*landing)*leg_weight)
 			var right := Combo.jab(combo_time,Combo.RIGHT_HIT)*attack_strength*motion_strength
 			var left := Combo.jab(combo_time,Combo.LEFT_HIT)*attack_strength*motion_strength
 			segment_rig.pose_joint("upper_arm_r",-right*0.85)
