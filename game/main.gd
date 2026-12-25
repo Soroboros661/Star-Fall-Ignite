@@ -335,6 +335,7 @@ func start_rescue() -> void:
 	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":38,"max_hp":38,"attack":8},{"name":"Scout","hp":26,"max_hp":26,"attack":6}]
 	battle.finished.connect(rescue_result)
 	battle.combat_event.connect(_on_combat_event)
+	portrait.clear_combat_motion()
 	portrait.show()
 	battle.begin(members,opponents)
 	Astral.reveal(battle)
@@ -348,6 +349,7 @@ func _on_combat_event(actor_name: String, action: String, target_name: String, d
 		portrait.play_reaction("hit")
 
 func rescue_result(victory: bool) -> void:
+	portrait.clear_combat_motion()
 	portrait.hide()
 	rescued = victory
 	if victory: progress.recruit_nysera()
