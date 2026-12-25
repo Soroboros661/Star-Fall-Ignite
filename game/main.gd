@@ -28,6 +28,8 @@ var village_root: Node3D
 var crop_root: Node3D
 var interior: Node3D
 var crop_signature := ""
+const Inspection = preload("res://scripts/inspection.gd")
+var inspection: PanelContainer
 
 func box(parent: Node3D, pos: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
@@ -142,7 +144,7 @@ func _ready():
 	wardrobe.text = "Outfit"
 	wardrobe.custom_minimum_size = Vector2(120,80)
 	controls.add_child(wardrobe)
-	wardrobe.pressed.connect(change_outfit)
+	wardrobe.pressed.connect(open_inspection)
 	var bag := Button.new()
 	bag.text = "Inventory"
 	bag.custom_minimum_size = Vector2(130,80)
@@ -157,7 +159,16 @@ func _ready():
 		Astral.reduced_motion = not Astral.reduced_motion
 		motion.text = "Motion: Off" if Astral.reduced_motion else "Motion: On")
 	Astral.wire_button(motion)
+	visual.apply_cosmetics(progress.state["wardrobe"],progress.state["dyes"],progress.DYES)
 	if progress.state["village"]: enter_village()
+
+func open_inspection() -> void:
+	if is_instance_valid(inspection) or is_instance_valid(battle) or is_instance_valid(village_panel) or is_instance_valid(inventory_panel): return
+	inspection = Inspection.new()
+	ui_root.add_child(inspection)
+	inspection.position = Vector2(250,120)
+	inspection.begin(progress,visual)
+	Astral.reveal(inspection)
 
 func enter_village() -> void:
 	if is_instance_valid(village_root): return
@@ -228,7 +239,7 @@ func open_homestead() -> void:
 	Astral.reveal(village_panel)
 
 func toggle_inventory() -> void:
-	if is_instance_valid(battle): return
+	if is_instance_valid(battle) or is_instance_valid(inspection) or is_instance_valid(village_panel): return
 	if is_instance_valid(inventory_panel):
 		inventory_panel.queue_free()
 		inventory_panel = null
@@ -260,6 +271,7 @@ func equip_item(id: String) -> void:
 	if progress.equip_weapon(id):
 		inventory_text.text = progress.summary()
 		visual.equip(1 if id == "hunter_blade" else 0)
+		visual.apply_cosmetics(progress.state["wardrobe"],progress.state["dyes"],progress.DYES)
 
 func change_outfit():
 	outfit = (outfit + 1) % 2
@@ -272,7 +284,7 @@ func _unhandled_input(event):
 		change_outfit()
 
 func interaction():
-	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel): return
+	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection): return
 	if is_instance_valid(interior):
 		if hero.position.distance_to(Vector3(-2,0,-2)) < 1.8:
 			progress.rest()
@@ -332,7 +344,7 @@ func rescue_result(victory: bool) -> void:
 	interaction_held = true
 func _physics_process(delta):
 	refresh_crops()
-	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel):
+	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection):
 		hero.velocity = Vector3.ZERO
 		visual.animate_motion(Vector3.ZERO,delta)
 		return
