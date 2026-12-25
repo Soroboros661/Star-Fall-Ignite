@@ -2,6 +2,20 @@ extends Node2D
 ## Real transparent layer textures are supplied by the production asset pipeline.
 const HIERARCHY := {"pelvis":"","torso":"pelvis","head":"torso","upper_arm_l":"torso","forearm_l":"upper_arm_l","hand_l":"forearm_l","upper_arm_r":"torso","forearm_r":"upper_arm_r","hand_r":"forearm_r","thigh_l":"pelvis","shin_l":"thigh_l","foot_l":"shin_l","thigh_r":"pelvis","shin_r":"thigh_r","foot_r":"shin_r","hair":"head","cloak":"torso"}
 var joints: Dictionary = {}
+var head_variants: Dictionary = {}
+
+func set_head_variants(variants: Dictionary) -> void:
+	head_variants = variants.duplicate()
+
+func set_head_expression(mood: String) -> bool:
+	if not joints.has("head") or not head_variants.has(mood): return false
+	var texture: Texture2D = head_variants[mood] as Texture2D
+	if texture == null: return false
+	var sprite := joints["head"].get_child(0) as Sprite2D
+	if sprite == null: return false
+	sprite.texture = texture
+	return true
+
 func configure(pivots: Dictionary, textures: Dictionary, offsets: Dictionary) -> bool:
 	for key in HIERARCHY:
 		if not pivots.has(key) or not textures.has(key): return false
