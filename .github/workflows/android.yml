@@ -49,7 +49,16 @@ jobs:
       - name: Import project
         run: godot --headless --path game --editor --import
       - name: Smoke test
-        run: godot --headless --path game --quit-after 120
+        run: |
+          set -o pipefail
+          godot --headless --path game --quit-after 120 2>&1 | tee /tmp/smoke.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/smoke.log; then exit 1; fi
+      - name: Gameplay regression tests
+        run: |
+          set -o pipefail
+          timeout 60 godot --headless --path game --script res://tests/gameplay_test.gd 2>&1 | tee /tmp/gameplay.log
+          if grep -E 'SCRIPT ERROR|Parse Error|TEST FAILED' /tmp/gameplay.log; then exit 1; fi
+          grep -q 'GAMEPLAY TEST FAILURES: 0' /tmp/gameplay.log
       - name: Export debug APK
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/build/debug.keystore
