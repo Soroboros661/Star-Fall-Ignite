@@ -1,4 +1,5 @@
 extends PanelContainer
+signal patrol_requested
 const Astral = preload("res://scripts/astral_ui.gd")
 var progress
 var details: Label
@@ -37,6 +38,7 @@ func begin(data) -> void:
 	var gifts := HBoxContainer.new()
 	layout.add_child(gifts)
 	action(gifts,"Gift Nysera",gift)
+	action(gifts,"Patrol • Lv %d" % progress.party_level(),start_patrol)
 	affection = ProgressBar.new()
 	affection.max_value = 100
 	affection.custom_minimum_size = Vector2(180,24)
@@ -83,3 +85,7 @@ func trade(buy: bool) -> void:
 
 func gift() -> void:
 	refresh(progress.gift_nysera(selected_crop))
+
+func start_patrol() -> void:
+	queue_free()
+	patrol_requested.emit()

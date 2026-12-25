@@ -259,6 +259,9 @@ func _process(delta: float) -> void:
 		combo_acceleration = -attack_strength*(1.0-smoothstep(0.45,0.55,combo_time))
 	var recovery := 1.0-smoothstep(0.85,Combo.DURATION,combo_time)
 	combo_offset = travel*Vector2(size.x*0.25,size.y*0.25)*recovery*attack_strength*motion_strength
+	if is_instance_valid(segment_rig) and segment_rig.visible:
+		# Lift both feet for the return hop while the root travels back.
+		combo_offset.y -= sin(PI*recovery)*size.y*0.035*attack_strength*motion_strength
 	position += combo_offset
 	advance_reactions(delta)
 	var weight := reaction_weight()
@@ -283,20 +286,17 @@ func _process(delta: float) -> void:
 		segment_rig.pose_joint("forearm_l",arm_sway*0.45)
 		segment_rig.pose_joint("forearm_r",-arm_sway*0.45)
 		walk_phase = fposmod(walk_phase + delta*8.0*locomotion_blend,TAU)
-		if locomotion_blend > 0.001:
-			segment_rig.apply_walk_pose(walk_phase,locomotion_blend*motion_strength)
+		if segment_rig.visible: rotation = 0.0 # Reactions bend the torso above planted feet.
+		if attack_progress >= 1.0:
+			if locomotion_blend > 0.001:
+				segment_rig.apply_walk_pose(walk_phase,locomotion_blend*motion_strength)
+			else:
+				segment_rig.pose_legs(0.0,0.0,0.0)
 		else:
-			for key in ["thigh_l","thigh_r","shin_l","shin_r"]: segment_rig.pose_joint(key,0.0)
-		if attack_progress < 1.0:
-			var airborne := sin(PI*clampf((combo_time-0.15)/0.30,0.0,1.0))
-			var landing := Combo.jab(combo_time,0.45)
+			var airborne := sin(PI*launch_phase)
+			var landing := Combo.jab(combo_time,0.55)
 			var leg_weight := attack_strength*motion_strength
-			segment_rig.pose_joint("thigh_l",(-0.22*airborne-0.08*landing)*leg_weight)
-			segment_rig.pose_joint("shin_l",(0.28*airborne+0.12*landing)*leg_weight)
-			segment_rig.pose_joint("foot_l",(-0.06*airborne-0.04*landing)*leg_weight)
-			segment_rig.pose_joint("thigh_r",(0.18*airborne+0.08*landing)*leg_weight)
-			segment_rig.pose_joint("shin_r",(0.18*airborne+0.10*landing)*leg_weight)
-			segment_rig.pose_joint("foot_r",(-0.36*airborne-0.18*landing)*leg_weight)
+			segment_rig.pose_legs(0.0,airborne*leg_weight,landing*leg_weight)
 			var right := Combo.jab(combo_time,Combo.RIGHT_HIT)*attack_strength*motion_strength
 			var left := Combo.jab(combo_time,Combo.LEFT_HIT)*attack_strength*motion_strength
 			segment_rig.pose_joint("upper_arm_r",-right*0.85)

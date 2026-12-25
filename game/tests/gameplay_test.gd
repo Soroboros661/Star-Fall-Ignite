@@ -37,18 +37,23 @@ func _initialize() -> void:
 	check(q.load_game(),"Load saved state")
 	check(q.state["credits"] == p.state["credits"],"Restore numeric currency")
 	check(q.state["dyes"].get("boots") == 3,"Restore dye")
+	check(q.state.xp == 25 and q.party_level() == 1,"Recruitment XP awarded once")
+	q.patrol_reward()
+	check(p.load_game() and p.party_level() == 2 and p.state.credits == q.state.credits,"Patrol level and credits persist")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
 	test_portrait()
 	test_rig()
 	test_inertia()
 	test_secondary_reversal()
 	test_combo()
-	test_combat_events()
 	test_combat_reactions()
 	call_deferred("finish_timed_tests")
 
 func finish_timed_tests() -> void:
+	test_combat_events()
+	test_focus()
 	await test_timed_combo()
+	await test_patrol()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -90,6 +95,9 @@ func test_rig() -> void:
 		pivots[key] = Vector2(10,20)
 		textures[key] = texture
 		offsets[key] = Vector2.ZERO
+	for side in ["l","r"]:
+		pivots["shin_"+side] = Vector2(10,220)
+		pivots["foot_"+side] = Vector2(10,400)
 	check(rig.configure(pivots,textures,offsets),"Configure complete rig")
 	check(rig.joints.size() == 17,"All articulated joints created")
 	if rig.joints.has("forearm_l") and rig.joints.has("upper_arm_l"):
@@ -106,8 +114,24 @@ func test_rig() -> void:
 	check(is_equal_approx(rig.joints["torso"].rotation,0.2),"Expression preserves torso pose")
 	check(not rig.set_head_expression("missing"),"Missing expression rejected")
 	check(rig.set_head_expression("neutral"),"Neutral head restored")
-	rig.apply_walk_pose(PI/2.0,1.0)
-	check(rig.joints["thigh_l"].rotation > 0.0 and rig.joints["thigh_r"].rotation < 0.0,"Opposing walk strides")
+	for i in range(64):
+		var phase := TAU*i/64.0
+		rig.apply_walk_pose(phase,1.0)
+		for side in ["l","r"]:
+			var shin: Node2D = rig.joints["shin_"+side]
+			var foot: Node2D = rig.joints["foot_"+side]
+			check(is_equal_approx(shin.position.length(),200.0) and is_equal_approx(foot.position.length(),180.0),"Fixed leg lengths")
+			if sin(phase)*(1 if side == "l" else -1) <= 0.0:
+				check(foot.global_position.distance_to(pivots["foot_"+side]) < 0.01,"Stance anchor")
+			else:
+				check(foot.global_position.y < 400.01,"Swing clears ground")
+			check(absf(foot.global_rotation) < 0.001,"Level sole")
+	rig.pose_legs(0.0,0.0,1.0)
+	check(rig.joints.foot_l.global_position.distance_to(pivots.foot_l) < 0.01,"Landing absorbs pelvis drop")
+	for target in [Vector2.ZERO,Vector2(900,0)]:
+		rig.solve_leg("l",target)
+		var reach: float = rig.joints.foot_l.global_position.distance_to(rig.joints.thigh_l.global_position)
+		check(absf(reach-(20.0 if target == Vector2.ZERO else 380.0)) < 0.01,"Clamp unreachable ankle")
 	rig.apply_walk_pose(PI/2.0,0.0)
 	check(is_zero_approx(rig.joints["thigh_l"].rotation),"Zero walk blend resets legs")
 	check(Rig.attack_arc(0.125) < 0.0,"Attack anticipates opposite strike direction")
@@ -271,4 +295,48 @@ func test_timed_combo() -> void:
 	await create_timer(0.5).timeout
 	check(not battle.combo_busy and events.size() == 3,"Recovery unlocks turn after retaliation")
 	battle.free()
+	astral.reduced_motion = previous
+
+func test_focus() -> void:
+	var battle := Battle.new()
+	root.add_child(battle)
+	var members: Array[Dictionary] = [{"name":"Traveler","hp":30,"max_hp":30,"attack":5}]
+	var enemies: Array[Dictionary] = [{"name":"Hunter","hp":40,"max_hp":40,"attack":4}]
+	battle.begin(members,enemies)
+	battle.take_turn("Skill")
+	battle.take_turn("Skill")
+	check(battle.enemies[0].hp == 30 and battle.party[0].hp == 26,"Empty focus blocks skill and retaliation")
+	battle.take_turn("Guard")
+	check(battle.party[0].focus == 1 and battle.party[0].hp == 24,"Guard restores focus and halves damage")
+	battle.free()
+
+func test_patrol() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var previous: bool = astral.reduced_motion
+	astral.reduced_motion = true
+	var world = preload("res://main.gd").new()
+	world.progress.save_path = "user://ci_patrol.json"
+	world.progress.state.village = true
+	world.progress.state.beacon = true
+	world.progress.recruit_nysera()
+	root.add_child(world)
+	world.open_homestead()
+	world.village_panel.start_patrol()
+	await process_frame
+	var fight: Battle = world.battle
+	for turn in range(12):
+		if not fight.active: break
+		fight.take_turn("Attack")
+	check(not fight.active and fight.living(fight.enemies) == -1,"Patrol can be won")
+	if not fight.active:
+		fight.actions.get_child(-1).pressed.emit()
+		check(world.progress.party_level() == 2 and world.rescued,"Patrol rewards preserve rescue")
+	world.start_encounter(true)
+	check(world.battle.party[1].attack == 13 and world.battle.enemies[0].hp == 42,"Level scales party and patrol")
+	world.battle.end_battle(false)
+	world.battle.actions.get_child(-1).pressed.emit()
+	check(world.rescued and world.progress.state.xp == 50,"Patrol loss preserves party without XP")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(world.progress.save_path))
+	world.queue_free()
+	await process_frame
 	astral.reduced_motion = previous

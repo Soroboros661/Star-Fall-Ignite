@@ -5,7 +5,7 @@ const DYES := ["#394963","#883d56","#397d78","#c4a66b","#ded8e9"]
 const SLOTS := ["torso","legs","boots","gloves","cloak","weapon"]
 const CROPS := {"sungrain":{"seed":"grain_seed","days":2,"buy":3,"sell":8},"moonroot":{"seed":"moon_seed","days":3,"buy":5,"sell":12}}
 const ITEMS := {"moon_seed":{"name":"Moonroot Seed","attack":0},"moonroot":{"name":"Moonroot","attack":0},"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
-var state: Dictionary = {"version":1,"beacon":false,"rescued":false,"party":["traveler"],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
+var state: Dictionary = {"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
 func load_game() -> bool:
 	if not FileAccess.file_exists(save_path): return false
 	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
@@ -29,6 +29,7 @@ func recruit_nysera() -> void:
 	if not state["party"].has("nysera"): state["party"].append("nysera")
 	state["inventory"]["hunter_blade"] = 1
 	state["credits"] += 40
+	state["xp"] += 25
 	save_game()
 func equip_weapon(id: String) -> bool:
 	if not ITEMS.has(id) or int(state["inventory"].get(id,0)) < 1: return false
@@ -38,8 +39,17 @@ func equip_weapon(id: String) -> bool:
 	return true
 func attack_bonus() -> int:
 	return int(ITEMS.get(state["weapon"],{}).get("attack",0))
+func party_level() -> int:
+	return clampi(1 + int(state["xp"])/50,1,10)
+
+func patrol_reward() -> void:
+	state["xp"] += 25
+	state["credits"] += 5
+	save_game()
+
 func summary() -> String:
 	var lines := PackedStringArray(["Inventory | Credits: %d" % state["credits"],"Party: " + ", ".join(PackedStringArray(state["party"]))])
+	lines.append("Party Lv %d • %d XP • +%d attack" % [party_level(),state["xp"],party_level()-1])
 	for id in state["inventory"]:
 		lines.append("%s x%d" % [ITEMS.get(id,{}).get("name",id),state["inventory"][id]])
 	lines.append("Equipped: " + str(ITEMS.get(state["weapon"],{}).get("name","None")))

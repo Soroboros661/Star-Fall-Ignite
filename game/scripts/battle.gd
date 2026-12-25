@@ -17,6 +17,7 @@ var active := false
 func begin(members: Array[Dictionary], opponents: Array[Dictionary]) -> void:
 	party = members.slice(0, MAX_PARTY).duplicate(true)
 	enemies = opponents.duplicate(true)
+	for member in party: member["focus"] = 1
 	cursor = 0
 	active = true
 	var layout := VBoxContainer.new()
@@ -58,7 +59,9 @@ func refresh(message: String) -> void:
 	for unit in enemies:
 		lines.append("%s  HP %d/%d" % [unit["name"],unit["hp"],unit["max_hp"]])
 	if active:
-		lines.append("Turn: " + str(party[cursor]["name"]))
+		var focus := int(party[cursor]["focus"])
+		actions.get_child(1).disabled = focus == 0
+		lines.append("Turn: %s • Focus %d/2 • Attack or Guard +1, Skill −1" % [party[cursor]["name"],focus])
 	log_label.text = "\n".join(lines)
 	var units := party + enemies
 	for i in range(gauges.size()):
@@ -77,6 +80,9 @@ func take_turn(action: String) -> void:
 	var target := living(enemies)
 	if target < 0: return
 	var actor := party[cursor]
+	if action not in ["Attack","Skill","Guard"]: return
+	if action == "Skill" and actor["focus"] == 0: return
+	actor["focus"] = mini(2,int(actor["focus"]) + (-1 if action == "Skill" else 1))
 	var message := str(actor["name"]) + " uses " + action
 	action_performed.emit(str(actor["name"]),action)
 	if action == "Guard":
@@ -90,7 +96,8 @@ func take_turn(action: String) -> void:
 			if not Astral.reduced_motion: await get_tree().create_timer(Combo.RIGHT_HIT).timeout
 			apply_jab(actor,target,"Right Jab",portions.x)
 			if not Astral.reduced_motion: await get_tree().create_timer(Combo.LEFT_HIT-Combo.RIGHT_HIT).timeout
-			apply_jab(actor,target,"Left Jab",portions.y)
+			target = living(enemies)
+			if target >= 0: apply_jab(actor,target,"Left Jab",portions.y)
 			if not Astral.reduced_motion: await get_tree().create_timer(Combo.DURATION-Combo.LEFT_HIT).timeout
 			combo_busy = false
 		else:
@@ -125,7 +132,7 @@ func end_battle(victory: bool) -> void:
 	var close := Button.new()
 	close.text = "Continue"
 	actions.add_child(close)
-	close.pressed.connect(func(): finished.emit(victory); queue_free())
+	close.pressed.connect(func(): finished.emit(victory); queue_free(), CONNECT_ONE_SHOT)
 	close.grab_focus()
 
 func apply_jab(actor: Dictionary, target: int, action: String, damage: int) -> void:

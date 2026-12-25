@@ -235,6 +235,7 @@ func open_homestead() -> void:
 	village_panel = Emberfall.new()
 	ui_root.add_child(village_panel)
 	village_panel.position = Vector2(310,70)
+	village_panel.patrol_requested.connect(start_encounter.bind(true))
 	village_panel.begin(progress)
 	Astral.reveal(village_panel)
 
@@ -313,7 +314,7 @@ func interaction():
 			status.text = "EMBERFALL | Approach the gold merchant stall and interact."
 			return
 		if met_nysera:
-			start_rescue()
+			start_encounter(false)
 			return
 		met_nysera = true
 		portrait.show()
@@ -326,14 +327,20 @@ func interaction():
 		nysera.visible = true
 		status.text = "Beacon recovered. Investigate the silver-haired stranger to the southeast."
 
-func start_rescue() -> void:
+func start_encounter(patrol: bool) -> void:
 	portrait.hide()
 	battle = Battle.new()
 	ui_root.add_child(battle)
 	battle.position = Vector2(310,100)
-	var members: Array[Dictionary] = [{"name":"Traveler","hp":55,"max_hp":55,"attack":6 + progress.attack_bonus()},{"name":"Nysera","hp":45,"max_hp":45,"attack":12}]
+	var bonus: int = progress.party_level()-1
+	var members: Array[Dictionary] = [{"name":"Traveler","hp":55,"max_hp":55,"attack":6 + progress.attack_bonus() + bonus},{"name":"Nysera","hp":45,"max_hp":45,"attack":12 + bonus}]
 	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":38,"max_hp":38,"attack":8},{"name":"Scout","hp":26,"max_hp":26,"attack":6}]
-	battle.finished.connect(rescue_result)
+	if patrol:
+		for enemy in opponents:
+			enemy.hp += 4*bonus
+			enemy.max_hp = enemy.hp
+			enemy.attack += bonus/3
+	battle.finished.connect(encounter_result.bind(patrol))
 	battle.combat_event.connect(_on_combat_event)
 	battle.action_performed.connect(_on_combat_action)
 	portrait.clear_combat_motion()
@@ -350,14 +357,18 @@ func _on_combat_event(actor_name: String, action: String, target_name: String, d
 	if target_name == "Nysera" and damage > 0:
 		portrait.play_reaction("hit")
 
-func rescue_result(victory: bool) -> void:
+func encounter_result(victory: bool, patrol: bool) -> void:
 	portrait.clear_combat_motion()
 	portrait.hide()
-	rescued = victory
-	if victory: progress.recruit_nysera()
-	status.text = "Nysera joins your journey. Next destination: Emberfall." if victory else "The hunters remain. Interact with Nysera to retry."
 	battle = null
 	interaction_held = true
+	if patrol:
+		if victory: progress.patrol_reward()
+		status.text = "Patrol won! +25 XP, +5 credits. Party Lv %d" % progress.party_level() if victory else "Patrol lost. Regroup in Emberfall."
+		return
+	rescued = victory
+	if victory: progress.recruit_nysera()
+	status.text = "Nysera joins! +25 XP. Next destination: Emberfall." if victory else "The hunters remain. Interact with Nysera to retry."
 func _physics_process(delta):
 	refresh_crops()
 	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection):

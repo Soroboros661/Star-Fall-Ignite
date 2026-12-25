@@ -1,6 +1,7 @@
 extends Node2D
 ## Real transparent layer textures are supplied by the production asset pipeline.
 const HIERARCHY := {"pelvis":"","torso":"pelvis","head":"torso","upper_arm_l":"torso","forearm_l":"upper_arm_l","hand_l":"forearm_l","upper_arm_r":"torso","forearm_r":"upper_arm_r","hand_r":"forearm_r","thigh_l":"pelvis","shin_l":"thigh_l","foot_l":"shin_l","thigh_r":"pelvis","shin_r":"thigh_r","foot_r":"shin_r","hair":"head","cloak":"torso"}
+var rest_pelvis := Vector2.ZERO
 var joints: Dictionary = {}
 var head_variants: Dictionary = {}
 
@@ -29,6 +30,7 @@ func configure(pivots: Dictionary, textures: Dictionary, offsets: Dictionary, de
 		remove_child(old_root)
 		old_root.queue_free()
 	joints.clear()
+	rest_pelvis = pivots["pelvis"]
 	for key in HIERARCHY:
 		var joint := Node2D.new()
 		joint.name = key
@@ -51,6 +53,7 @@ func pose_joint(key: String, angle: float) -> void:
 		joints[key].rotation = clampf(angle,-PI,PI)
 
 func reset_pose() -> void:
+	if joints.has("pelvis"): joints.pelvis.position = rest_pelvis
 	for joint in joints.values(): joint.rotation = 0.0
 
 ## Apply independently simulated motion from the portrait controller.
@@ -64,10 +67,7 @@ func apply_walk_pose(phase: float, blend: float) -> void:
 	if not is_finite(phase) or not is_finite(blend): return
 	var weight := clampf(blend,0.0,1.0)
 	var stride := sin(phase)*weight
-	pose_joint("thigh_l",stride*0.24)
-	pose_joint("thigh_r",-stride*0.24)
-	pose_joint("shin_l",maxf(0.0,-stride)*0.32)
-	pose_joint("shin_r",maxf(0.0,stride)*0.32)
+	pose_legs(stride,0.0,0.0)
 	pose_joint("upper_arm_l",-stride*0.18)
 	pose_joint("upper_arm_r",stride*0.18)
 	pose_joint("forearm_l",absf(stride)*0.10)
@@ -87,3 +87,36 @@ func apply_attack_pose(progress: float, strength: float = 1.0) -> void:
 	pose_joint("upper_arm_r",-arc*0.85)
 	pose_joint("forearm_r",arc*0.55)
 	pose_joint("torso",-arc*0.12)
+
+## Target is relative to the hip in pelvis space. Never translate or scale bones.
+func solve_leg(side: String, target: Vector2) -> void:
+	if not joints.has("thigh_"+side) or not target.is_finite(): return
+	var thigh: Node2D = joints["thigh_"+side]
+	var shin: Node2D = joints["shin_"+side]
+	var foot: Node2D = joints["foot_"+side]
+	var a := shin.position.length()
+	var b := foot.position.length()
+	if minf(a,b) < 0.001: return
+	var distance := clampf(target.length(),absf(a-b),a+b)
+	var rest_angle := shin.position.angle_to(foot.position)
+	var bend := signf(rest_angle) if absf(rest_angle) > 0.0001 else (1.0 if side == "l" else -1.0)
+	var knee := bend*acos(clampf((distance*distance-a*a-b*b)/(2.0*a*b),-1.0,1.0))
+	var direction := target.angle() if target != Vector2.ZERO else Vector2.DOWN.angle()
+	var offset := atan2(b*sin(knee),a+b*cos(knee)) if distance > 0.0001 else bend*PI/2.0
+	thigh.rotation = wrapf(direction-offset-shin.position.angle(),-PI,PI)
+	shin.rotation = wrapf(knee-rest_angle,-PI,PI)
+	foot.rotation = -thigh.rotation-shin.rotation
+
+## In-place portrait gait. Only the swinging ankle leaves its rest anchor.
+func pose_legs(stride: float, air: float, compression: float) -> void:
+	if not joints.has("pelvis"): return
+	var drop := Vector2.DOWN*(8.0*stride*stride+24.0*compression)
+	joints.pelvis.position = rest_pelvis+drop
+	for side in ["l","r"]:
+		var shin: Node2D = joints["shin_"+side]
+		var foot: Node2D = joints["foot_"+side]
+		var sign_x := 1.0 if side == "l" else -1.0
+		var lift := maxf(0.0,sign_x*stride)
+		var swing := Vector2(24.0*stride,-44.0)*lift
+		var tuck := Vector2(42.0*sign_x,-54.0)*air
+		solve_leg(side,shin.position+foot.position-drop+swing+tuck)
