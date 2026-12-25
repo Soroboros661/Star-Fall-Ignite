@@ -198,7 +198,9 @@ func test_combat_reactions() -> void:
 	portrait.reaction_progress = 0.5
 	check(is_equal_approx(portrait.reaction_weight(),portrait.motion_strength),"Reaction peaks at midpoint")
 	portrait.play_reaction("hit")
-	check(portrait.reaction_kind == "hit" and portrait.reaction_progress == 0.0,"Hit replaces guard reaction")
+	check(portrait.reaction_kind == "guard" and portrait.reaction_queue.size() == 1,"Hit waits for guard reaction")
+	portrait.advance_reactions(0.35)
+	check(portrait.reaction_kind == "hit" and is_equal_approx(portrait.reaction_progress,0.5),"Queued hit receives remaining frame time")
 	portrait.play_reaction("invalid")
 	check(portrait.reaction_kind == "hit","Unknown reaction ignored")
 	portrait.reaction_progress = 1.0
