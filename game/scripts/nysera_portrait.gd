@@ -108,7 +108,10 @@ func refresh_mode() -> void:
 		raster.visible = requested != null
 		use_raster = raster.visible
 	if is_instance_valid(segment_rig):
-		segment_rig.visible = not dialogue_crop and expression == "neutral" and not blink_active
+		var mood := "blink" if blink_active else expression
+		var has_expression := segment_rig.set_head_expression(mood)
+		if not has_expression: segment_rig.set_head_expression("neutral")
+		segment_rig.visible = not dialogue_crop and (has_expression or mood == "neutral")
 		if segment_rig.visible:
 			raster.visible = false
 			use_raster = true
@@ -138,6 +141,14 @@ func refresh_segment_rig() -> void:
 	if not candidate.configure(pivots,textures,offsets):
 		candidate.free()
 		return
+	var head_variants := {"neutral":textures["head"]}
+	for mood in ["smile","blink"]:
+		var variant_path: String = folder + "head_" + mood + ".png"
+		if ResourceLoader.exists(variant_path):
+			var variant := load(variant_path) as Texture2D
+			if variant != null and variant.get_size() == textures["head"].get_size():
+				head_variants[mood] = variant
+	candidate.set_head_variants(head_variants)
 	segment_rig = candidate
 	add_child(segment_rig)
 	fit_segment_rig()
