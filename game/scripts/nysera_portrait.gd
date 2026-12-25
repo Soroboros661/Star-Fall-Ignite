@@ -17,6 +17,8 @@ var cloth_velocity := 0.0
 var blink_active := false
 const RASTER_PATH := "res://art/nysera_master.png"
 var outfit_index := 0
+@export var dialogue_crop := false
+var crop_cache: Dictionary = {}
 var production_variants: Dictionary = {}
 const PRODUCTION_DIR := "res://art/nysera/"
 const EXPRESSIONS = {"neutral":null,"smile":preload("res://art/nysera_smile.svg"),"blink":preload("res://art/nysera_blink.svg")}
@@ -81,15 +83,33 @@ func refresh_mode() -> void:
 		if requested == null: requested = production_texture(outfit_index, "neutral")
 		if requested == null: requested = production_texture(0, expression)
 		if requested == null: requested = production_texture(0, "neutral")
-		raster.texture = requested
+		raster.texture = framed_texture(requested)
 		raster.visible = requested != null
 		use_raster = raster.visible
 	for part in parts: part.visible = not use_raster
 	if is_instance_valid(face): face.visible = not use_raster
+func framed_texture(source: Texture2D) -> Texture2D:
+	if source == null or not dialogue_crop: return source
+	if source.get_height() < source.get_width()*1.6: return source
+	var key := source.get_instance_id()
+	if crop_cache.has(key): return crop_cache[key] as Texture2D
+	var crop := AtlasTexture.new()
+	crop.atlas = source
+	crop.region = Rect2(0,0,source.get_width(),source.get_height()*0.48)
+	crop.filter_clip = true
+	crop_cache[key] = crop
+	return crop
+
+func set_dialogue_crop(enabled: bool) -> void:
+	dialogue_crop = enabled
+	refresh_mode()
+
 func production_texture(outfit: int, mood: String) -> Texture2D:
 	var key := "%d_%s" % [outfit, mood]
 	if production_variants.has(key): return production_variants[key] as Texture2D
 	var path := RASTER_PATH if key == "0_neutral" else PRODUCTION_DIR + key + ".png"
+	var full_path := PRODUCTION_DIR + key + "_full.png"
+	if ResourceLoader.exists(full_path): path = full_path
 	var texture: Texture2D = null
 	if ResourceLoader.exists(path): texture = load(path) as Texture2D
 	production_variants[key] = texture
