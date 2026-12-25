@@ -6,6 +6,8 @@ var avatar: Node3D
 var live_avatar: Node3D
 var slot := "torso"
 var info: Label
+const MOTION_CONFIG := "user://nysera_motion.cfg"
+var motion_config := ConfigFile.new()
 const NyseraPortrait = preload("res://scripts/nysera_portrait.gd")
 func begin(data, live: Node3D) -> void:
 	progress = data
@@ -41,7 +43,11 @@ func begin(data, live: Node3D) -> void:
 	info = Label.new()
 	right.add_child(info)
 	if progress.state["rescued"]:
+		motion_config.load(MOTION_CONFIG)
 		var portrait := NyseraPortrait.new()
+		portrait.hair_motion = read_motion("hair",1.0)
+		portrait.body_motion = read_motion("torso",0.35)
+		portrait.clothing_motion = read_motion("cloth",1.0)
 		portrait.custom_minimum_size = Vector2(180,216)
 		right.add_child(portrait)
 		var outfit := Button.new()
@@ -56,11 +62,11 @@ func begin(data, live: Node3D) -> void:
 		expression.toggled.connect(func(on): portrait.set_expression("smile" if on else "neutral"))
 		right.add_child(Astral.heading("NYSERA / MOTION"))
 		var hair := motion_slider(right, "Hair", portrait.hair_motion)
-		hair.value_changed.connect(func(value: float): portrait.hair_motion = value)
+		hair.value_changed.connect(func(value: float): portrait.hair_motion = value; store_motion("hair",value))
 		var torso := motion_slider(right, "Torso", portrait.body_motion)
-		torso.value_changed.connect(func(value: float): portrait.body_motion = value)
+		torso.value_changed.connect(func(value: float): portrait.body_motion = value; store_motion("torso",value))
 		var cloth := motion_slider(right, "Clothing", portrait.clothing_motion)
-		cloth.value_changed.connect(func(value: float): portrait.clothing_motion = value)
+		cloth.value_changed.connect(func(value: float): portrait.clothing_motion = value; store_motion("cloth",value))
 		var reset := Button.new()
 		reset.text = "Reset motion preview"
 		right.add_child(reset)
@@ -87,6 +93,19 @@ func begin(data, live: Node3D) -> void:
 	close.pressed.connect(queue_free)
 	close.grab_focus()
 	refresh()
+func read_motion(key: String, fallback: float) -> float:
+	var value: Variant = motion_config.get_value("motion",key,fallback)
+	if not (value is float or value is int): return fallback
+	return clampf(float(value),0.0,1.0) if is_finite(float(value)) else fallback
+
+func store_motion(key: String, value: float) -> void:
+	motion_config.set_value("motion",key,value)
+
+func _exit_tree() -> void:
+	if motion_config.has_section("motion"):
+		var error := motion_config.save(MOTION_CONFIG)
+		if error != OK: push_warning("Unable to save Nysera motion preferences")
+
 func motion_slider(parent: VBoxContainer, caption: String, initial: float) -> HSlider:
 	var label := Label.new()
 	parent.add_child(label)
