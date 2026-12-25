@@ -1,6 +1,7 @@
 extends SceneTree
 const Progress = preload("res://scripts/progress.gd")
 const Portrait = preload("res://scripts/nysera_portrait.gd")
+const Battle = preload("res://scripts/battle.gd")
 const Rig = preload("res://scripts/nysera_segment_rig.gd")
 var failures := 0
 func check(condition: bool, description: String) -> void:
@@ -40,6 +41,7 @@ func _initialize() -> void:
 	test_rig()
 	test_inertia()
 	test_secondary_reversal()
+	test_combat_events()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -168,3 +170,22 @@ func test_secondary_reversal() -> void:
 	check(portrait.swing == 0.0 and portrait.body_offset == 0.0 and portrait.cloth_offset == 0.0,"Global motion disable clears displacement")
 	check(portrait.speed == 0.0 and portrait.body_velocity == 0.0 and portrait.cloth_velocity == 0.0,"Global motion disable clears velocity")
 	portrait.free()
+
+func test_combat_events() -> void:
+	var battle := Battle.new()
+	root.add_child(battle)
+	var events: Array = []
+	battle.combat_event.connect(func(actor: String, action: String, target: String, damage: int): events.append([actor,action,target,damage]))
+	var members: Array[Dictionary] = [{"name":"Nysera","hp":20,"max_hp":20,"attack":8}]
+	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":10,"max_hp":10,"attack":6}]
+	battle.begin(members,opponents)
+	battle.take_turn("Guard")
+	check(events.size() == 2,"Guard and retaliation emit events")
+	if events.size() == 2:
+		check(events[0] == ["Nysera","Guard","Nysera",0],"Guard event targets actor")
+		check(events[1] == ["Hunter","Attack","Nysera",3],"Retaliation reports mitigated damage")
+	battle.take_turn("Skill")
+	check(events.size() == 3,"Lethal skill emits one event without retaliation")
+	if events.size() == 3:
+		check(events[2] == ["Nysera","Skill","Hunter",10],"Overkill reports actual HP lost")
+	battle.free()
