@@ -1,6 +1,7 @@
 extends PanelContainer
 signal finished(victory: bool)
 signal action_performed(actor_name: String, action: String)
+signal combat_event(actor_name: String, action: String, target_name: String, damage: int)
 const MAX_PARTY := 5
 const Astral = preload("res://scripts/astral_ui.gd")
 var gauges: Array[ProgressBar] = []
@@ -78,9 +79,12 @@ func take_turn(action: String) -> void:
 	action_performed.emit(str(actor["name"]),action)
 	if action == "Guard":
 		actor["guard"] = true
+		combat_event.emit(str(actor["name"]),action,str(actor["name"]),0)
 	else:
 		var damage := int(actor["attack"]) + (5 if action == "Skill" else 0)
+		var actual_damage := mini(damage,int(enemies[target]["hp"]))
 		enemies[target]["hp"] = maxi(0,int(enemies[target]["hp"])-damage)
+		combat_event.emit(str(actor["name"]),action,str(enemies[target]["name"]),actual_damage)
 	if living(enemies) < 0:
 		end_battle(true)
 		return
@@ -94,7 +98,9 @@ func take_turn(action: String) -> void:
 			if victim < 0: break
 			var damage := int(enemy["attack"])
 			if party[victim].get("guard",false): damage = maxi(1,damage/2)
+			var actual_damage := mini(damage,int(party[victim]["hp"]))
 			party[victim]["hp"] = maxi(0,int(party[victim]["hp"])-damage)
+			combat_event.emit(str(enemy["name"]),"Attack",str(party[victim]["name"]),actual_damage)
 		for unit in party: unit["guard"] = false
 		cursor = living(party)
 		if cursor < 0:
