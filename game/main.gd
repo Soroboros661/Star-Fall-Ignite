@@ -16,6 +16,10 @@ const Battle = preload("res://scripts/battle.gd")
 var battle: PanelContainer
 var rescued := false
 var ui_layer: CanvasLayer
+const Progress = preload("res://scripts/progress.gd")
+var progress = Progress.new()
+var inventory_panel: PanelContainer
+var inventory_text: Label
 
 func box(parent: Node3D, pos: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
@@ -112,6 +116,43 @@ func _ready():
 	wardrobe.custom_minimum_size = Vector2(120,80)
 	controls.add_child(wardrobe)
 	wardrobe.pressed.connect(change_outfit)
+	var bag := Button.new()
+	bag.text = "Inventory"
+	bag.custom_minimum_size = Vector2(130,80)
+	controls.add_child(bag)
+	bag.pressed.connect(toggle_inventory)
+
+func toggle_inventory() -> void:
+	if is_instance_valid(battle): return
+	if is_instance_valid(inventory_panel):
+		inventory_panel.queue_free()
+		inventory_panel = null
+		return
+	inventory_panel = PanelContainer.new()
+	ui_layer.add_child(inventory_panel)
+	inventory_panel.position = Vector2(320,100)
+	var layout := VBoxContainer.new()
+	inventory_panel.add_child(layout)
+	inventory_text = Label.new()
+	inventory_text.custom_minimum_size = Vector2(420,150)
+	layout.add_child(inventory_text)
+	inventory_text.text = progress.summary()
+	for id in ["survival_blade","hunter_blade"]:
+		var b := Button.new()
+		b.text = "Equip " + str(progress.ITEMS[id]["name"])
+		b.disabled = not progress.state["inventory"].has(id)
+		layout.add_child(b)
+		b.pressed.connect(equip_item.bind(id))
+	var close := Button.new()
+	close.text = "Close"
+	layout.add_child(close)
+	close.pressed.connect(toggle_inventory)
+	close.grab_focus()
+
+func equip_item(id: String) -> void:
+	if progress.equip_weapon(id):
+		inventory_text.text = progress.summary()
+		visual.equip(1 if id == "hunter_blade" else 0)
 
 func change_outfit():
 	outfit = (outfit + 1) % 2
@@ -124,7 +165,7 @@ func _unhandled_input(event):
 		change_outfit()
 
 func interaction():
-	if is_instance_valid(battle): return
+	if is_instance_valid(battle) or is_instance_valid(inventory_panel): return
 	if activated and hero.position.distance_to(Vector3(7,0,5)) < 2.0:
 		if rescued:
 			status.text = "Nysera: Emberfall lies beyond the ridge. Thank you, stranger."
@@ -137,6 +178,8 @@ func interaction():
 		status.text = "Nysera: The hunters are close. Help me fight them. Interact again to begin."
 	elif not activated and hero.position.distance_to(Vector3(3,0,2)) < 2.0:
 		activated = true
+		progress.state["beacon"] = true
+		progress.save_game()
 		nysera.visible = true
 		status.text = "Beacon recovered. Investigate the silver-haired stranger to the southeast."
 
@@ -145,17 +188,18 @@ func start_rescue() -> void:
 	battle = Battle.new()
 	ui_layer.add_child(battle)
 	battle.position = Vector2(310,100)
-	var members: Array[Dictionary] = [{"name":"Traveler","hp":55,"max_hp":55,"attack":9},{"name":"Nysera","hp":45,"max_hp":45,"attack":12}]
+	var members: Array[Dictionary] = [{"name":"Traveler","hp":55,"max_hp":55,"attack":6 + progress.attack_bonus()},{"name":"Nysera","hp":45,"max_hp":45,"attack":12}]
 	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":38,"max_hp":38,"attack":8},{"name":"Scout","hp":26,"max_hp":26,"attack":6}]
 	battle.finished.connect(rescue_result)
 	battle.begin(members,opponents)
 func rescue_result(victory: bool) -> void:
 	rescued = victory
+	if victory: progress.recruit_nysera()
 	status.text = "Nysera joins your journey. Next destination: Emberfall." if victory else "The hunters remain. Interact with Nysera to retry."
 	battle = null
 	interaction_held = true
 func _physics_process(delta):
-	if is_instance_valid(battle):
+	if is_instance_valid(battle) or is_instance_valid(inventory_panel):
 		hero.velocity = Vector3.ZERO
 		visual.animate_motion(Vector3.ZERO,delta)
 		return
