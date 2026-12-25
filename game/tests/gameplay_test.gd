@@ -3,6 +3,7 @@ const Progress = preload("res://scripts/progress.gd")
 const Portrait = preload("res://scripts/nysera_portrait.gd")
 const Battle = preload("res://scripts/battle.gd")
 const Rig = preload("res://scripts/nysera_segment_rig.gd")
+const Combo = preload("res://scripts/nysera_combo.gd")
 var failures := 0
 func check(condition: bool, description: String) -> void:
 	if not condition:
@@ -41,6 +42,7 @@ func _initialize() -> void:
 	test_rig()
 	test_inertia()
 	test_secondary_reversal()
+	test_combo()
 	test_combat_events()
 	test_combat_reactions()
 	print("GAMEPLAY TEST FAILURES: ",failures)
@@ -221,3 +223,25 @@ func test_combat_reactions() -> void:
 	portrait.clear_combat_motion()
 	check(portrait.reaction_queue.is_empty() and portrait.reaction_progress == 1.0,"Combat reset clears pending reactions")
 	portrait.free()
+
+func test_combo() -> void:
+	check(Combo.root_motion(0.0) == Vector2.ZERO,"Combo starts at origin")
+	check(Combo.root_motion(0.30).y < 0.0,"Lunge is airborne")
+	check(Combo.root_motion(0.45).is_equal_approx(Vector2.RIGHT),"Lunge lands forward")
+	check(Combo.root_motion(1.2).is_equal_approx(Vector2.RIGHT),"Timeline retains landing")
+	check(is_equal_approx(Combo.jab(Combo.RIGHT_HIT,Combo.RIGHT_HIT),1.0),"Right impact peak")
+	check(is_zero_approx(Combo.jab(Combo.RIGHT_HIT,Combo.LEFT_HIT)),"Left jab not active at right impact")
+	check(Combo.crossed_hits(0.0,1.2) == ["right","left"],"Large frame crosses both impacts in order")
+	check(Combo.crossed_hits(0.55,0.74).is_empty(),"No repeated right impact")
+	check(Combo.crossed_hits(0.74,0.75) == ["left"],"Left impact emitted once")
+	check(Combo.split_damage(9) == Vector2i(5,4),"Odd damage conserved")
+	check(Combo.split_damage(-1) == Vector2i.ZERO,"Negative damage rejected")
+	var battle := Battle.new()
+	battle.enemies = [{"name":"Hunter","hp":6}]
+	var events: Array = []
+	battle.combat_event.connect(func(actor: String, action: String, target: String, damage: int): events.append([actor,action,target,damage]))
+	battle.apply_jab({"name":"Nysera"},0,"Right Jab",5)
+	battle.apply_jab({"name":"Nysera"},0,"Left Jab",4)
+	check(events == [["Nysera","Right Jab","Hunter",5],["Nysera","Left Jab","Hunter",1]],"Independent jab events cap damage at remaining HP")
+	check(battle.enemies[0]["hp"] == 0,"Combo cannot reduce HP below zero")
+	battle.free()
