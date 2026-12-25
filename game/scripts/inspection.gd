@@ -39,10 +39,15 @@ func begin(data, live: Node3D) -> void:
 		portrait.custom_minimum_size = Vector2(180,216)
 		right.add_child(portrait)
 		var outfit := Button.new()
-		outfit.text = "Nysera / alternate palette"
+		outfit.text = "Nysera / travel outfit"
 		right.add_child(outfit)
 		outfit.toggle_mode = true
 		outfit.toggled.connect(func(on): portrait.set_outfit(1 if on else 0))
+		var expression := Button.new()
+		expression.text = "Nysera / smile"
+		expression.toggle_mode = true
+		right.add_child(expression)
+		expression.toggled.connect(func(on): portrait.set_expression("smile" if on else "neutral"))
 	var options := OptionButton.new()
 	right.add_child(options)
 	for s in progress.SLOTS: options.add_item(s.capitalize())
