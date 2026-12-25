@@ -61,4 +61,7 @@ func test_portrait() -> void:
 	check(is_zero_approx(portrait.body_offset) and is_zero_approx(portrait.body_velocity),"Disabled torso resets spring")
 	check(is_zero_approx(portrait.cloth_offset) and is_zero_approx(portrait.cloth_velocity),"Disabled clothing resets spring")
 	check(portrait.production_texture(0,"neutral") != null,"Production master texture loads")
+	check(portrait.production_texture(1,"neutral") != null,"Production travel texture loads")
+	var travel_path := "res://art/nysera/1_neutral.png"
+	check(FileAccess.get_sha256(travel_path) == "720ae47e5243acd224a7d967a489fe3bd056b3784ca46a1c17f801d68f34643b","Production travel PNG integrity")
 	portrait.free()
