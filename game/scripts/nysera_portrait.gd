@@ -10,6 +10,11 @@ var expression := "neutral"
 var body_offset := 0.0
 var body_velocity := 0.0
 var movement_acceleration := 0.0
+var locomotion_blend := 0.0
+var walk_phase := 0.0
+
+func set_locomotion(value: float) -> void:
+	locomotion_blend = clampf(value,0.0,1.0) if is_finite(value) else 0.0
 @export_range(0.5,2.0) var anatomical_mass := 1.0
 
 func set_movement_acceleration(value: float) -> void:
@@ -201,6 +206,11 @@ func _process(delta: float) -> void:
 		segment_rig.pose_joint("upper_arm_r",-arm_sway)
 		segment_rig.pose_joint("forearm_l",arm_sway*0.45)
 		segment_rig.pose_joint("forearm_r",-arm_sway*0.45)
+		walk_phase = fposmod(walk_phase + delta*8.0*locomotion_blend,TAU)
+		if locomotion_blend > 0.001:
+			segment_rig.apply_walk_pose(walk_phase,locomotion_blend*motion_strength)
+		else:
+			for key in ["thigh_l","thigh_r","shin_l","shin_r"]: segment_rig.pose_joint(key,0.0)
 		if segment_rig.visible: return
 	if raster_motion != null:
 		raster_motion.set_shader_parameter("hair_motion",swing*0.18)
