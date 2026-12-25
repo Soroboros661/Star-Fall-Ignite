@@ -80,8 +80,9 @@ func _ready():
 	wreck_collision.shape = wreck_shape
 	wreck.add_child(wreck_collision)
 	nysera = Sprite3D.new()
-	nysera.texture = preload("res://art/nysera_concept.svg")
-	nysera.pixel_size = 0.003
+	var production_art := load("res://art/nysera/0_neutral_full.png") as Texture2D
+	nysera.texture = production_art if production_art != null else preload("res://art/nysera_concept.svg")
+	nysera.pixel_size = 1.8 / float(nysera.texture.get_height())
 	nysera.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(nysera)
 	nysera.position = Vector3(7,1,5)
