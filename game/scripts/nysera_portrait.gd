@@ -117,7 +117,7 @@ func refresh_segment_rig() -> void:
 	var textures := {}
 	var offsets := {}
 	for key in SegmentRig.HIERARCHY:
-		var path := folder + key + ".png"
+		var path: String = folder + str(key) + ".png"
 		if not ResourceLoader.exists(path): return
 		pivots[key] = config.get_value("pivots",key,null)
 		offsets[key] = config.get_value("offsets",key,Vector2.ZERO)
