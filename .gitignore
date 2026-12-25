@@ -1,0 +1,4 @@
+game/.godot/
+build/
+*.keystore
+*.apk
