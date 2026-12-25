@@ -9,7 +9,8 @@ var outfit := 0
 const Visual = preload("res://scripts/character_visual.gd")
 var visual: Node3D
 var nysera: Sprite3D
-var portrait: Control
+var portrait: NyseraPortrait
+var previous_motion_speed := 0.0
 const NyseraPortrait = preload("res://scripts/nysera_portrait.gd")
 var met_nysera := false
 var interaction_held := false
@@ -345,6 +346,7 @@ func _physics_process(delta):
 	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection):
 		hero.velocity = Vector3.ZERO
 		visual.animate_motion(Vector3.ZERO,delta)
+		update_portrait_motion(delta)
 		return
 	var d := touch
 	d.x += float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
@@ -364,6 +366,7 @@ func _physics_process(delta):
 	else:
 		hero.velocity = Vector3.ZERO
 	visual.animate_motion(hero.velocity, delta)
+	update_portrait_motion(delta)
 	if is_instance_valid(interior):
 		hero.position.x = clampf(hero.position.x,-3.7,3.7)
 		hero.position.z = clampf(hero.position.z,-3.2,3.2)
@@ -371,3 +374,10 @@ func _physics_process(delta):
 	hero.position.z = clampf(hero.position.z,-14,14)
 	camera.position = hero.position + Vector3(8,10,8)
 	camera.look_at(hero.position)
+
+func update_portrait_motion(delta: float) -> void:
+	var current_speed := hero.velocity.length()
+	var acceleration := (current_speed-previous_motion_speed)/maxf(delta,0.001)
+	previous_motion_speed = current_speed
+	if is_instance_valid(portrait):
+		portrait.set_movement_acceleration(clampf(acceleration/20.0,-1.0,1.0))
