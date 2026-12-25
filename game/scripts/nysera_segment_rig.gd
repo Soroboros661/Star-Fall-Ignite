@@ -70,10 +70,17 @@ func apply_walk_pose(phase: float, blend: float) -> void:
 	pose_joint("forearm_l",absf(stride)*0.10)
 	pose_joint("forearm_r",absf(stride)*0.10)
 
+## Signed attack envelope: anticipation, strike, recovery.
+static func attack_arc(progress: float) -> float:
+	var p := clampf(progress,0.0,1.0)
+	if p < 0.25: return -0.25*sin(p/0.25*PI)
+	if p < 0.45: return smoothstep(0.25,0.45,p)
+	return 1.0-smoothstep(0.45,1.0,p)
+
 ## One-shot attack pose, returning to neutral at both endpoints.
 func apply_attack_pose(progress: float, strength: float = 1.0) -> void:
 	if not is_finite(progress) or not is_finite(strength): return
-	var arc := sin(clampf(progress,0.0,1.0)*PI)*clampf(strength,0.0,1.0)
+	var arc := attack_arc(progress)*clampf(strength,0.0,1.0)
 	pose_joint("upper_arm_r",-arc*0.85)
 	pose_joint("forearm_r",arc*0.55)
 	pose_joint("torso",-arc*0.12)
