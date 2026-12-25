@@ -1,5 +1,6 @@
 extends SceneTree
 const Progress = preload("res://scripts/progress.gd")
+const Portrait = preload("res://scripts/nysera_portrait.gd")
 var failures := 0
 func check(condition: bool, description: String) -> void:
 	if not condition:
@@ -34,5 +35,30 @@ func _initialize() -> void:
 	check(q.state["credits"] == p.state["credits"],"Restore numeric currency")
 	check(q.state["dyes"].get("boots") == 3,"Restore dye")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
+	test_portrait()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
+
+func test_portrait() -> void:
+	var portrait := Portrait.new()
+	portrait.set_outfit(1)
+	portrait.set_outfit(99)
+	check(portrait.outfit_index == 1,"Reject invalid portrait outfit")
+	portrait.set_expression("smile")
+	portrait.set_expression("unknown")
+	check(portrait.expression == "smile","Reject invalid expression")
+	portrait.elapsed = 1.0
+	for i in range(240):
+		portrait.advance_springs(1.0/120.0)
+	check(is_finite(portrait.swing),"Finite hair spring")
+	check(absf(portrait.body_offset) <= 0.008,"Bounded torso spring")
+	check(absf(portrait.cloth_offset) <= 0.006,"Bounded clothing spring")
+	portrait.hair_motion = 0.0
+	portrait.body_motion = 0.0
+	portrait.clothing_motion = 0.0
+	portrait.advance_springs(1.0/120.0)
+	check(is_zero_approx(portrait.swing) and is_zero_approx(portrait.speed),"Disabled hair resets spring")
+	check(is_zero_approx(portrait.body_offset) and is_zero_approx(portrait.body_velocity),"Disabled torso resets spring")
+	check(is_zero_approx(portrait.cloth_offset) and is_zero_approx(portrait.cloth_velocity),"Disabled clothing resets spring")
+	check(portrait.production_texture(0,"neutral") != null,"Production master texture loads")
+	portrait.free()
