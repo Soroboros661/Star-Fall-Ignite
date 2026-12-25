@@ -382,3 +382,4 @@ func update_portrait_motion(delta: float) -> void:
 	previous_motion_speed = current_speed
 	if is_instance_valid(portrait):
 		portrait.set_movement_acceleration(clampf(acceleration/20.0,-1.0,1.0))
+		portrait.set_locomotion(current_speed/4.25)
