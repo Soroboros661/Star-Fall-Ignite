@@ -9,7 +9,8 @@ var outfit := 0
 const Visual = preload("res://scripts/character_visual.gd")
 var visual: Node3D
 var nysera: Sprite3D
-var portrait: TextureRect
+var portrait: Control
+const NyseraPortrait = preload("res://scripts/nysera_portrait.gd")
 var met_nysera := false
 var interaction_held := false
 const Battle = preload("res://scripts/battle.gd")
@@ -107,12 +108,9 @@ func _ready():
 	status.custom_minimum_size.x = 780
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud_layout.add_child(status)
-	portrait = TextureRect.new()
-	portrait.texture = nysera.texture
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.position = Vector2(970,100)
-	portrait.size = Vector2(280,450)
+	portrait = NyseraPortrait.new()
+	portrait.position = Vector2(950,100)
+	portrait.size = Vector2(310,400)
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(portrait)
 	portrait.hide()
