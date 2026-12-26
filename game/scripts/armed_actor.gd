@@ -28,6 +28,21 @@ const GRIPS := {
 	"selene":[Vector2(362,215),Vector2(1019,226),Vector2(1384,186)],
 	"liora":[Vector2(345,209),Vector2(1035,201),Vector2(1385,174)]
 }
+const SUPPORT := {
+	"traveler":[Vector2(192,288),Vector2(644,290),Vector2(1337,248)],
+	"nysera":[Vector2(192,306),Vector2(649,311),Vector2(1334,287)],
+	"kaia":[Vector2(201,284),Vector2(654,290),Vector2(1347,265)],
+	"selene":[Vector2(191,296),Vector2(633,309),Vector2(1315,254)],
+	"liora":[Vector2(193,283),Vector2(640,281),Vector2(1336,242)]
+}
+# Last solid sole pixel, measured independently per pose and outfit.
+const SOLES := {
+	"traveler":[987,986,987,491,490,489,991,991,991,1526,1527,1526],
+	"nysera":[984,987,986,497,496,498,998,996,994,1520,1519,1519],
+	"kaia":[986,985,987,494,493,494,1001,999,1001,1527,1527,1527],
+	"selene":[978,978,978,498,497,498,998,996,996,1518,1518,1518],
+	"liora":[990,990,990,498,499,499,991,994,995,1527,1527,1528]
+}
 const GUTTERS := {
 	"traveler":[[404,0,404,435,432,610,432,806,491,893,491,1024],[1071,0,1071,233,975,351,994,773,1086,972,1086,1024]],
 	"nysera":[[470,0,470,1024],[1070,0,1070,1024]],
@@ -54,6 +69,7 @@ var offset_y := 0.0
 var art := Polygon2D.new()
 var grip := Sprite2D.new()
 var side := Sprite2D.new()
+var glove := Sprite2D.new()
 var sequence: Tween
 var motion := Vector3.ONE
 
@@ -70,8 +86,9 @@ func setup(member: Dictionary) -> void:
 	worn = member.worn
 	look = Art.look(worn)
 	add_child(art)
-	add_child(grip)
 	add_child(side)
+	add_child(glove)
+	add_child(grip)
 	art.texture = ORIGINAL[id] if look<0 else ATLAS[id]
 	art.material = ShaderMaterial.new()
 	art.material.shader = preload("res://art/company/breath.gdshader")
@@ -81,15 +98,23 @@ func setup(member: Dictionary) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://nysera_motion.cfg") == OK:
 		motion = Vector3(Stance.intensity(cfg,"hair"),Stance.intensity(cfg,"torso"),Stance.intensity(cfg,"cloth"))
-	grip.texture = Art.cell(Art.BLADES,Gear.WEAPONS.find(weapon))
+	grip.texture = Art.glyph("main_hand",worn.main_hand) if worn.has("main_hand") else Art.cell(Art.BLADES,Gear.WEAPONS.find(weapon))
 	grip.scale = Vector2.ONE*LENGTH[weapon]/grip.texture.get_height()
-	var anchor := 0.823
-	if weapon in ["staff","bow","spear","fists"]: anchor = 0.56
+	var anchor := 0.81
+	if weapon in ["staff","bow","spear"]: anchor = 0.51
+	if weapon=="fists": anchor = 0.32
 	grip.offset = Vector2(0,(0.5-anchor)*grip.texture.get_height())
 	grip.flip_h = weapon=="bow"
 	grip.visible = weapon!="fists" or worn.has("main_hand")
 	if worn.has("main_hand"): grip.modulate = Color.WHITE.lerp(Art.shade(worn.main_hand),0.34)
 	grip.rotation = POISE[weapon]
+	glove.visible = grip.visible and weapon=="fists"
+	if glove.visible:
+		glove.texture = grip.texture
+		glove.scale = grip.scale
+		glove.modulate = grip.modulate
+		glove.offset = grip.offset
+		glove.flip_h = true
 	side.visible = worn.has("off_hand")
 	if side.visible:
 		side.texture = Art.glyph("off_hand",worn.off_hand)
@@ -103,6 +128,7 @@ func set_pose(next: int, impulse := 0.0) -> void:
 	var points := PackedVector2Array()
 	var anchor: Vector2
 	var palm: Vector2
+	var other: Vector2
 	var span: Rect2
 	var height: float = HEIGHTS[id]
 	if look < 0:
@@ -112,6 +138,7 @@ func set_pose(next: int, impulse := 0.0) -> void:
 		for i in range(0,right.size(),2): points.append(Vector2(right[i],right[i+1]))
 		anchor = ANCHORS[next]
 		palm = GRIPS[id][next]
+		other = SUPPORT[id][next]
 		span = Rect2(Vector2(anchor.x-255,0),Vector2(510,1024))
 		art.scale = Vector2.ONE*height/933.0
 	else:
@@ -124,7 +151,9 @@ func set_pose(next: int, impulse := 0.0) -> void:
 		points = PackedVector2Array([top,Vector2(end.x,top.y),end,Vector2(top.x,end.y)])
 		anchor = DRESSED[next]+Vector2(0,[0,504,1028][look])
 		palm = Vector2([227,655,927][next],[[128,124,115],[609,609,599],[1122,1120,1110]][look][next])
+		other = Vector2([142,463,896][next],[170,174,155][next]+[0,484,1001][look])
 		art.scale = Vector2.ONE*height/(459.0 if look == 0 else 476.0)
+	anchor.y = SOLES[id][(look+1)*3+next]
 	art.uv = points
 	art.polygon = points
 	art.offset = -anchor
@@ -133,7 +162,13 @@ func set_pose(next: int, impulse := 0.0) -> void:
 	art.material.set_shader_parameter("bounds",Vector4(uv.x,uv.y,corner.x,corner.y))
 	art.material.set_shader_parameter("center",Vector2(0.59,0.315))
 	grip.position = (palm-anchor)*art.scale
-	side.position = Vector2(7 if next!=1 else -19,-height*0.631)
+	glove.position = (other-anchor)*art.scale
+	glove.rotation = [0.49,0.67,-0.19][next]
+	side.position = glove.position
+	if side.visible:
+		var stowed: bool = Gear.library()[worn.off_hand].type=="quiver" or glove.visible
+		side.show_behind_parent = stowed
+		if stowed: side.position = Vector2(-49,-height*0.668)
 	side.rotation = -0.18 if next!=2 else 0.1
 
 func guard(value: bool) -> void:

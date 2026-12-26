@@ -7,6 +7,9 @@ const Company = preload("res://scripts/company.gd")
 const Relic = preload("res://scripts/relic_art.gd")
 var right := Sprite2D.new()
 var left := Sprite2D.new()
+var glove := Sprite2D.new()
+var fingers := Sprite2D.new()
+var palms: Array[Sprite2D] = []
 var look := -1
 var gear := {}
 const ART := {
@@ -20,7 +23,13 @@ const FACES := {
 	"traveler":Rect2(375,6,293,293),"nysera":Rect2(345,16,315,315),
 	"kaia":Rect2(360,0,300,300),"selene":Rect2(347,6,310,310),"liora":Rect2(356,4,306,306)
 }
-const CENTERS := {"kaia":Vector2(0.57,0.247),"nysera":Vector2(0.52,0.236),"liora":Vector2(0.51,0.243),"selene":Vector2(0.50,0.228)}
+# Two local centers per drawing. The same spring drives both.
+const CENTERS := {
+	"kaia":[Vector2(0.57,0.249),Vector2(0.646,0.271),Vector2(0.59,0.285),Vector2(0.477,0.276)],
+	"nysera":[Vector2(0.55,0.235),Vector2(0.58,0.273),Vector2(0.532,0.285),Vector2(0.524,0.285)],
+	"liora":[Vector2(0.528,0.233),Vector2(0.615,0.269),Vector2(0.555,0.28),Vector2(0.485,0.277)],
+	"selene":[Vector2(0.543,0.244),Vector2(0.617,0.269),Vector2(0.57,0.277),Vector2(0.52,0.28)]
+}
 var id := ""
 var figure := Sprite2D.new()
 var shadow := Node2D.new()
@@ -41,6 +50,10 @@ func _ready() -> void:
 	add_child(figure)
 	figure.add_child(right)
 	figure.add_child(left)
+	figure.add_child(glove)
+	figure.add_child(fingers)
+	fingers.material = ShaderMaterial.new()
+	fingers.material.shader = preload("res://art/company/fingers.gdshader")
 	figure.centered = false
 	figure.material = ShaderMaterial.new()
 	figure.material.shader = preload("res://art/company/breath.gdshader")
@@ -56,12 +69,12 @@ func show_hero(hero: String, worn := {}) -> void:
 	figure.texture = ART[id] if look < 0 else Relic.LOOKS[id]
 	figure.region_enabled = look >= 0
 	var bounds := Vector4(0,0,1,1)
-	var center: Vector2 = CENTERS.get(id,Vector2(0.52,0.27))
+	var center: Vector2 = CENTERS[id][look+1] if CENTERS.has(id) else Vector2(0.52,0.27)
 	if look >= 0:
 		var cuts := [0,512,1024,1536]
 		figure.region_rect = Rect2(cuts[look],0,cuts[look+1]-cuts[look],1024)
 		bounds = Vector4(cuts[look]/1536.,0,cuts[look+1]/1536.,1)
-		center = Vector2(0.534,0.264)
+	figure.material.set_shader_parameter("lobes",Vector3(0.106,0.141,0.065) if look>=0 else Vector3(0.078,0.109,0.065))
 	figure.material.set_shader_parameter("bounds",bounds)
 	figure.material.set_shader_parameter("center",center)
 	Relic.surface(figure.material,worn,true)
@@ -84,8 +97,25 @@ func place() -> void:
 	figure.position = ground
 	figure.offset = -source*Vector2(0.5,1.0)
 	figure.scale = Vector2.ONE*factor
-	Relic.position_hand(right,gear.get("main_hand",""),id,source,look,true)
-	Relic.position_hand(left,gear.get("off_hand",""),id,source,look,false)
+	var weapon: String = gear.get("main_hand","")
+	var kind: String = Relic.Gear.library().get(weapon,{}).get("type","")
+	var paired := kind=="fists"
+	Relic.position_hand(right,weapon,id,source,look,true)
+	Relic.position_hand(left,gear.get("off_hand",""),id,source,look,false,paired)
+	Relic.position_hand(glove,weapon if paired else "",id,source,look,false)
+	fingers.visible = weapon!="" and not paired
+	if fingers.visible:
+		var patch := Vector2(35,43) if look<0 else Vector2(21,26)
+		var grip := Relic.palm(id,look,true)
+		var region := Rect2(grip+Vector2(maxi(0,look)*512,0)-patch*0.5,patch)
+		fingers.texture = Astral.region(figure.texture,region)
+		fingers.position = right.position
+		fingers.material.set_shader_parameter("extent",patch)
+	palms.clear()
+	for piece in [right,glove,left,fingers]:
+		if piece.visible:
+			piece.set_meta("anchor",piece.position)
+			palms.append(piece)
 
 func _process(delta: float) -> void:
 	if id == "" or not is_visible_in_tree(): return
@@ -102,7 +132,12 @@ func _process(delta: float) -> void:
 			bounce = clampf(bounce+impulse*dt,-0.017,0.017)
 			remain -= dt
 	var mat := figure.material as ShaderMaterial
-	mat.set_shader_parameter("lift",0.0038*sin(2.35*elapsed))
+	var lift := 0.0038*sin(2.35*elapsed)
+	mat.set_shader_parameter("lift",lift)
+	var h := 1024.0 if look>=0 else 1536.0
+	for item in palms:
+		var anchor: Vector2 = item.get_meta("anchor")
+		item.position = anchor+Vector2(0.34,1.0)*lift*h*(1.0-smoothstep(0.18,0.72,1.0+anchor.y/h))
 	mat.set_shader_parameter("bounce",0.0 if id=="traveler" else motion.y*(bounce+0.0018*sin(3.7*elapsed)))
 	mat.set_shader_parameter("sway",0.0055*motion.x*sin(2.1*elapsed))
 	mat.set_shader_parameter("drift",motion.z*(0.006*sin(1.55*elapsed)+0.003*sin(2.7*elapsed)))

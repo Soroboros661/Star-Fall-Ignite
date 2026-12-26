@@ -152,9 +152,8 @@ func combatant(id: String) -> Dictionary:
 
 func commit_change(method: Callable, args: Array) -> bool:
 	var before := state.duplicate(true)
-	if not method.callv([state]+args): return false
-	if save_game(): return true
-	state = before
+	if method.callv([state]+args) and save_game(): return true
+	if state!=before: state = before
 	return false
 
 func wear(hero: String, slot: String, item: String, transfer := false) -> bool:

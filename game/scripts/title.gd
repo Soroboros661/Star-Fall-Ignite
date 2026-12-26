@@ -1,5 +1,9 @@
 extends Node
 const Astral = preload("res://scripts/astral_ui.gd")
+const Pad = preload("res://scripts/controller.gd")
+const PadSettings = preload("res://scripts/pad_settings.gd")
+var pad := Pad.new()
+var pad_options: PadSettings
 const World = preload("res://main.gd")
 const Progress = preload("res://scripts/progress.gd")
 const Records = preload("res://scripts/records.gd")
@@ -27,6 +31,7 @@ func _ready() -> void:
 	add_child(score)
 	var settings := ConfigFile.new()
 	if settings.load(preferences) == OK:
+		pad.restore(settings.get_value("controller","mapping",{}))
 		var index: Variant = settings.get_value("title","slot",0)
 		if index is int: slot = clampi(index,0,paths.size()-1)
 		new_motion = settings.get_value("title","reduced",false) == true
@@ -160,6 +165,7 @@ func refresh() -> void:
 
 func save_preferences() -> void:
 	var config := ConfigFile.new()
+	config.set_value("controller","mapping",pad.mapping)
 	config.set_value("title","slot",slot)
 	config.set_value("title","reduced",new_motion)
 	if config.save(preferences) != OK: push_warning("Could not save title preferences")
@@ -246,7 +252,7 @@ func show_settings() -> void:
 	shade.show()
 	panel = PanelContainer.new()
 	menu.add_child(panel)
-	panel.position = Vector2(282,141)
+	panel.position = Vector2(282,87)
 	panel.custom_minimum_size = Vector2(716,438)
 	var body := VBoxContainer.new()
 	panel.add_child(body)
@@ -289,7 +295,52 @@ func show_settings() -> void:
 	var help := Astral.label("Skip combat movement and menu animation. This setting follows the current save slot.",20)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(help)
+	var keys := Astral.action(body,"Controller    /    Test and remap",show_pad,480,59)
+	Astral.accent(keys,Astral.MINT)
 	Astral.reveal(panel)
+
+func show_pad() -> void:
+	if is_instance_valid(pad_options) or not is_instance_valid(panel): return
+	panel.hide()
+	pad_options = PadSettings.new()
+	menu.add_child(pad_options)
+	pad_options.changed.connect(save_preferences)
+	pad_options.closed.connect(hide_pad)
+	pad_options.begin(pad)
+	Astral.reveal(pad_options)
+
+func hide_pad() -> void:
+	pad_options.hide()
+	pad_options.queue_free()
+	pad_options = null
+	panel.show()
+	panel.get_child(0).get_child(-1).grab_focus()
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey or event is InputEventJoypadButton): return
+	var code := Pad.token(event)
+	if is_instance_valid(pad_options) and pad_options.capture(event,code):
+		get_viewport().set_input_as_handled()
+		return
+	var active := is_instance_valid(world)
+	var top: Control = world.controller_scope() if active else (pad_options if is_instance_valid(pad_options) else (panel if is_instance_valid(panel) else menu))
+	if top and Pad.move(top,event):
+		get_viewport().set_input_as_handled()
+		return
+	var key := pad.action(code)
+	if key=="": return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is TextEdit and focus.editable and event is InputEventKey and key!="back": return
+	get_viewport().set_input_as_handled()
+	if not event.is_pressed() or event.is_echo(): return
+	if key=="back":
+		if active:
+			if not world.dismiss(): world.open_journal()
+		elif is_instance_valid(pad_options): pad_options.leave()
+		elif is_instance_valid(panel): close_panel()
+		return
+	if active and world.controller_action(key): return
+	if key=="accept" and top: Pad.confirm(top)
 
 func _unhandled_input(event) -> void:
 	if is_instance_valid(world) or not event.is_action_pressed("ui_cancel"): return
@@ -299,5 +350,6 @@ func _unhandled_input(event) -> void:
 
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_GO_BACK_REQUEST or not is_inside_tree() or is_instance_valid(world): return
-	if is_instance_valid(panel): close_panel()
+	if is_instance_valid(pad_options): pad_options.leave()
+	elif is_instance_valid(panel): close_panel()
 	else: get_tree().quit()

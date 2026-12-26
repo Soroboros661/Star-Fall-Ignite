@@ -2,6 +2,9 @@ extends RefCounted
 const Astral = preload("res://scripts/astral_ui.gd")
 const Gear = preload("res://scripts/armory.gd")
 const BLADES = preload("res://art/company/weapons.png")
+const RADIANT = preload("res://art/company/radiant.png")
+const VERDANT = preload("res://art/company/verdant.png")
+const IMPLEMENTS = preload("res://art/company/implements.png")
 const RELICS = preload("res://art/company/relics.png")
 const LOOKS := {
 	"nysera":preload("res://art/company/nysera_looks.png"),
@@ -10,24 +13,43 @@ const LOOKS := {
 	"selene":preload("res://art/company/selene_looks.png"),
 	"liora":preload("res://art/company/liora_looks.png")
 }
+# Palm centers in source pixels, ordered as signature, hare, plate and jester.
+# Costume coordinates are local to their 512x1024 column.
 const GRIPS := {
-	"traveler":[Vector2(0.334,0.485),Vector2(0.75,0.478)],
-	"nysera":[Vector2(0.345,0.49),Vector2(0.699,0.49)],
-	"kaia":[Vector2(0.312,0.496),Vector2(0.752,0.49)],
-	"selene":[Vector2(0.341,0.50),Vector2(0.694,0.503)],
-	"liora":[Vector2(0.308,0.503),Vector2(0.71,0.493)]
+	"traveler":[Vector4(340,744,765,737),Vector4(175,508,444,511),Vector4(120,512,409,510),Vector4(102,505,367,505)],
+	"nysera":[Vector4(338,741,748,733),Vector4(157,516,420,514),Vector4(133,515,404,515),Vector4(115,516,388,516)],
+	"kaia":[Vector4(322,750,769,748),Vector4(170,522,454,520),Vector4(143,520,435,520),Vector4(109,518,411,519)],
+	"selene":[Vector4(309,748,744,749),Vector4(172,518,427,517),Vector4(141,516,424,517),Vector4(112,517,386,517)],
+	"liora":[Vector4(308,750,745,739),Vector4(170,516,434,515),Vector4(123,510,412,511),Vector4(98,510,379,510)]
 }
+
+static func palm(id: String, outfit: int, main: bool) -> Vector2:
+	var pair: Vector4 = GRIPS[id][outfit+1]
+	return Vector2(pair.x,pair.y) if main else Vector2(pair.z,pair.w)
 
 static func cell(sheet: Texture2D, i: int) -> AtlasTexture:
 	var grid := Vector2(4,2 if sheet == BLADES else 4)
 	var unit := sheet.get_size()/grid
+	if sheet in [RADIANT,VERDANT,IMPLEMENTS]:
+		var ys := [0,314,625,939,1254]
+		if sheet==VERDANT: ys = [0,312,611,938,1254]
+		var xs := [0,331,629,941,1254] if sheet==IMPLEMENTS else [0,313,627,940,1254]
+		var row := i/4
+		var col := i%4
+		return Astral.region(sheet,Rect2(xs[col]+1,ys[row]+1,xs[col+1]-xs[col]-2,ys[row+1]-ys[row]-2))
 	return Astral.region(sheet,Rect2(Vector2(i%4,i/4)*unit,unit).grow(-2))
 
 static func glyph(slot: String, key := "") -> AtlasTexture:
 	var spec: Dictionary = Gear.library().get(key,{})
 	match slot:
-		"main_hand": return cell(BLADES,maxi(0,Gear.WEAPONS.find(spec.get("type","sword"))))
-		"off_hand": return cell(RELICS,maxi(0,Gear.SIDE.find(spec.get("type","shield"))))
+		"main_hand":
+			var kind := maxi(0,Gear.WEAPONS.find(spec.get("type","sword")))
+			if key=="" or key in Gear.LEGACY: return cell(BLADES,kind)
+			var tier: int = spec.tier
+			return cell(VERDANT if tier in [1,3] else RADIANT,kind+(8 if tier>=3 else 0))
+		"off_hand":
+			if key=="": return cell(RELICS,0)
+			return cell(IMPLEMENTS,Gear.SIDE.find(spec.type)+4*(spec.tier-1))
 		"cosmetic": return cell(RELICS,8+maxi(0,Gear.COSTUMES.find(key)))
 	return cell(RELICS,2+Gear.SLOTS.find(slot))
 
@@ -56,45 +78,64 @@ static func surface(material: ShaderMaterial, worn: Dictionary, detailed := fals
 			color = shade(worn[slot])
 		material.set_shader_parameter(slot,color)
 
-static func position_hand(node: Sprite2D, key: String, id: String, size: Vector2, outfit: int, main: bool) -> void:
+static func position_hand(node: Sprite2D, key: String, id: String, size: Vector2, outfit: int, main: bool, stow := false) -> void:
 	node.visible = key!=""
 	if not node.visible: return
 	var item: Dictionary = Gear.library()[key]
 	var kind: String = item.type
-	var grip: Vector2 = GRIPS[id][0 if main else 1]
-	if outfit >= 0:
-		grip = Vector2(0.257 if main else 0.811,0.502)
-		if id=="kaia": grip.x += 0.045 if main else 0.04
-		if id=="traveler": grip.x += 0.079 if main else 0.03
-	var at := size*(grip-Vector2(0.5,1.0))
+	var grip := palm(id,outfit,main)
 	node.texture = glyph(item.slot,key)
-	node.position = at
+	node.position = grip-size*Vector2(0.5,1.0)
 	node.rotation = 0
 	node.offset = Vector2.ZERO
-	var length := 0.222
-	if main:
-		length = {"sword":0.47,"greatsword":0.54,"axe":0.45,"dagger":0.29,"staff":0.76,"bow":0.53,"spear":0.78,"fists":0.141}[kind]
-		var anchor := 0.835
-		if kind in ["sword","greatsword","dagger","axe"]:
-			node.rotation = -2.73
+	node.flip_h = false
+	node.show_behind_parent = false
+	var length := 0.19
+	var pivot := Vector2(0.5,0.5)
+	if kind=="fists":
+		# The knuckles face down and the cuff covers the end of the sleeve.
+		length = 0.113
+		node.flip_h = not main
+		node.rotation = PI+(0.10 if main else -0.10)
+		pivot.y = 0.32
+	elif main:
+		length = {"sword":0.49,"greatsword":0.54,"axe":0.43,"dagger":0.289,"staff":0.79,"bow":0.55,"spear":0.88}[kind]
+		pivot.y = 0.81
+		node.rotation = -2.74
 		if kind in ["staff","spear","bow"]:
-			node.rotation = -0.14
-			anchor = 0.53
-		if kind == "fists":
-			node.rotation = -2.97
-			anchor = 0.39
-		node.offset.y = (0.5-anchor)*node.texture.get_height()
+			node.rotation = -0.29 if kind!="bow" else -0.08
+			pivot.y = 0.51
+			if kind=="bow":
+				pivot.x = 0.41 if item.tier in [1,3] else 0.398
+		elif kind=="axe": pivot.y = 0.77
+		elif kind=="dagger": node.rotation = -2.6
+		if item.tier==1 and kind=="sword": pivot.x = 0.55
 	else:
 		match kind:
-			"shield": length = 0.282
+			"shield":
+				length = 0.222
+				pivot.y = 0.54
 			"orb":
-				length = 0.152
-				node.position += size*Vector2(0.075,-0.085)
+				length = 0.135
+				pivot.y = 0.85
 			"tome":
-				length = 0.168
-				node.rotation = -0.18
+				length = 0.153
+				node.rotation = -0.22
+				pivot = Vector2(0.26,0.22)
 			"quiver":
-				length = 0.278
-				node.position += size*Vector2(0.0,0.06)
+				length = 0.242
+				node.rotation = -0.26
+				pivot = Vector2(0.4,0.42)
+		if stow:
+			# Both gloves are worn. Carry the free-hand item on the belt.
+			node.position = Vector2(size.x*0.095,-size.y*0.599)
+			pivot = Vector2(0.5,0.26)
+			length *= 0.73
+			if kind=="shield" or kind=="quiver":
+				node.show_behind_parent = true
+				node.position = Vector2(size.x*0.20,-size.y*0.72)
+				node.rotation = 0.31
+				length = 0.28
+	node.offset = (Vector2(0.5,0.5)-pivot)*node.texture.get_size()
 	node.scale = Vector2.ONE*size.y*length/node.texture.get_height()
-	node.modulate = Color.WHITE.lerp(shade(key),0.35)
+	node.modulate = Color.WHITE

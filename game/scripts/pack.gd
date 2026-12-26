@@ -1,6 +1,7 @@
 extends PanelContainer
 const Astral = preload("res://scripts/astral_ui.gd")
 const HeroView = preload("res://scripts/hero_view.gd")
+const Loadout = preload("res://scripts/loadout.gd")
 const Art = preload("res://scripts/relic_art.gd")
 const Gear = preload("res://scripts/armory.gd")
 const Progress = preload("res://scripts/progress.gd")
@@ -29,6 +30,7 @@ var comparison: Label
 var label: Label
 var previous: Button
 var next: Button
+var optimize: Button
 var equip: Button
 var sockets: Button
 var buy: Button
@@ -96,7 +98,9 @@ func begin(p: Progress, id := "") -> void:
 		slots[key] = cell(sheet,select_slot.bind(key),409,69+76*i,284,69)
 		slots[key].get_child(1).text = Gear.LABELS[i]
 		slots[key].get_child(2).add_theme_font_size_override("font_size",17)
-	button(sheet,"All stats & set bonuses",show_stats,409,610,284,51)
+	button(sheet,"Stats & sets",show_stats,409,609,139,55)
+	optimize = button(sheet,"Auto-equip",auto_equip,553,609,140,55,Astral.GOLD)
+	optimize.add_theme_font_size_override("font_size",18)
 	page_title = text(sheet,"",713,81,246,21,Astral.GOLD)
 	previous = button(sheet,"‹",flip.bind(-1),963,68,67,49)
 	next = button(sheet,"›",flip.bind(1),1139,68,67,49)
@@ -185,6 +189,7 @@ func refresh() -> void:
 		row.get_child(1).modulate = tint
 		var owner := Gear.holder(s,id)
 		var tag := "  ·  "+str(Company.HEROES[owner].name) if owner!="" else ""
+		if spec.type in Loadout.FAVOR[hero]: tag += "   ◆ Fit"
 		if not Gear.has(s,id): tag = "  ·  Tailor"
 		row.get_child(2).text = Gear.RARITY[spec.tier]+"  ·  "+spec.type.capitalize()+tag
 		if spec.holes>0: row.get_child(2).text += "  ·  "+"◇".repeat(spec.holes)
@@ -204,6 +209,7 @@ func refresh() -> void:
 	var extra := Gear.affixes(s,item)
 	var lines := PackedStringArray([Gear.summary(info.base)])
 	if not extra.is_empty(): lines.append("Roll    "+Gear.summary(extra))
+	if slot in ["main_hand","off_hand"]: lines.append(Loadout.best_for(info.type))
 	if info.set!="":
 		var set_spec: Array = Gear.SETS[info.set]
 		var count := Gear.pieces(preview,info.set)
@@ -225,6 +231,25 @@ func refresh() -> void:
 		buy.text = "Tailor    ·    %d credits   /   %d owned" % [price(),s.credits]
 		buy.disabled = s.credits<price()
 		comparison.text = "Earn credits by clearing patrols or selling crops."
+
+func auto_equip() -> void:
+	if is_instance_valid(modal): return
+	var before := Gear.loadout(data.state,hero).duplicate()
+	if not data.commit_change(Loadout.equip_best,[hero]):
+		comparison.text = "Could not save this loadout."
+		return
+	var worn := Gear.loadout(data.state,hero)
+	var changes := 0
+	for key in worn:
+		if worn[key]!=before.get(key): changes += 1
+	changed.emit()
+	select_slot("main_hand")
+	if item!="" and not worn.has("main_hand"):
+		item = ""
+		refresh()
+	comparison.text = "Best available gear for this class is already equipped." if changes==0 else "%s   /   Updated %d slot%s. Other heroes kept their gear." % [Company.HEROES[hero].job,changes,"" if changes==1 else "s"]
+	if changes>0: Astral.Score.fx("shield")
+	optimize.grab_focus()
 
 func price() -> int:
 	return [15,25,35][Gear.COSTUMES.find(item)]

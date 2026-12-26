@@ -1,5 +1,6 @@
 extends Node3D
 signal title_requested
+const Pad = preload("res://scripts/controller.gd")
 const Score = preload("res://scripts/score.gd")
 
 const Chapter = preload("res://scripts/chapter.gd")
@@ -43,7 +44,6 @@ var rescued := false
 var met_nysera := false
 var outfit := 0
 var previous_motion_speed := 0.0
-var interaction_held := false
 var destination := Vector3.ZERO
 var destination_id := ""
 var walking := false
@@ -388,7 +388,6 @@ func dungeon_result(victory: bool, cell: int) -> void:
 	battle = null
 	dungeon.show()
 	dungeon.resolve(result)
-	interaction_held = true
 
 func open_journal() -> void:
 	if blocked(): return
@@ -571,13 +570,54 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree():
 		if not dismiss(): get_tree().quit()
 
+func controller_scope() -> Control:
+	if is_instance_valid(story): return story
+	if is_instance_valid(inventory_panel):
+		return inventory_panel.modal if is_instance_valid(inventory_panel.modal) else inventory_panel
+	if is_instance_valid(battle): return battle.book if is_instance_valid(battle.book) else battle
+	for node in [camp,village_panel,inspection,journal,dungeon]:
+		if is_instance_valid(node) and node.visible: return node
+	return null
+
+func controller_action(key: String) -> bool:
+	if not blocked():
+		match key:
+			"accept": interaction()
+			"camp": open_camp()
+			"pack": open_pack()
+			"wardrobe": open_inspection()
+			"journal": open_journal()
+			"guide": follow_goal()
+			"dungeon": open_dungeon()
+		return true
+	if key=="accept": return false
+	if is_instance_valid(battle) and key=="journal" and not is_instance_valid(battle.book):
+		battle.toggle_auto()
+	elif is_instance_valid(battle) and battle.active and not battle.combo_busy and not is_instance_valid(battle.book):
+		match key:
+			"guide","wardrobe":
+				var step := 1 if key=="guide" else -1
+				battle.choose_target(posmod(battle.selected+step,battle.enemies.size()))
+			"camp": battle.take_turn("Guard")
+			"pack": battle.open_book()
+	elif is_instance_valid(inventory_panel) and not is_instance_valid(inventory_panel.modal):
+		var i: int = progress.state.party.find(inventory_panel.hero)
+		if key in ["guide","wardrobe"]: inventory_panel.select_hero(progress.state.party[posmod(i+(1 if key=="guide" else -1),progress.state.party.size())])
+	elif is_instance_valid(camp) and not is_instance_valid(story):
+		if key=="pack" and camp.selected in progress.state.party: open_pack(camp.selected)
+		if key=="dungeon" and not is_instance_valid(dungeon): open_dungeon()
+	elif is_instance_valid(dungeon) and dungeon.visible and not dungeon.walking:
+		if key=="pack": dungeon.ask_pack()
+		elif key=="camp": dungeon.ask_party()
+	return true
+
 func _unhandled_input(event):
 	if event.is_action_pressed("ui_cancel"):
 		if not dismiss(): open_journal()
 		get_viewport().set_input_as_handled()
 		return
 	if blocked(): return
-	if event.is_action_pressed("ui_accept") and event is InputEventKey and event.keycode == KEY_ENTER:
+	if event.is_action_pressed("ui_accept") and event is InputEventKey and event.keycode in [KEY_ENTER,KEY_SPACE] and not event.echo:
 		interaction()
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
@@ -588,13 +628,6 @@ func _unhandled_input(event):
 			KEY_C: open_inspection()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
 		change_outfit()
-	if event is InputEventJoypadButton and event.pressed:
-		match event.button_index:
-			JOY_BUTTON_X: change_outfit()
-			JOY_BUTTON_Y: toggle_inventory()
-			JOY_BUTTON_START: open_journal()
-			JOY_BUTTON_LEFT_SHOULDER: open_inspection()
-			JOY_BUTTON_RIGHT_SHOULDER: follow_goal()
 
 func start_encounter(patrol: bool, boss := false) -> void:
 	portrait.hide()
@@ -642,7 +675,6 @@ func encounter_result(victory: bool, patrol: bool, boss := false) -> void:
 	Score.combat(false)
 	portrait.hide()
 	battle = null
-	interaction_held = true
 	if progress.temporary: return
 	if boss:
 		if victory:
@@ -665,18 +697,11 @@ func _physics_process(delta: float) -> void:
 		stop_walk()
 		hero.velocity = Vector3.ZERO
 		visual.animate_motion(Vector3.ZERO,delta)
-		interaction_held = true
 		return
 	var d := hud.stick
 	d.x += float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	d.y += float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
-	var pressed := Input.is_physical_key_pressed(KEY_SPACE)
-	if Input.get_connected_joypads().size() > 0:
-		var pad := Input.get_connected_joypads()[0]
-		d += Vector2(Input.get_joy_axis(pad,JOY_AXIS_LEFT_X),Input.get_joy_axis(pad,JOY_AXIS_LEFT_Y))
-		pressed = pressed or Input.is_joy_button_pressed(pad,JOY_BUTTON_A)
-	if pressed and not interaction_held: interaction()
-	interaction_held = pressed
+	d += Pad.movement()
 	if blocked(): return
 	var start := hero.position
 	var finish_id := ""

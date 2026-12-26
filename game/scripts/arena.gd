@@ -35,7 +35,9 @@ func _ready() -> void:
 	size = Vector2(1280,720)
 	sky.texture = PASS
 	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sky.size = size
+	# Keep the braziers outside the walking strip on all three backdrops.
+	sky.size = Vector2(1510,765)
+	sky.position = Vector2(-115,-45)
 	sky.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(sky)
 	add_child(underlay)
@@ -98,16 +100,21 @@ func _gui_input(event: InputEvent) -> void:
 func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void:
 	var id: String = unit.name
 	var boss := bool(unit.get("guardian",false))
-	var at := Vector2(360-205*slot if ally else 905+204*slot,514-48*slot)
-	if ally and formation_size >= 3: at = Vector2(490-slot*183,510-31*slot)
+	var compact := ally and formation_size>=4
+	var at := Vector2(887+191*slot,514-14*slot)
+	if ally:
+		if compact: at = Vector2(640-132*slot,514-6*slot)
+		elif formation_size==3: at = Vector2(569-183*slot,514-9*slot)
+		else: at = Vector2(415-199*slot,514-14*slot)
 	if boss:
-		at = Vector2(933,500)
+		at = Vector2(943,510)
 		sky.texture = RELAY
 	if unit.get("choir",false): sky.texture = HOLLOW
 	if not ally: opponents.append(id)
 	var body := Node2D.new()
 	add_child(body)
 	body.position = at
+	if compact: body.scale = Vector2.ONE*0.805
 	fighters[id] = body
 	positions[id] = at
 	var shadow := Polygon2D.new()
@@ -139,24 +146,26 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 		drawings[id] = actor
 	if ally: styles[id] = unit.get("weapon","")
 	var label := Label.new()
-	label.position = at+Vector2(-98,5)
-	label.size.x = 196
+	var width := 128 if compact else 181
+	label.position = at+Vector2(-width*0.5,5)
+	label.size.x = width
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size",18)
+	label.add_theme_font_size_override("font_size",15 if compact else 18)
 	label.add_theme_constant_override("outline_size",6)
 	label.add_theme_color_override("font_outline_color",Color("#101328"))
 	label.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(label)
 	captions[id] = label
 	var status := label.duplicate() as Label
-	status.position = at+Vector2(-125,42)
-	status.size.x = 250
+	status.position = at+Vector2(-width*0.5,42)
 	status.add_theme_font_size_override("font_size",15)
 	status.modulate = Astral.MINT if ally else Color("#ffc28d")
 	conditions[id] = status
 	add_child(status)
-	bar.position = at+Vector2(-86,32)
-	bar.custom_minimum_size = Vector2(172,9)
+	var length := width-8
+	bar.position = at+Vector2(-length*0.5,32)
+	bar.custom_minimum_size = Vector2(length,9)
 	bar.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bar)
 
@@ -229,18 +238,18 @@ func impact(actor: String, action: String, victim: String, damage: int) -> void:
 	if guarded: hit = Effect.Kind.BARRIER
 	elif action.ends_with("Jab") or action == "Red Pulse": hit = Effect.Kind.JAB
 	elif actor == "Nysera": hit = Effect.Kind.UPPERCUT
-	var shade := Color("#ff845f") if at.x < 640 else Color("#73e7ff")
+	var shade := Color("#ff845f") if victim not in opponents else Color("#73e7ff")
 	if Company.HEROES.has(actor.to_lower()): shade = Company.tint(actor.to_lower())
 	if action == "Burn": shade = Color("#ff723b")
 	if action == "Venom": shade = Color("#96eb66")
 	if guarded: shade = Astral.MINT
 	var flash := effect(hit,at+impact_offset(actor,action),shade,power)
-	if at.x < 640: flash.scale.x = -1
+	if victim not in opponents: flash.scale.x = -1
 	if effects.has(victim) and effects[victim].is_valid(): effects[victim].kill()
 	var recoil := body.create_tween()
 	effects[victim] = recoil
 	body.modulate = tint
-	var direction := 1 if at.x > 640 else -1
+	var direction := 1 if victim in opponents else -1
 	body.position = at if guarded else at+Vector2(direction*(22 if power else 14),0)
 	recoil.tween_property(body,"position",at,0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	recoil.parallel().tween_property(body,"modulate",Color.WHITE,0.22)
@@ -318,7 +327,7 @@ func pulse(id: String) -> void:
 	if Astral.reduced_motion: return
 	var origin: Vector2 = positions[id]+Vector2(0,-236)
 	for victim in fighters:
-		if positions[victim].x > 640 or fallen.has(victim): continue
+		if victim in opponents or fallen.has(victim): continue
 		var beam := effect(Effect.Kind.PULSE,origin,Color("#ff6244"))
 		beam.endpoint = positions[victim]+Vector2(0,-140)-origin
 

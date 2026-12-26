@@ -1,4 +1,8 @@
 extends Control
+const Tactics = preload("res://scripts/tactics.gd")
+var auto := false
+var auto_button: Button
+var delay := 0.0
 const Arena = preload("res://scripts/arena.gd")
 var arena: Arena
 var banner: Label
@@ -87,6 +91,10 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 	add_child(header)
 	banner = Astral.heading("")
 	header.add_child(banner)
+	auto_button = Astral.action(self,"Auto   ·   Off",toggle_auto,162,55)
+	auto_button.position = Vector2(695,26)
+	auto_button.add_theme_font_size_override("font_size",20)
+	Astral.accent(auto_button,Astral.MINT)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(32,582)
 	panel.custom_minimum_size = Vector2(1216,112)
@@ -145,6 +153,28 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 	if enemies[0].get("guardian",false): greeting = "The relay awakens."
 	if enemies[0].get("choir",false): greeting = "Wounds carry over. Guard to build Focus."
 	refresh(greeting)
+func toggle_auto() -> void:
+	if not active: return
+	if is_instance_valid(book): close_book()
+	auto = not auto
+	auto_button.text = "Auto   ·   On" if auto else "Auto   ·   Off"
+	Astral.accent(auto_button,Astral.GOLD if auto else Astral.MINT)
+	delay = 0.34
+	if auto:
+		log_label.text = "Auto fights without using flasks. Tap to stop."
+		auto_button.grab_focus()
+	else:
+		log_label.text = "Manual control."
+		actions.get_child(0).grab_focus()
+
+func _process(delta: float) -> void:
+	if not auto or not active or combo_busy or is_instance_valid(book) or not is_visible_in_tree(): return
+	delay -= delta
+	if delay>0.0: return
+	delay = 0.32 if Astral.reduced_motion else 0.24
+	var command := Tactics.choose(self)
+	take_turn(command[0],command[1])
+
 func show_hit(_actor: String, action: String, _target: String, _damage: int) -> void:
 	if combo_busy and cursor >= party.size():
 		sync_health()
@@ -207,6 +237,7 @@ func beat(seconds: float) -> Signal:
 
 func open_book() -> void:
 	if not active or combo_busy or is_instance_valid(book) or party[cursor].focus < 1: return
+	if auto: toggle_auto()
 	var actor := party[cursor]
 	var id := str(actor.name).to_lower()
 	book = SkillPanel.new()
@@ -232,9 +263,9 @@ func take_turn(action: String, index := 0) -> void:
 	if target < 0: return
 	var actor := party[cursor]
 	if action not in ["Attack","Skill","Guard","Flask"]: return
+	if index < 0 or index >= 4: return
 	if action == "Flask":
 		if not flask or actor.hp >= actor.max_hp or not inventory.spend_flask(): return
-	if index < 0 or index >= 4: return
 	var spell: Array = Techniques.known(actor)[index]
 	var kind: String = spell[2] if action == "Skill" else ""
 	if action == "Skill" and actor.focus < spell[1]: return
@@ -344,6 +375,8 @@ func end_battle(victory: bool) -> void:
 	if not active: return
 	close_book()
 	active = false
+	auto = false
+	auto_button.hide()
 	if victory: Astral.Score.fx("award")
 	var result := "Route lost. You keep all previous finds." if enemies[0].get("choir",false) else "Defeat. You can retry."
 	refresh("Victory!" if victory else result)
