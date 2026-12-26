@@ -270,6 +270,7 @@ func take_turn(action: String) -> void:
 	refresh(message)
 func end_battle(victory: bool) -> void:
 	active = false
+	if victory: Astral.Score.fx("award")
 	refresh("Victory!" if victory else "Defeat. You can retry.")
 	actions.modulate = Color.WHITE
 	for b in actions.get_children(): b.hide()

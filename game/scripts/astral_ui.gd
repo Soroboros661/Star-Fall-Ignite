@@ -1,4 +1,5 @@
 extends RefCounted
+const Score = preload("res://scripts/score.gd")
 const DISPLAY = preload("res://art/fonts/Cinzel.ttf")
 const BODY = preload("res://art/fonts/Lato-Regular.ttf")
 const INK := Color("#0a1424ee")
@@ -60,6 +61,7 @@ static func heading(value: String) -> Label:
 	return label
 static func wire_button(button: Button) -> void:
 	button.button_down.connect(func():
+		Score.fx("select")
 		if reduced_motion: return
 		button.pivot_offset = button.size*0.5
 		var tween := button.create_tween()

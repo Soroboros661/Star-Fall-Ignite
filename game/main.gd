@@ -1,4 +1,6 @@
 extends Node3D
+signal title_requested
+const Score = preload("res://scripts/score.gd")
 
 const Chapter = preload("res://scripts/chapter.gd")
 const Map = preload("res://scripts/field_map.gd")
@@ -223,6 +225,7 @@ func use_point(id: String) -> void:
 			status.text = "Back in Emberfall. Tap the top left panel to find your next objective."
 		"courier":
 			if Chapter.report(progress):
+				Score.fx("award")
 				status.text = "Chapter I complete. The missing villagers boarded your ship before launch. +50 XP, +30 credits, Royal Starblade."
 			elif progress.state.case_closed:
 				status.text = "Courier: The Queen has your evidence. Equip the Royal Starblade in your pack."
@@ -247,6 +250,7 @@ func use_point(id: String) -> void:
 				status.text = "Nysera: Those hunters are after me. Please, draw their fire. I’ll take the scout."
 		"beacon":
 			activated = true
+			Score.fx("award")
 			progress.state.beacon = true
 			progress.save_game()
 			status.text = "A woman’s voice breaks through the static. She’s on the eastern trail."
@@ -307,12 +311,20 @@ func open_journal() -> void:
 		progress.state.reduced_motion = enabled
 		progress.save_game())
 	footer.add_child(motion)
+	Astral.action(footer,"Save and title",save_and_title,188,58)
 	var close := Button.new()
 	close.text = "Return to field"
 	close.pressed.connect(journal.queue_free)
 	footer.add_child(close)
 	close.grab_focus()
 	Astral.reveal(journal)
+
+func save_and_title() -> void:
+	if progress.save_game():
+		title_requested.emit()
+	else:
+		status.text = "Could not save. Free some storage before leaving."
+		dismiss()
 
 func apply_motion_settings() -> void:
 	var config := ConfigFile.new()
@@ -447,6 +459,7 @@ func _unhandled_input(event):
 
 func start_encounter(patrol: bool, boss := false) -> void:
 	portrait.hide()
+	Score.combat(true)
 	battle = Battle.new()
 	ui_root.add_child(battle)
 	battle.position = Vector2.ZERO
@@ -478,6 +491,7 @@ func _on_combat_event(actor_name: String, action: String, target_name: String, d
 
 func encounter_result(victory: bool, patrol: bool, boss := false) -> void:
 	portrait.clear_combat_motion()
+	Score.combat(false)
 	portrait.hide()
 	battle = null
 	interaction_held = true

@@ -61,6 +61,7 @@ func finish_timed_tests() -> void:
 	await test_chapter()
 	await test_field_and_flask()
 	await test_wardrobe_and_input()
+	await test_journeys()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -654,3 +655,89 @@ func test_combat_art() -> void:
 	check(stage.nysera.pose == stage.nysera.Pose.READY,"Nysera releases her guard after the enemy move")
 	battle.free()
 	astral.reduced_motion = previous
+
+func test_journeys() -> void:
+	var boot := preload("res://scripts/title.gd").new()
+	var key := "user://journey_test_%d" % Time.get_ticks_usec()
+	boot.paths.assign([key+"1",key+"2",key+"3"])
+	boot.preferences = key+".cfg"
+	boot.score.path = key+".audio"
+	root.add_child(boot)
+	await process_frame
+	check(boot.menu.visible and boot.play.text == "Begin Chapter I","New playthrough offers Chapter I")
+	boot.show_settings()
+	boot.score.music = 0.25
+	boot.score.effects = 0.0
+	boot.close_panel()
+	await process_frame
+	var config := ConfigFile.new()
+	check(config.load(boot.score.path) == OK and config.get_value("volume","music") == 0.25,"Separate audio settings persist")
+	boot.play.pressed.emit()
+	var p := boot.world.progress
+	check(FileAccess.file_exists(boot.paths[0]) and not boot.menu.visible,"Starting a journey commits the first checkpoint")
+	p.state.beacon = true
+	p.recruit_nysera()
+	p.state.village = true
+	p.salvage()
+	p.buy_farm()
+	p.tend_plot(0)
+	p.tend_plot(0)
+	p.rest()
+	p.set_dye("boots",2)
+	boot.world.save_and_title()
+	await process_frame
+	check(boot.play.text == "Continue" and boot.menu.visible,"Journal resumes at updated title")
+	boot.show_records()
+	await process_frame
+	var book = boot.panel
+	var code: String = book.code.text
+	check(Progress.read_code(code).plots[0].growth == 1,"Restore an in-progress crop")
+	check(Progress.read_code(code.left(code.length()-1)).is_empty(),"Reject truncated save transfer")
+	check(not p.import_empty(code),"Never overwrite a journey")
+	var bad := Progress.new()
+	bad.state.plots = [{"crop":"unknown","growth":0,"watered":true},{},{},{}]
+	check(Progress.read_code(bad.transfer_code()).is_empty(),"Reject unknown crop IDs")
+	bad.state.plots = [{},{},{},{}]
+	bad.state.inventory.flask = -1
+	check(Progress.read_code(bad.transfer_code()).is_empty(),"Reject invalid inventory")
+	bad.state.inventory.flask = 2
+	bad.state.wardrobe.boots = 2
+	check(Progress.read_code(bad.transfer_code()).is_empty(),"Reject unsupported cosmetic")
+	book.slots[1].pressed.emit()
+	book.code.text = code
+	book.validate()
+	check(book.valid and not book.restore.disabled,"Valid transfer enables import")
+	book.restore.pressed.emit()
+	check(book.records[1].state == p.state,"Restore a whole journey in an empty slot")
+	check(book.get_global_rect().end.x <= 1280 and book.get_global_rect().end.y <= 720,"Record menu fits the viewport")
+	book.start.pressed.emit()
+	await process_frame
+	check(boot.world.progress.save_path == boot.paths[1] and boot.world.progress.state.inventory.flask == 2,"Continue the imported journey")
+	boot.world.progress.spend_flask()
+	var donor := Progress.new()
+	donor.save_path = boot.paths[0]
+	check(donor.load_game() and donor.state.inventory.flask == 2,"Journeys do not alias")
+	boot.world.start_encounter(false)
+	boot.score._process(0.5)
+	check(boot.score.mix == 1.0,"Battle selects the combat score")
+	boot.world.battle.end_battle(false)
+	boot.world.battle.actions.get_child(-1).pressed.emit()
+	boot.score._process(0.5)
+	check(boot.score.mix == 0.0,"Exploration score returns")
+	await process_frame
+	boot.world.save_and_title()
+	await process_frame
+	var broken := FileAccess.open(boot.paths[2],FileAccess.WRITE)
+	broken.store_string("damaged")
+	broken.close()
+	boot.begin(2)
+	check(not is_instance_valid(boot.world) and boot.panel.start.disabled == false,"Damaged file opens the slot picker with current save selected")
+	boot.panel.select(2)
+	check(boot.panel.start.disabled and FileAccess.get_file_as_string(boot.paths[2]) == "damaged","Damaged slot cannot be overwritten")
+	boot.close_panel()
+	var legacy := Progress.normalize({"version":1,"rescued":true,"village":true})
+	check(legacy.beacon and legacy.credits == 0 and legacy.party.size() == 2,"Older save unlocks rescue without repeating rewards")
+	for file in boot.paths+[boot.preferences,boot.score.path]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	boot.queue_free()
+	await process_frame

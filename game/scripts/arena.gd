@@ -175,6 +175,10 @@ func effect(kind: Effect.Kind, at: Vector2, tint: Color, power := false) -> Effe
 func impact(actor: String, action: String, victim: String, damage: int) -> void:
 	if not fighters.has(victim): return
 	var guarded := action == "Guard"
+	match action:
+		"Guard": Astral.Score.fx("shield")
+		"Right Jab","Left Jab": Astral.Score.fx("jab",1.09 if action == "Right Jab" else 0.89)
+		"Attack","Skill": Astral.Score.fx("jab" if actor == "Nysera" else "sword",0.86 if action == "Skill" else 1.0)
 	var at: Vector2 = positions[victim]
 	var offset := Vector2(-32,-175 if action == "Left Jab" else -235)
 	if actor == "Nysera" and not guarded: offset.y -= 58.0
@@ -253,6 +257,7 @@ func follow_up(enemy: String) -> void:
 	next.tween_callback(body.set.bind("z_index",0))
 
 func pulse(id: String) -> void:
+	Astral.Score.fx("pulse")
 	if Astral.reduced_motion: return
 	var origin: Vector2 = positions[id]+Vector2(0,-236)
 	for victim in fighters:
@@ -261,5 +266,6 @@ func pulse(id: String) -> void:
 		beam.endpoint = positions[victim]+Vector2(0,-140)-origin
 
 func recover(id: String, amount: int) -> void:
+	Astral.Score.fx("award",1.26)
 	show_number("+%d HP" % amount,positions[id]+Vector2(-48,-248),Astral.MINT)
 	if not Astral.reduced_motion: effect(Effect.Kind.HEAL,positions[id]+Vector2(0,-125),Astral.MINT)
