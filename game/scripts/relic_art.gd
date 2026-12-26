@@ -8,6 +8,9 @@ const HEIRLOOMS = preload("res://art/company/heirlooms.png")
 const IMPLEMENTS = preload("res://art/company/implements.png")
 const RELICS = preload("res://art/company/relics.png")
 const LOOKS := {
+	"branna":preload("res://art/company/branna_looks.png"),
+	"pip":preload("res://art/company/pip_looks.png"),
+	"rue":preload("res://art/company/rue_looks.png"),
 	"veyra":preload("res://art/company/veyra_looks.png"),
 	"oriel":preload("res://art/company/oriel_looks.png"),
 	"nysera":preload("res://art/company/nysera_looks.png"),
@@ -19,6 +22,9 @@ const LOOKS := {
 # Palm centers in source pixels, ordered as signature, hare, plate and jester.
 # Costume coordinates are local to their 512x1024 column.
 const GRIPS := {
+	"branna":[Vector4(324,746,739,745),Vector4(172,522,450,522),Vector4(145,519,418,517),Vector4(131,523,394,524)],
+	"pip":[Vector4(165,786,856,799),Vector4(83,522,467,531),Vector4(50,518,465,524),Vector4(69,525,450,526)],
+	"rue":[Vector4(317,812,822,812),Vector4(122,559,436,560),Vector4(124,552,419,554),Vector4(106,561,407,562)],
 	"veyra":[Vector4(320,754,769,753),Vector4(160,517,432,512),Vector4(148,515,423,514),Vector4(124,518,413,519)],
 	"oriel":[Vector4(346,728,730,722),Vector4(159,510,416,511),Vector4(171,514,422,511),Vector4(133,511,413,511)],
 	"traveler":[Vector4(340,744,765,737),Vector4(175,508,444,511),Vector4(120,512,409,510),Vector4(102,505,367,505)],

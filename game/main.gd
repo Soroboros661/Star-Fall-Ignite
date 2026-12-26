@@ -609,7 +609,8 @@ func dismiss() -> bool:
 		close_ferry()
 		return true
 	if is_instance_valid(camp) and camp.visible:
-		close_camp()
+		if is_instance_valid(camp.lineup): camp.close_review()
+		else: close_camp()
 		return true
 	for panel in [journal,inspection,village_panel]:
 		if is_instance_valid(panel):
@@ -637,6 +638,7 @@ func controller_scope() -> Control:
 	if is_instance_valid(inventory_panel):
 		return inventory_panel.modal if is_instance_valid(inventory_panel.modal) else inventory_panel
 	if is_instance_valid(battle): return battle.book if is_instance_valid(battle.book) else battle
+	if is_instance_valid(camp) and is_instance_valid(camp.lineup): return camp.lineup
 	for node in [ferry,camp,village_panel,inspection,journal,dungeon]:
 		if is_instance_valid(node) and node.visible: return node
 	return null
@@ -669,6 +671,8 @@ func controller_action(key: String) -> bool:
 		if key in ["guide","wardrobe"]:
 			ferry.show_tab(posmod(ferry.tab+(1 if key=="guide" else -1),Ferry.TABS.size()))
 	elif is_instance_valid(camp) and camp.visible and not is_instance_valid(story):
+		if is_instance_valid(camp.lineup): return true
+		if key=="journal": camp.review()
 		if key=="pack" and camp.selected in progress.state.party: open_pack(camp.selected)
 		if key=="dungeon" and not is_instance_valid(dungeon): open_dungeon()
 	elif is_instance_valid(dungeon) and dungeon.visible and not dungeon.walking:

@@ -305,7 +305,7 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 		ring.variation = kind
 		ring.scale = body.scale
 	if kind in Techniques.SUPPORT:
-		effect(Effect.Kind.BARRIER if kind in ["fortify","aegis","bluff","dome"] else Effect.Kind.HEAL,origin+Vector2(0,-165),color)
+		effect(Effect.Kind.BARRIER if kind in ["fortify","aegis","bluff","dome","intercept"] else Effect.Kind.HEAL,origin+Vector2(0,-165),color)
 		return
 	var lunge := body.create_tween()
 	effects[id] = lunge

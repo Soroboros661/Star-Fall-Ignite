@@ -11,7 +11,10 @@ const FAVOR := {
 	"selene":["staff","orb","tome"],
 	"liora":["bow","dagger","quiver"],
 	"veyra":["dagger","sword","quiver"],
-	"oriel":["spear","tome","orb"]
+	"oriel":["spear","tome","orb"],
+	"branna":["axe","fists","shield"],
+	"pip":["bow","axe","quiver"],
+	"rue":["staff","dagger","tome"]
 }
 const BASE := {"attack":11,"hp":1,"armor":2,"spell":6,"crit":2,"mend":1,"ward":1,"leech":6,"thorns":3,"focus":28,"regen":4}
 const WEIGHTS := {
@@ -21,7 +24,10 @@ const WEIGHTS := {
 	"selene":{"spell":13,"focus":44,"ward":2},
 	"liora":{"mend":11,"focus":42,"regen":8},
 	"veyra":{"attack":12,"crit":5,"leech":9,"focus":38},
-	"oriel":{"ward":5,"spell":9,"focus":35,"mend":6}
+	"oriel":{"ward":5,"spell":9,"focus":35,"mend":6},
+	"branna":{"hp":2,"crit":4,"thorns":7,"armor":4,"attack":12},
+	"pip":{"attack":13,"focus":47,"spell":11,"crit":4},
+	"rue":{"leech":9,"mend":8,"spell":11,"crit":6}
 }
 
 static func best_for(kind: String) -> String:

@@ -84,16 +84,22 @@ func begin(p: Progress, id := "") -> void:
 	title.position = Vector2(0,1)
 	title.add_theme_font_size_override("font_size",31)
 	sheet.add_child(title)
-	var step := mini(143,725/data.state.party.size())
+	var step := mini(143,758/data.state.party.size())
 	for i in range(data.state.party.size()):
 		var key: String = data.state.party[i]
-		selector[key] = button(sheet,Company.HEROES[key].name,select_hero.bind(key),165+i*step,0,step-6,51)
+		selector[key] = button(sheet,Company.HEROES[key].name,select_hero.bind(key),140+i*step,0,step-5,51)
 		if step<120: selector[key].add_theme_font_size_override("font_size",16)
 		var tab: Button = selector[key]
 		tab.clip_text = true
 		# Reset the minimum inherited from the full-size default theme before
 		# the tab is laid out. Leave touch gaps between adjacent names.
-		tab.size = Vector2(step-6,51)
+		tab.size = Vector2(step-5,51)
+		if step<90:
+			tab.text = ""
+			tab.icon = Astral.region(HeroView.ART[key],HeroView.FACES[key])
+			tab.expand_icon = true
+			tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tab.tooltip_text = Company.HEROES[key].name
 	button(sheet,"Supplies",show_supplies,903,0,149,51)
 	button(sheet,"Return",closed.emit,1061,0,146,51,Astral.GOLD)
 	var stage := Stage.new()
@@ -135,7 +141,13 @@ func begin(p: Progress, id := "") -> void:
 func select_hero(id: String) -> void:
 	hero = id
 	for key in selector:
-		Astral.accent(selector[key],Astral.GOLD if key == hero else Company.tint(key))
+		var tab: Button = selector[key]
+		Astral.accent(tab,Astral.GOLD if key == hero else Company.tint(key))
+		if tab.icon:
+			for mode in ["normal","hover","focus","pressed"]:
+				var style := tab.get_theme_stylebox(mode) as StyleBoxFlat
+				style.set_content_margin_all(3)
+				if key==hero: style.bg_color = Color("#644b31")
 	select_slot("main_hand" if slot=="" else slot)
 
 func select_slot(key: String) -> void:
@@ -236,6 +248,7 @@ func refresh() -> void:
 		lines.append("Sockets    "+"    /    ".join(gems))
 	if slot=="cosmetic": lines.append("Covers the armor without removing its stats.")
 	effect.text = "\n".join(lines)
+	effect.add_theme_font_size_override("font_size",16 if Array(lines).any(func(part: String): return part.length()>53) else 18)
 	var delta := {}
 	for key in Gear.STATS: delta[key] = shown.get(key,0)-base.get(key,0)
 	var owner := Gear.holder(s,item)

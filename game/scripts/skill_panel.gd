@@ -1,6 +1,8 @@
 extends PanelContainer
 const Astral = preload("res://scripts/astral_ui.gd")
 const Company = preload("res://scripts/company.gd")
+const ENCORE = preload("res://art/company/encore_glyphs.png")
+const CINDER = preload("res://art/company/cinder_glyphs.png")
 const TIDE = preload("res://art/company/tide_glyphs.png")
 const SHEET = preload("res://art/company/glyphs.png")
 signal selected(index: int)
@@ -8,6 +10,12 @@ signal cancelled
 var choices: Array[Button] = []
 
 static func icon(id: String, index: int) -> AtlasTexture:
+	if id in ["pip","rue"]:
+		var frame := ENCORE.get_size()/Vector2(4,2)
+		return Astral.region(ENCORE,Rect2(Vector2(index,0 if id=="pip" else 1)*frame,frame))
+	if id=="branna":
+		var glyph_size := CINDER.get_size()/Vector2(4,2)
+		return Astral.region(CINDER,Rect2(Vector2(index,0)*glyph_size,glyph_size))
 	if id in ["veyra","oriel"]:
 		var tile := TIDE.get_size()/Vector2(4,2)
 		return Astral.region(TIDE,Rect2(Vector2(index,0 if id=="veyra" else 1)*tile,tile))

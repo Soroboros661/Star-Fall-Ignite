@@ -8,6 +8,9 @@ const Company = preload("res://scripts/company.gd")
 const Motion = preload("res://scripts/combat_motion.gd")
 const Stance = preload("res://scripts/stance.gd")
 const ORIGINAL := {
+	"branna":preload("res://art/company/branna_plain.png"),
+	"pip":preload("res://art/company/pip_plain.png"),
+	"rue":preload("res://art/company/rue_plain.png"),
 	"veyra":preload("res://art/company/veyra_plain.png"),
 	"oriel":preload("res://art/company/oriel_plain.png"),
 	"traveler":preload("res://art/company/traveler_plain.png"),
@@ -17,6 +20,9 @@ const ORIGINAL := {
 	"selene":preload("res://art/company/selene_plain.png")
 }
 const ATLAS := {
+	"branna":preload("res://art/company/branna_combat.png"),
+	"pip":preload("res://art/company/pip_combat.png"),
+	"rue":preload("res://art/company/rue_combat.png"),
 	"veyra":preload("res://art/company/veyra_combat.png"),
 	"oriel":preload("res://art/company/oriel_combat.png"),
 	"traveler":preload("res://art/company/traveler_combat.png"),
@@ -27,6 +33,9 @@ const ATLAS := {
 }
 # Normal and costume frames have different hand anchors and gutters.
 const GRIPS := {
+	"branna":[Vector2(332,197),Vector2(1017,204),Vector2(1403,180)],
+	"pip":[Vector2(321,225),Vector2(1035,206),Vector2(1396,195)],
+	"rue":[Vector2(317,203),Vector2(1055,192),Vector2(1401,169)],
 	"veyra":[Vector2(340,217),Vector2(1014,205),Vector2(1384,179)],
 	"oriel":[Vector2(341,198),Vector2(1006,208),Vector2(1372,171)],
 	"traveler":[Vector2(346,208),Vector2(1030,205),Vector2(1389,168)],
@@ -36,6 +45,9 @@ const GRIPS := {
 	"liora":[Vector2(345,209),Vector2(1035,201),Vector2(1385,174)]
 }
 const SUPPORT := {
+	"branna":[Vector2(218,252),Vector2(662,274),Vector2(1311,211)],
+	"pip":[Vector2(205,240),Vector2(656,292),Vector2(1279,234)],
+	"rue":[Vector2(212,242),Vector2(666,280),Vector2(1306,196)],
 	"veyra":[Vector2(210,269),Vector2(644,289),Vector2(1280,210)],
 	"oriel":[Vector2(224,245),Vector2(638,305),Vector2(1267,206)],
 	"traveler":[Vector2(192,288),Vector2(644,290),Vector2(1337,248)],
@@ -46,6 +58,9 @@ const SUPPORT := {
 }
 # Last solid sole pixel, measured independently per pose and outfit.
 const SOLES := {
+	"branna":[986,987,987,500,500,501,997,996,996,1522,1523,1522],
+	"pip":[1010,1010,1010,504,504,504,1019,1019,1019,1532,1532,1533],
+	"rue":[1006,1005,1007,504,504,504,1017,1017,1017,1530,1531,1530],
 	"veyra":[987,987,988,500,499,500,999,996,996,1518,1518,1519],
 	"oriel":[966,967,968,497,496,496,996,995,995,1519,1520,1520],
 	"traveler":[987,986,987,491,490,489,991,991,991,1526,1527,1526],
@@ -55,6 +70,9 @@ const SOLES := {
 	"liora":[990,990,990,498,499,499,991,994,995,1527,1527,1528]
 }
 const GUTTERS := {
+	"branna":[[435,0,435,1024],[1055,0,1055,1024]],
+	"pip":[[443,0,443,1024],[1076,0,1076,1024]],
+	"rue":[[460,0,460,718,407,895,407,1024],[1091,0,1091,286,1032,581,1032,1024]],
 	"veyra":[[470,0,470,1024],[1045,0,1045,1024]],
 	"oriel":[[425,0,425,395,431,726,464,906,464,1024],[1050,0,1050,272,986,440,1001,772,1045,954,1045,1024]],
 	"traveler":[[404,0,404,435,432,610,432,806,491,893,491,1024],[1071,0,1071,233,975,351,994,773,1086,972,1086,1024]],
@@ -62,6 +80,18 @@ const GUTTERS := {
 	"kaia":[[459,0,459,805,504,935,504,1024],[1090,0,1090,259,1013,502,1013,777,1084,946,1084,1024]],
 	"liora":[[413,0,413,747,488,941,488,1024],[1095,0,1095,272,964,499,993,767,1085,931,1085,1024]],
 	"selene":[[432,0,432,825,486,952,486,1024],[1064,0,1064,270,978,507,978,778,1038,962,1038,1024]]
+}
+# Costume poses have their own main and secondary grips, in atlas pixels.
+const COSTUME_HANDS := {
+	"branna":[Vector4(230,126,155,160),Vector4(654,128,477,176),Vector4(904,116,877,124),
+		Vector4(231,609,156,646),Vector4(658,609,473,663),Vector4(923,595,907,617),
+		Vector4(229,1122,162,1153),Vector4(662,1116,460,1171),Vector4(922,1108,905,1137)],
+	"pip":[Vector4(221,110,151,136),Vector4(645,114,455,157),Vector4(908,108,887,125),
+		Vector4(224,603,155,635),Vector4(657,610,459,656),Vector4(918,602,892,626),
+		Vector4(221,1133,148,1166),Vector4(652,1131,447,1188),Vector4(925,1125,900,1145)],
+	"rue":[Vector4(217,119,138,145),Vector4(646,124,455,160),Vector4(902,116,879,146),
+		Vector4(215,598,140,621),Vector4(644,605,455,641),Vector4(904,588,884,609),
+		Vector4(219,1141,134,1152),Vector4(645,1126,439,1185),Vector4(916,1127,886,1143)]
 }
 const ANCHORS := [Vector2(235,985),Vector2(760,985),Vector2(1285,985)]
 const DRESSED := [Vector2(155,493),Vector2(506,493),Vector2(862,493)]
@@ -89,7 +119,7 @@ var motion := Vector3.ONE
 
 static func needed(unit: Dictionary) -> bool:
 	if not unit.has("id") or not Company.HEROES.has(unit.id): return false
-	if unit.id in ["veyra","oriel"]: return true
+	if unit.id in ["veyra","oriel","branna","pip","rue"]: return true
 	var worn_: Dictionary = unit.get("worn",{})
 	if not worn_.is_empty() and (Art.look(worn_)>=0 or worn_.has("off_hand") or worn_.has("leggings") or worn_.has("feet") or worn_.has("chest")): return true
 	if worn_.has("main_hand") and worn_.main_hand not in ["survival_blade","hunter_blade","starblade"]: return true
@@ -163,6 +193,8 @@ func set_pose(next: int, impulse := 0.0) -> void:
 		var x := [0,286,694,1024]
 		var y := [0,506,1006,1536]
 		if id=="liora": x[2] = 698
+		if id in ["pip","rue"]: y = [0,511,1023,1536]
+		if id=="branna": x[1] = 310
 		var top := Vector2(x[next],y[look])
 		var end := Vector2(x[next+1],y[look+1])
 		span = Rect2(top,end-top)
@@ -171,6 +203,11 @@ func set_pose(next: int, impulse := 0.0) -> void:
 		palm = Vector2([227,655,927][next],[[128,124,115],[609,609,599],[1122,1120,1110]][look][next])
 		other = Vector2([142,463,896][next],[170,174,155][next]+[0,484,1001][look])
 		art.scale = Vector2.ONE*height/(459.0 if look == 0 else 476.0)
+		if id in COSTUME_HANDS:
+			var pair: Vector4 = COSTUME_HANDS[id][look*3+next]
+			palm = Vector2(pair.x,pair.y)
+			other = Vector2(pair.z,pair.w)
+			if id in ["pip","rue"]: art.scale = Vector2.ONE*height/490.0
 	anchor.y = SOLES[id][(look+1)*3+next]
 	art.uv = points
 	art.polygon = points
@@ -218,6 +255,7 @@ func edge_length() -> float:
 
 func reach() -> float:
 	var strike_x: float = (GRIPS[id][1].x-ANCHORS[1].x) if look<0 else 655-DRESSED[1].x
+	if look>=0 and id in COSTUME_HANDS: strike_x = COSTUME_HANDS[id][look*3+1].x-DRESSED[1].x
 	var angle: float = Motion.FORMS.get(form,Motion.FORMS[weapon])[4]
 	return 12.0+strike_x*art.scale.x+edge_length()*sin(angle)
 

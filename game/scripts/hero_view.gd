@@ -16,6 +16,9 @@ const RESIDENTS = preload("res://art/fields/residents.png")
 const TOWNSFOLK := {"mira":Rect2(737,0,517,1254),"courier":Rect2(0,0,502,1254)}
 var shared_stage := false
 const ART := {
+	"branna":preload("res://art/company/branna.png"),
+	"pip":preload("res://art/company/pip.png"),
+	"rue":preload("res://art/company/rue.png"),
 	"veyra":preload("res://art/company/veyra.png"),
 	"oriel":preload("res://art/company/oriel.png"),
 	"nysera":preload("res://art/nysera/0_neutral_full.png"),
@@ -25,12 +28,16 @@ const ART := {
 	"selene":preload("res://art/company/selene.png")
 }
 const FACES := {
+	"branna":Rect2(398,2,318,318),"pip":Rect2(287,0,350,350),"rue":Rect2(373,0,302,302),
 	"veyra":Rect2(349,7,326,326),"oriel":Rect2(339,0,323,323),
 	"traveler":Rect2(375,6,293,293),"nysera":Rect2(345,16,315,315),
 	"kaia":Rect2(360,0,300,300),"selene":Rect2(347,6,310,310),"liora":Rect2(356,4,306,306)
 }
 # Two local centers per drawing. The same spring drives both.
 const CENTERS := {
+	"branna":[Vector2(0.57,0.237),Vector2(0.683,0.273),Vector2(0.6,0.252),Vector2(0.562,0.279)],
+	"pip":[Vector2(0.544,0.268),Vector2(0.649,0.298),Vector2(0.599,0.292),Vector2(0.584,0.293)],
+	"rue":[Vector2(0.557,0.243),Vector2(0.566,0.27),Vector2(0.553,0.268),Vector2(0.541,0.28)],
 	"veyra":[Vector2(0.582,0.236),Vector2(0.643,0.274),Vector2(0.585,0.272),Vector2(0.56,0.277)],
 	"oriel":[Vector2(0.566,0.213),Vector2(0.637,0.264),Vector2(0.587,0.26),Vector2(0.572,0.269)],
 	"kaia":[Vector2(0.57,0.249),Vector2(0.646,0.271),Vector2(0.59,0.285),Vector2(0.477,0.276)],
@@ -40,6 +47,7 @@ const CENTERS := {
 }
 # Feet measured on each source image, including the transparent bottom margin.
 const SOLES := {
+	"branna":[1522,1010,1012,1010],"pip":[1527,1009,1010,1010],"rue":[1531,1016,1015,1012],
 	"traveler":[1512,985,984,983],"nysera":[1526,1002,1002,1000],
 	"kaia":[1525,1005,1004,1003],"liora":[1524,1003,1002,1000],
 	"selene":[1526,993,993,992],"veyra":[1525,1005,1002,1001],
@@ -118,7 +126,9 @@ func place() -> void:
 	if shared_stage:
 		# Account for different headroom and heel padding in signature and
 		# costume art. Keep the tallest horns inside the dialogue viewport.
-		factor = minf(factor*Company.STATURE.get(id,1.0),(size.y-18.0)/sole)
+		# Keep one height scale for every costume, regardless of atlas aspect.
+		var stage_height := minf(size.x*1.43,size.y-18.0)
+		factor = stage_height*Company.STATURE.get(id,1.0)/(1.082*sole)
 	ground = Vector2(size.x/2.0,size.y-12.0)
 	shadow.position = ground
 	ground.y += (source.y-sole)*factor

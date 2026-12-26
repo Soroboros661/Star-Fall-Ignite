@@ -12,6 +12,9 @@ const CAMP = preload("res://art/company/camp.png")
 const COUNCIL = preload("res://art/company/watchfire.png")
 const ROSE := Color("#ffb6bf")
 const GIFTS := {
+	"rue":"Garlic? Relax. That’s my dad’s side. My mum’s side gets the runs from cheese.",
+	"pip":"Is this lunch? Hang on. I wrote EAT SOMETHING on my glove and then I ate the glove. Kidding. Mostly.",
+	"branna":"My aunt used to roast these on the tip of a horn. A bloody stupid idea. Here, hold this.",
 	"veyra":"I can hear you trying not to laugh. Yes, my tail wags. No, you can’t tell the captain.",
 	"oriel":"I saw two futures. I ate it in both. Thank you.",
 	"nysera":"Taren used to steal these before supper. I’ll put one aside for him.",
@@ -283,10 +286,14 @@ func paint_line() -> void:
 		var name_ := hero if i==1 else (id if actor==0 and id!="" else "traveler")
 		if view.id!=name_:
 			var worn := Progress.Armory.loadout(data.state,name_).duplicate()
-			if episode==-2:
-				worn.erase("main_hand")
-				worn.erase("off_hand")
+			# Keep faces clear of long weapons and the text box. A close-up
+			# needs less height variation than the full lineup.
+			worn.erase("main_hand")
+			worn.erase("off_hand")
 			view.show_hero(name_,worn)
+			var height: float = 926.0*Company.STATURE.get(name_,1.0)/1.082
+			var top := clampf(78.0+(840.0-height)*0.37,66.0,142.0)
+			view.position.y = top-view.shadow.position.y+height
 		var tint := Color.WHITE if i==actor or id=="" else Color("#9893a6")
 		if Astral.reduced_motion: view.modulate = tint
 		else:

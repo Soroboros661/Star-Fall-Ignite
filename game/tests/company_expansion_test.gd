@@ -30,7 +30,14 @@ func contracts() -> void:
 	p.recruit_nysera()
 	s.village = true
 	check(not p.enlist("veyra") and not p.enlist("oriel"),"No early contracts")
+	check(p.enlist("pip") and not p.enlist("rue"),"Pip arrives with the village")
 	s.commission = true
+	check(p.enlist("rue") and not p.enlist("branna"),"The Choir gate holds until the Keeper falls")
+	var locked := s.duplicate(true)
+	locked.party.append("branna")
+	check(Progress.normalize(locked,true).is_empty(),"Block forged Bell Keeper unlocks")
+	s.party.erase("pip")
+	s.party.erase("rue")
 	check(Company.available(s,"veyra") and not Company.available(s,"oriel"),"Courier unlocks foxkin")
 	s.recorder = true
 	s.depths = {"clears":1,"best":3,"runs":1,"run":{}}
@@ -38,7 +45,7 @@ func contracts() -> void:
 	check(Tales.decision(s,"traveler",0,1),"Original council still works with five members")
 	check(Progress.read_code(p.transfer_code())==s,"Can restore the original five-person council")
 	s.case_closed = true
-	check(p.enlist("veyra") and p.enlist("oriel") and not p.enlist("veyra"),"New contracts without duplicate recruitment")
+	check(p.enlist("veyra") and p.enlist("oriel") and p.enlist("branna") and not p.enlist("veyra"),"New contracts without duplicate recruitment")
 	check(Progress.read_code(p.transfer_code())==s,"Enlisting more heroes preserves a past council")
 	check(p.switch("veyra",true) and p.switch("oriel") and p.team()[0].id=="veyra","Promote and deploy from reserve")
 	var wrong := s.duplicate(true)
@@ -97,6 +104,19 @@ func encounters() -> void:
 	for id in Company.ORDER:
 		var box: Rect2 = w.camp.faces[id].get_global_rect()
 		check(box.end.y<=642 and box.size.y>=65,"Accessible character card "+id)
+	var original: Array = p.state.lineup.duplicate()
+	p.state.lineup = ["pip","branna","rue","nysera","oriel"]
+	w.camp.squad.pressed.emit()
+	var review = w.camp.lineup
+	check(w.controller_scope()==review and review.portraits.size()==5,"Lineup receives directional focus")
+	check(review.portraits.pip.figure.scale.y<review.portraits.rue.figure.scale.y and review.portraits.pip.shadow.global_position.y==review.portraits.rue.shadow.global_position.y,"Personal stature on a common floor")
+	w.controller_action("pack")
+	check(not is_instance_valid(w.inventory_panel),"Lineup owns hotkeys")
+	review.buttons.pip.pressed.emit()
+	check(w.camp.selected=="pip" and w.controller_scope()==w.camp and p.state.lineup[0]=="pip","Jump to a specific hero without rearranging")
+	w.controller_action("journal")
+	check(is_instance_valid(w.camp.lineup) and w.dismiss() and not is_instance_valid(w.camp.lineup),"Back exits lineup only")
+	p.state.lineup = original
 	w.camp.gear_requested.emit("oriel")
 	var pack := w.inventory_panel
 	await suite.process_frame
@@ -129,6 +149,7 @@ func scenes() -> void:
 	var s := p.state
 	for key in ["beacon","rescued","village","commission","recorder","case_closed","farm_owned"]: s[key] = true
 	s.party = Company.ORDER.duplicate()
+	s.depths = {"runs":1,"best":3,"clears":1,"run":{}}
 	s.inventory.moonroot = 5*Tales.PERKS.size()
 	s.reduced_motion = true
 	suite.root.add_child(w)
@@ -155,6 +176,10 @@ func scenes() -> void:
 			f.visit.pressed.emit()
 			check(f.episode==-2 and f.sky.texture==f.TERRACE and f.mode=="lines","Terrace presentation")
 			names[f.heading.text] = true
+			var visitor: Artist = f.portraits[1]
+			var center: Vector2 = Artist.CENTERS[id][0]
+			var bust_y: float = visitor.position.y+visitor.ground.y-(1.0-center.y)*visitor.figure.texture.get_height()*visitor.factor
+			check(bust_y<421.0,"Face and shoulders clear of dialogue for "+id)
 			for line in f.turns:
 				check(line[0] in ["","traveler",id] and line[1].length()<=214,"Conversation fits and uses known speakers")
 				check(not f.portraits[1].right.visible and not f.portraits[0].right.visible,"Leave weapons at the door")

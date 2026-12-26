@@ -16,6 +16,22 @@ static func choose(fight) -> Array:
 	var victim: Dictionary = fight.enemies[next]
 	if focus<1 or victim.hp<=actor.attack: return ["Attack",0]
 	match actor.get("id",""):
+		"pip":
+			if victim.get("charge",false): return ["Skill",3] if focus==2 else ["Attack",0]
+			if count>1: return ["Skill",1]
+			if fight.round_number%2==1 and fight.party.any(func(ally): return ally.hp>0 and ally.hp<ally.max_hp*0.3 and ally.focus==0): return ["Skill",2]
+		"rue":
+			if focus==2: return ["Skill",3]
+			if actor.hp<actor.max_hp*0.55: return ["Skill",0]
+			if count>1: return ["Skill",1]
+			if fight.round_number%3==1 and fight.party.any(func(ally): return ally.hp>0 and ally.hp<ally.max_hp*0.66): return ["Skill",2]
+			if actor.hp==actor.max_hp: return ["Attack",0]
+		"branna":
+			if actor.hp>actor.max_hp*0.5 and fight.party.any(func(ally): return ally.hp>0 and ally.hp<ally.max_hp*0.25):
+				return ["Skill",2]
+			if focus==2: return ["Skill",3]
+			if count>1: return ["Skill",1]
+			if victim.get("burn",0)>0: return ["Attack",0]
 		"veyra":
 			if focus==2: return ["Skill",3]
 			if count>1 and actor.hp<actor.max_hp: return ["Skill",1]

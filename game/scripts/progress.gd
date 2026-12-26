@@ -68,10 +68,11 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 	if clean.rescued:
 		clean.beacon = true
 		if not clean.party.has("nysera"): clean.party.insert(1,"nysera")
+	if not Depths.normalize(clean): return {}
 	for hero in clean.party:
-		if hero != "traveler" and not clean[Company.HEROES[hero].gate]: return {}
+		if not Company.unlocked(clean,hero): return {}
 	if not data.has("gear"): clean.gear = Armory.start(clean.weapon)
-	if not Armory.valid(clean) or not Depths.normalize(clean) or not Tales.valid(clean) or not Wake.normalize(clean): return {}
+	if not Armory.valid(clean) or not Tales.valid(clean) or not Wake.normalize(clean): return {}
 	return clean
 
 static func parse_save(text: String, strict := false) -> Dictionary:

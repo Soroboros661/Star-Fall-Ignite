@@ -6,6 +6,9 @@ const COUNCIL := "traveler"
 # Additional recruits must never change who attended an existing save's council.
 const WITNESSES := ["nysera","kaia","selene","liora"]
 const PERKS := {
+	"rue":["leech",3,"+3 drain"],
+	"pip":["attack",3,"+3 attack"],
+	"branna":["thorns",4,"+4 return damage"],
 	"nysera":["spell",2,"+2 spell damage"],
 	"kaia":["ward",6,"+6 starting barrier"],
 	"selene":["focus",1,"+1 starting Focus"],
@@ -167,6 +170,87 @@ const TALES := {
 		 "echo":["Milk, two sugars. I said it at the hearing. They must think it’s a pilot’s oath.","I tried standing that close to the mirror. Nothing. I think it has to be you."],
 		 "options":["Friends   /   I’ll surprise you.","Date   /   I’d like that very much."],
 		 "answers":["A surprise among friends. How spectacular. Is it soup? Don’t tell me. Is it?","Wait. Just a second. I want to remember exactly how it felt to hear that for the first time."]}],
+	"branna":[
+		{"title":"The funeral bill",
+		 "lines":[
+			["branna","Your funeral was a nightmare. Six hours on my feet, no meal break, and now I find out you’re alive."],
+			["traveler","I’m sorry. Should I lie down?"],
+			["branna","Only if you’ve got the thirty crowns the palace owes me. Look. Thirteen names, then yours. All paid in advance."],
+			["nysera","That list has tomorrow’s date."]],
+		 "options":["Show me how you dance for them.","Flirt   /   What’s a private lesson cost?"],
+		 "answers":["First I stamp twice. Then we wait. Long as it takes for the floor to answer.","For you? A pair of shoes. Mine got ruined dancing on your bloody grave."]},
+		{"title":"An extra step",
+		 "lines":[
+			["branna","My aunt taught me the wake step. When you can’t bear to say a name yet, you tap it out with your heel."],
+			["traveler","That’s what I heard in the Choir."],
+			["branna","I thought they were asking me to bring them home. Then I took my shoes off. It’s clearer barefoot. Feel it?"],
+			["nysera","‘Stop the next ship.’"]],
+		 "echo":["You waited beside me until sunrise. Most people give the dead ten minutes.","Those shoes you brought are too nice to bury anyone in. I’m keeping them."],
+		 "options":["Warn the pilots tonight.","Teach the families the step."],
+		 "answers":["I’ll stamp it into the landing strip. Ask me again at dawn if I still have knees.","Gods, yes. Some of them haven’t said a word to anyone in months."]},
+		{"title":"Off the clock",
+		 "lines":[
+			["branna","There’s an empty chair in the tavern tonight. For the ones still out there. And there’s one beside me."],
+			["traveler","The palace finally paid you?"],
+			["branna","The widows did. In cider. I’m asking you to dinner before I drink it all and propose to a bar stool."],
+			["branna","You decide what kind of evening this is. I’d like a date. I’d also like a friend."]],
+		 "echo":["The pilots grounded three flights. The Queen can kiss my blistered feet.","I heard my aunt’s name coming back through the floorboards at noon. Thank you."],
+		 "options":["Friends   /   I’ll get another chair.","Date   /   Save me the first dance."],
+		 "answers":["You’re in charge of keeping the cider away from the furniture.","The first and the last. I’ll fight the bar stool for the rest."]}],
+	"pip":[
+		{"title":"Customer complaint",
+		 "lines":[
+			["pip","Please rate your emergency landing on a scale of one to ten."],
+			["traveler","My ship’s in a tree."],
+			["pip","But you’re not! So that’s a nine. I’m Pip. I built the seat that spat you out."],
+			["pip","Now for the weird bit. It fired before the engine failed. Your seat knew you were going to crash."]],
+		 "options":["Let’s take the seat apart.","Flirt   /   I owe you dinner."],
+		 "answers":["Oh good. You hold it down. If it starts counting, let go.","Yes! Sorry. That came out too fast. I’ll go outside and you can ask again."]},
+		{"title":"The ugly solder",
+		 "lines":[
+			["pip","See this string of little silver turds? Those are my solder joints. I’d recognise them anywhere."],
+			["traveler","I found that switch inside the bell."],
+			["pip","Supposed to wake up a water pump. The palace bought thirteen. Flip the circuit over and it puts a person to sleep."],
+			["pip","I was so proud of that order. Bought Mum her first decent pair of glasses."]],
+		 "echo":["The seat coughed this up. Sorry about your other boot.","Dinner was lovely. Hey, did I explain capacitors twice? You can tell me."],
+		 "options":["Help me undo it.","What would your mum say?"],
+		 "answers":["I can wire a wake-up switch. I’ll need both hands. If my nose itches, you’re on duty.","‘You made a thing, Philippa. You can unmake the bloody thing.’ She’d be right."]},
+		{"title":"One working light",
+		 "lines":[
+			["pip","I tried the wake-up switch on myself. Woke up under the table with a sock in my mouth."],
+			["traveler","How do you know it worked?"],
+			["pip","I always wake up like that. Look at the light, genius. Someone on the ferry pressed it back."],
+			["pip","I want to sit here and watch it blink with you. As a date, maybe? I’ve got biscuits and a very good blanket."]],
+		 "echo":["It’s ridiculous how much better I work with a designated nose scratcher.","Mum sent a package. Wire, solder, biscuits, three pages on how to get a date. Let’s skip to page three."],
+		 "options":["Friends   /   I’ll put the kettle on.","Date   /   Scoot over, genius."],
+		 "answers":["Tea with the only person who’s ever let me finish a sentence about capacitors. Perfect.","Okay. Your hand’s touching mine. On purpose? Oh. Oh good. I’ll stop talking. In a minute."]}],
+	"rue":[
+		{"title":"Play something dead",
+		 "lines":[
+			["rue","Some arsehole keeps requesting the same song. Every night. Writes it on the back of a ferry ticket."],
+			["traveler","That’s my flight number."],
+			["rue","Lovely. Would you tell your passengers there’s a two-drink minimum? The only thing they’ve left me is a tooth."],
+			["nysera","That’s a silver cap. I knocked it out of my brother’s mouth when I was twelve."]],
+		 "options":["Play it for me.","Flirt   /   Can I buy you a drink?"],
+		 "answers":["Fine. Put your hand on the floor. It’s the only way to hear the last note.","A pint of the house red. Relax. It’s beetroot. I’m only half a cliché."]},
+		{"title":"Dead air",
+		 "lines":[
+			["rue","I wrote that song for my drummer. He died in a ferry accident the palace swears never happened."],
+			["traveler","There’s a gap after the last note."],
+			["rue","That was his bit. I leave him room. Last night someone filled it."],
+			["rue","Six knocks. I used to hear that through the wall when the rent man was coming. It’s him."]],
+		 "echo":["You stayed for the encore. All twelve seconds of it. You’re my favourite crowd.","Thanks for the pint. And for not asking if I sleep upside down."],
+		 "options":["Knock back.","Leave him the last word."],
+		 "answers":["He’ll know it’s me. I always come in half a beat late.","Yeah. For once in his miserable life I’ll let the bastard have a solo."]},
+		{"title":"Guest list",
+		 "lines":[
+			["rue","He’s gone quiet. Left me his sticks in the tip jar. There’s a note wrapped around one."],
+			["traveler","‘Quit playing my funeral, you miserable cow.’"],
+			["rue","That’s my boy. I’m doing a new set tonight. I want you there."],
+			["rue","To be painfully clear, I’m asking you on a date. If that’s weird, there’s a seat at the bar with your name on it."]],
+		 "echo":["He answered you, by the way. Said your timing’s even worse than mine.","A whole bar full of drunks stayed quiet for him. I wish he’d seen it."],
+		 "options":["Friends   /   I’ll take the bar stool.","Date   /   I’m yours after the set."],
+		 "answers":["Good. I need someone to tell me if the new drummer’s shit.","During, too. The first one’s about you. Try not to look so bloody pleased."]}],
 	"traveler":[
 		{"title":"The fourteenth seat",
 		 "lines":[
@@ -179,6 +263,9 @@ const TALES := {
 		 "answers":["The bells answer in thirteen voices. Then one more, laughing. Taren says, ‘You’re late, sis.’","A mother opens her door with a coat already on. ‘My boy said you’d come. He left his key.’"]}]
 }
 const AFTER := {
+	"rue":["You get thrown out for heckling. Rue puts your name on the door for next week.","On the walk back, she hooks one finger in your belt loop. She doesn’t let go."],
+	"pip":["At breakfast the kettle whistles a perfect distress call. Pip gives it a raise.","A kiss, a flash and the smell of hot copper. She apologizes for two of the three."],
+	"branna":["You leave the last chair vacant. It scrapes a little closer to the fire.","Branna steals a kiss on the turn. You get your own back on the stairs."],
 	"veyra":["By midnight you’ve delivered six letters and acquired a remarkably tipsy pigeon.","She kisses you in a room full of undelivered love letters. One less, she says."],
 	"oriel":["The soup is terrible. Oriel asks for the recipe. She wants to see who else will fall for it.","You miss the last ferry. She swears she didn’t see that coming."],
 	"nysera":["She saves you a seat on the roof. This time, when the knocking starts, you both answer.","She kisses you under a crooked gutter. Somewhere in the dark a bookie owes her money."],
@@ -187,6 +274,9 @@ const AFTER := {
 	"liora":["You come home with a half-eaten loaf and a healthy respect for geese.","On the walk home she takes your hand. Neither of you mentions the road ends a mile back."]
 }
 const ECHOES := {
+	"rue":["If anything starts singing, I’m charging it rent.","If I die, take my bass. And don’t you dare write a ballad about me."],
+	"pip":["I could make a lamp out of that. Or a small, localised disaster.","You know, in this light you look very kissable. Hold the torch still."],
+	"branna":["Count your feet. I once got all the way back to the surface with three.","Keep your hand there. I can feel the beat through your fingers."],
 	"veyra":["The toll’s paid. Don’t ask whose pocket it came out of.","You keep a very steady pulse when you’re holding my hand."],
 	"oriel":["Both skies are quiet here. I could stay awhile.","In one future we kiss by this fire. I’m rather fond of that one."],
 	"nysera":["Next time that thing bites you, hit back. I taught you how.","If you die before our next date, I’m hauling you back up here myself."],

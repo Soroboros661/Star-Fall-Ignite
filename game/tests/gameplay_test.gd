@@ -795,7 +795,7 @@ func test_company() -> void:
 	camp.faces.nysera.pressed.emit()
 	camp.lead.pressed.emit()
 	check(w.progress.team()[0].id == "nysera" and camp.portrait.figure.texture == preload("res://art/nysera/0_neutral_full.png"),"Camp preserves Nysera’s approved art")
-	check(camp.faces.oriel.get_global_rect().end.y <= camp.squad.global_position.y,"All seven portraits fit")
+	check(camp.faces.rue.get_global_rect().end.y <= camp.squad.global_position.y,"All Camp portraits fit")
 	camp.spar.emit()
 	await process_frame
 	var fight: Battle = w.battle
@@ -839,7 +839,9 @@ func test_class_actions() -> void:
 			if kind=="spring":
 				ally.hp = 0
 				battle.sync_health()
-			if kind=="execute": foe.burn = 2
+			if kind in ["execute","kiln"]: foe.burn = 2
+			if kind=="scrap": foe.charge = true
+			if kind=="jump": ally.focus = 0
 			if kind in ["flurry","orbit"]: foe.hp = 1
 			if kind=="foxfire": foe.expose = 1
 			if kind=="nova": actor.barrier = 8
@@ -848,6 +850,18 @@ func test_class_actions() -> void:
 			check(battle.cursor == 1 and actor.focus == 2-spell[1] and not is_instance_valid(battle.book),spell[0]+" spends its cost once")
 			techniques[kind] = true
 			match kind:
+				"spark": check(foe.hp==149-actor.attack and foe.burn==2 and foe.heat==5,"Spark ignites")
+				"kiln": check(foe.hp==142-actor.attack and battle.enemies[1].hp==65-actor.attack,"Kiln deals bonus damage to burning foes")
+				"intercept": check(actor.guard and actor.intercept,"Cut in prepares a counter")
+				"crescendo": check(foe.hp==145-actor.attack*2,"Last dance scales with missing HP")
+				"rivet": check(foe.hp==148-actor.attack and foe.charge,"Bolt primes one enemy")
+				"jam": check(foe.charge and foe.weak==4 and battle.enemies[1].charge and battle.enemies[1].weak==4,"Gear jam primes and weakens all enemies")
+				"jump": check(ally.hp==ally.max_hp-12 and ally.focus==1 and actor.hp==actor.max_hp-10,"Jump leads select the lowest health ratio")
+				"scrap": check(not foe.has("charge") and foe.hp==145-actor.attack*2 and battle.enemies[1].hp==60-actor.attack,"Only charged enemies take extra bomb damage")
+				"fang": check(foe.hp==148-actor.attack and actor.hp==actor.max_hp-3,"Sound bite drains half of the damage")
+				"feedback": check(foe.expose==1 and battle.enemies[1].expose==1,"Feedback marks both foes")
+				"refrain": check(actor.chorus==6 and ally.chorus==6 and ally.hp==ally.max_hp-18,"Chorus boosts each teammate")
+				"encore": check(foe.hp==150-actor.attack*2 and ally.hp==ally.max_hp-20,"Encore heals based on damage")
 				"hook": check(foe.hp==150-actor.attack-3 and foe.expose==2,"Hook exposes after damage")
 				"coins": check(foe.hp<150 and battle.enemies[1].hp<65 and actor.hp==actor.max_hp-2,"Coins drain both targets")
 				"bluff": check(actor.guard and foe.weak==8 and battle.enemies[1].weak==8,"Bluff guards and weakens all")
@@ -877,12 +891,13 @@ func test_class_actions() -> void:
 			if kind in ["burn","venom"]: foe.hp = 1
 			battle.take_turn("Guard")
 			if kind in ["burn","venom"]: check(foe.hp==0 and actor.hp==hp-4,"Delayed damage prevents retaliation from a fallen enemy")
+			if kind=="intercept": check(foe.hp==150-actor.attack and actor.hp==hp-8 and not actor.has("intercept"),"One counter per guarded round")
 			if kind=="chill": check(actor.hp==hp-10 and foe.weak==0,"Weakness expires after the reduced blow")
 			if kind=="aegis": check(actor.hp==hp-9 and actor.barrier==0,"Barrier absorbs only its capacity")
 			if kind=="fortify": check(actor.hp==hp and actor.barrier==6,"Guard reduces harm before barrier")
 			battle.queue_free()
 			await process_frame
-	check(techniques.size()==27,"28 class spells use 27 resolution patterns")
+	check(techniques.size()==39,"40 class spells use 39 resolution patterns")
 	astral.reduced_motion = previous
 
 func test_equipment() -> void:

@@ -3,7 +3,7 @@ extends RefCounted
 ## HP actually removed, including lethal hits, so visuals and healing agree.
 const Company = preload("res://scripts/company.gd")
 const SUPPORT = preload("res://scripts/combat_motion.gd").SUPPORT
-const AREA := ["sweep","chain","firestorm","rain","void","leaves","coins","nova"]
+const AREA := ["sweep","chain","firestorm","rain","void","leaves","coins","nova","kiln","jam","scrap","feedback"]
 
 static func stat(unit: Dictionary, key: String) -> int:
 	return int(unit.get("bonuses",{}).get(key,0))
@@ -26,6 +26,13 @@ static func shield(fight, unit: Dictionary, power: int) -> void:
 static func damage(actor: Dictionary, enemy: Dictionary, kind: String, primary: bool) -> int:
 	var power := int(actor.attack)
 	match kind:
+		"rivet","fang": return power+2
+		"jam": return ceili(power*0.75)
+		"scrap": return power+5+(power if enemy.get("charge",false) else 0)
+		"encore": return 2*power
+		"spark": return power+1
+		"kiln": return power+(8 if enemy.get("burn",0)>0 else 0)
+		"crescendo": return power*2+int(actor.max_hp-actor.hp)/2
 		"hook": return power+3
 		"lance": return power+2
 		"orbit","coins": return ceili(power*0.75)
@@ -46,6 +53,22 @@ static func damage(actor: Dictionary, enemy: Dictionary, kind: String, primary: 
 static func apply(fight, actor: Dictionary, kind: String, primary: int) -> void:
 	var bonus := stat(actor,"mend")
 	match kind:
+		"refrain":
+			for unit in fight.party:
+				if unit.hp<=0: continue
+				heal(fight,unit,6+bonus)
+				unit.chorus = 6
+				fight.arena.bless(unit.name)
+		"jump":
+			var patient := actor
+			for unit in fight.party:
+				if unit.hp>0 and unit.hp*patient.max_hp<patient.hp*unit.max_hp: patient = unit
+			heal(fight,patient,12+bonus)
+			patient.focus = mini(patient.focus+1,2)
+			fight.arena.bless(patient.name)
+		"intercept":
+			actor.guard = true
+			actor.intercept = true
 		"bluff":
 			actor.guard = true
 			for enemy in fight.enemies:
@@ -77,14 +100,24 @@ static func apply(fight, actor: Dictionary, kind: String, primary: int) -> void:
 				var enemy: Dictionary = fight.enemies[i]
 				if enemy.hp <= 0 or (i != primary and kind not in AREA): continue
 				var amount := damage(actor,enemy,kind,i == primary)
+				var hp_before := int(enemy.hp)
 				fight.apply_jab(actor,i,"Skill",amount)
+				var dealt := hp_before-int(enemy.hp)
 				match kind:
+					"rivet","jam":
+						enemy.charge = true
+						if kind=="jam": enemy.weak = maxi(4,enemy.get("weak",0))
+					"scrap": enemy.erase("charge")
+					"fang": heal(fight,actor,ceili(dealt*0.5))
+					"feedback": enemy.expose = maxi(1,enemy.get("expose",0))
+					"encore":
+						for unit in fight.party: heal(fight,unit,ceili(dealt*0.15)+bonus)
 					"hook": enemy.expose = maxi(2,enemy.get("expose",0))
 					"coins": heal(fight,actor,4)
 					"lance": shield(fight,actor,9)
-					"firestorm","burn","foxfire":
+					"firestorm","burn","foxfire","spark":
 						enemy.burn = 2
-						enemy.heat = 4 if kind in ["burn","foxfire"] else 3
+						enemy.heat = {"firestorm":3,"burn":4,"foxfire":4,"spark":5}[kind]
 					"venom": enemy.venom = 3
 					"chill","void": enemy.weak = maxi(enemy.get("weak",0),6 if kind == "chill" else 4)
 					"expose": enemy.expose = 3
@@ -111,6 +144,9 @@ static func incoming(unit: Dictionary, amount: int) -> int:
 static func condition(unit: Dictionary) -> String:
 	if unit.hp <= 0: return ""
 	var tags := PackedStringArray()
+	if unit.get("intercept",false): tags.append("Counter")
+	if unit.get("charge",false): tags.append("Primed")
+	if unit.get("chorus",0): tags.append("Chorus +6")
 	for key in ["barrier","burn","venom","weak","expose"]:
 		if unit.get(key,0)>0: tags.append(key.capitalize()+" "+str(unit[key]))
 	return "  ·  ".join(tags)

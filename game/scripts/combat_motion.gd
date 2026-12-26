@@ -3,8 +3,8 @@ extends RefCounted
 ## resolution. No changes to turn order, Focus, or the number of actual hits.
 const CONTACT := 0.23
 const RECOVER := 0.24
-const RANGED := ["chain","sweep","crash","firestorm","rain","void","leaves","venom","chill","expose","coins","foxfire","orbit","nova"]
-const SUPPORT := ["aegis","charge","fortify","mend","spring","bluff","dome"]
+const RANGED := ["chain","sweep","crash","firestorm","rain","void","leaves","venom","chill","expose","coins","foxfire","orbit","nova","kiln","rivet","jam","scrap","feedback","encore"]
+const SUPPORT := ["aegis","charge","fortify","mend","spring","bluff","dome","intercept","jump","refrain"]
 # Time to draw back, retreat distance, peak lift, ready angle, contact angle, return hold.
 const FORMS := {
 	"sword":[0.065,19.,19.,-0.56,1.90,0.035],
@@ -21,10 +21,21 @@ const FORMS := {
 	"snare":[0.079,16.,7.,1.03,2.14,0.04],
 	"prism":[0.134,28.,3.,-0.25,1.55,0.062],
 	"finish":[0.099,35.,53.,-1.22,2.55,0.081],
+	"flick":[0.054,8.,0.,0.55,1.85,0.022],
+	"amp":[0.146,0.,0.,-1.05,0.94,0.08],
+	"bite":[0.08,11.,12.,1.57,1.21,0.051],
+	"pivot":[0.127,46.,17.,-0.78,1.97,0.036],
+	"vault":[0.082,26.,78.,-1.44,2.27,0.068],
 	"rush":[0.065,24.,11.,0.44,1.57,0.033]
 }
 static func form(weapon: String, kind: String) -> String:
 	if kind in SUPPORT: return "ritual"
+	if kind=="fang": return "bite"
+	if kind in ["rivet","jam"]: return "flick"
+	if kind in ["encore","feedback"]: return "amp"
+	if kind=="scrap": return "meteor"
+	if kind=="spark": return "pivot"
+	if kind=="crescendo": return "vault"
 	if kind=="hook": return "snare"
 	if kind=="lance": return "prism"
 	if kind in ["rain","void","crash","nova"]: return "meteor"
@@ -35,4 +46,4 @@ static func form(weapon: String, kind: String) -> String:
 	return weapon if weapon in FORMS else "sword"
 
 static func ranged(move: String) -> bool:
-	return move in ["cast","meteor","bow","staff","ritual"]
+	return move in ["cast","meteor","bow","staff","ritual","amp","flick"]

@@ -86,7 +86,9 @@ func run(tree: SceneTree) -> void:
 		var at: Vector2 = fight.arena.positions[member.name]
 		check(at.y>=490 and at.x>90 and at.x<=640,"No overlap with the brazier")
 	fight.arena.strike("Selene","Skill","Hunter","rain")
-	await suite.create_timer(0.165).timeout
+	# Advance the actual effect tween to the launch frame. A wall-clock wait
+	# can skip the entire effect on a slow first texture upload.
+	fight.arena.effects.Selene.custom_step(0.165)
 	var bolts := 0
 	for item in fight.arena.get_children():
 		if item is Effect and item.variation=="rain" and item.kind==item.Kind.BOLT:

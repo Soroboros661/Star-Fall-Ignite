@@ -25,14 +25,14 @@ const KINDS := {
 const EMPTY := {"runs":0,"clears":0,"best":0,"run":{}}
 const LINES := {
 	"pack":["Veyra   “I can hear the poor sod dreaming. It’s chasing something with a pension.”","Kaia   “No collar. I checked. With my arse.”","Nysera   “He’s still wagging his tail. I hate this place.”"],
-	"singer":["Oriel   “In the other verse it was my voice. Keep walking.”","Selene   “That was the Queen’s anthem. In a key reserved for dental work.”","Liora   “She sang that at my sister’s wedding. She died the week before it.”"],
+	"singer":["Rue   “I remember that voice. Our first drummer. He never could count to four.”","Oriel   “In the other verse it was my voice. Keep walking.”","Selene   “That was the Queen’s anthem. In a key reserved for dental work.”","Liora   “She sang that at my sister’s wedding. She died the week before it.”"],
 	"watch":["Oriel   “I saw the ambush twice. I still hate the teeth.”","Kaia   “Fuck. Even the ghosts have a buddy system.”","Nysera   “That’s my brother’s unit badge on its collar.”"],
-	"cache":["Liora   “Go on. If it bites you, I’ve got a jar for the finger.”","Selene   “A royal seal on a pauper’s grave. Charming.”"],
-	"fire":["Kaia   “I can cook or I can be sober. Pick one.”","Liora   “He asked me to save his face. I kept it in a sketchbook.”"],
+	"cache":["Pip   “Oooh. A pressure plate! Oh shit. A pressure plate.”","Liora   “Go on. If it bites you, I’ve got a jar for the finger.”","Selene   “A royal seal on a pauper’s grave. Charming.”"],
+	"fire":["Branna   “I could light it with my horns. Pass me the bloody matches.”","Kaia   “I can cook or I can be sober. Pick one.”","Liora   “He asked me to save his face. I kept it in a sketchbook.”"],
 	"well":["Nysera   “He used to dare me to jump in. Always jumped first.”","Selene   “Tastes of copper. And, somehow, regret.”"],
 	"shrine":["Veyra   “My mother sealed that page. Try warming it in your hands.”","Selene   “They signed for a flight. Someone added the word ‘forever’.”","Liora   “This ink is blood. I know whose.”"],
-	"gate":["Nysera   “Hold on, Taren. I know that knock.”","Kaia   “Down another floor. If there’s a pub, I’m moving in.”"],
-	"bell":["Nysera   “That’s Taren’s voice in the bell. Please. Make it stop.”"]
+	"gate":["Pip   “Someone filed the serial numbers off the gears. I put mine on the inside.”","Nysera   “Hold on, Taren. I know that knock.”","Kaia   “Down another floor. If there’s a pub, I’m moving in.”"],
+	"bell":["Rue   “I am going to detune this bastard with a brick.”","Branna   “Different bell. Same bastard. Watch for the downbeat.”","Nysera   “That’s Taren’s voice in the bell. Please. Make it stop.”"]
 }
 
 static func reaction(state: Dictionary, kind: String, cell: int) -> String:
@@ -250,6 +250,7 @@ static func finish(progress, cell: int, won: bool, members: Array[Dictionary]) -
 	var raised := Wake.gain(s,xp,Company.active(s))
 	var message := "%s. +%d XP, +%d credits, +%d shards.%s" % [Gear.reward_text(prize),xp,coins,shards,raised]
 	if kind=="bell":
+		if not s.depths.clears: message += " Branna is waiting in Camp."
 		s.depths.clears += 1
 		s.depths.run = {}
 	return {"message":message,"kind":kind,"done":kind=="bell"} if commit(progress,before) else {}

@@ -32,7 +32,7 @@ func _draw() -> void:
 	if kind == Kind.SEAL:
 		draw_set_transform(Vector2.ZERO,0,Vector2(1.0,0.20))
 		var radius := 58.0+ease*49.0
-		var points := 4 if variation in ["aegis","fortify","bluff","dome"] else (5 if variation in ["mend","spring","leaves"] else 7)
+		var points := 4 if variation in ["aegis","fortify","bluff","dome","intercept"] else (5 if variation in ["mend","spring","leaves"] else 7)
 		draw_circle(Vector2.ZERO,radius,Color(hue,alpha*0.19))
 		draw_arc(Vector2.ZERO,radius,0,TAU,64,hot,4,true)
 		draw_arc(Vector2.ZERO,radius-14,0,TAU,64,accent,7,true)
@@ -57,7 +57,48 @@ func _draw() -> void:
 		var end := endpoint*minf(1,time*3.2)
 		var tail := endpoint*maxf(0,time*3.2-0.57)
 		if time > 0.49: return
-		if variation in ["coins","foxfire","nova","orbit","orbit_return"]:
+		if variation in ["feedback","encore"]:
+			# Compress the ripples along the path so they read as sound waves.
+			for j in 4:
+				var wave := clampf(time*3.2-j*0.09,0.,1.)
+				var origin := endpoint*wave
+				draw_set_transform(origin,endpoint.angle(),Vector2(0.38,1.0))
+				draw_arc(Vector2.ZERO,22.0+wave*51.0,-2.,2.,30,accent,4.0,true)
+				draw_arc(Vector2.ZERO,27.0+wave*51.0,-1.7,1.7,30,hot,1.8,true)
+			draw_set_transform(Vector2.ZERO)
+			if variation=="encore":
+				for j in 7:
+					var u := minf(1.,time*3.2)
+					var pos := endpoint*u+Vector2(-4*j,sin(PI*u)*(j-3)*36.0)
+					draw_circle(pos,5,hot)
+					for sign_ in [-1,1]:
+						var wing := Vector2(21*sign_,sin(time*46.+j)*18.)
+						draw_colored_polygon(PackedVector2Array([pos, pos+wing, pos+wing*0.55+Vector2(0,8)]),accent)
+		elif variation in ["rivet","jam","scrap"]:
+			var r := 26.0 if variation=="scrap" else 16.0
+			var angle := time*23.
+			draw_line(tail,end,Color(hue,0.3),10,true)
+			draw_set_transform(end,angle)
+			draw_circle(Vector2.ZERO,r,Color("#994d21"))
+			draw_arc(Vector2.ZERO,r*0.87,0,TAU,32,accent,4,true)
+			draw_arc(Vector2.ZERO,r*0.4,0,TAU,20,hot,3,true)
+			for i in 8:
+				var dir := Vector2.from_angle(i*PI/4)
+				draw_line(dir*r*0.97,dir*r*1.38,accent,r*0.38,true)
+				if time>0.31: draw_line(dir*r*1.48,dir*(r*1.48+(time-0.31)*410),hot,3,true)
+			draw_set_transform(Vector2.ZERO)
+		elif variation=="kiln":
+			var progress := minf(1.,time*3.2)
+			for j in 6:
+				var s := endpoint*progress+Vector2(0,sin(progress*PI)*45.0*(j-2.5))
+				var heat := Color("#ff6124").lerp(hot,0.15*j)
+				draw_circle(s,17,Color(heat,alpha*0.6))
+				draw_line(s-Vector2(39,0),s,heat,5,true)
+			if time>0.31:
+				for i in 11:
+					var rise := Vector2((i-5)*13,115)
+					draw_line(end+rise,end+rise-Vector2(0,(time-0.31)*1070*(0.6+0.4*cos(i*4.5))),accent,7,true)
+		elif variation in ["coins","foxfire","nova","orbit","orbit_return"]:
 			# The paired comets follow opposing arcs and meet their target on the damage frame.
 			var progress := minf(1.,time*3.2)
 			var span := 5 if variation=="coins" else (7 if variation=="foxfire" else 1)

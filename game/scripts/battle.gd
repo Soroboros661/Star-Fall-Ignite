@@ -357,6 +357,13 @@ func take_turn(action: String, index := 0) -> void:
 			if enemy.get("sing",false) or enraged(enemy):
 				for i in party.size():
 					if party[i].hp > 0 and party[i].hp < party[victim].hp: victim = i
+			var counter := false
+			for i in party.size():
+				if party[i].hp>0 and party[i].get("intercept",false):
+					victim = i
+					party[i].intercept = false
+					counter = true
+					break
 			arena.strike(enemy.name,"Attack",party[victim].name)
 			if not Astral.reduced_motion: await beat(Motion.CONTACT)
 			var power := int(enemy.attack)
@@ -367,6 +374,12 @@ func take_turn(action: String, index := 0) -> void:
 			combat_event.emit(str(enemy["name"]),"Attack",str(party[victim]["name"]),actual_damage)
 			reflect(enemy,party[victim],actual_damage)
 			if not Astral.reduced_motion: await beat(Motion.RECOVER)
+			if counter and party[victim].hp>0 and enemy.hp>0:
+				var dancer := party[victim]
+				arena.strike(dancer.name,"Attack",enemy.name,"spark")
+				if not Astral.reduced_motion: await beat(Motion.CONTACT)
+				apply_jab(dancer,enemies.find(enemy),"Counter",dancer.attack)
+				if not Astral.reduced_motion: await beat(Motion.RECOVER)
 		combo_busy = false
 		if living(enemies) < 0:
 			end_battle(true)
@@ -374,6 +387,7 @@ func take_turn(action: String, index := 0) -> void:
 		round_number += 1
 		for unit in party:
 			unit["guard"] = false
+			unit.erase("intercept")
 			Techniques.heal(self,unit,Techniques.stat(unit,"regen"))
 		cursor = living(party)
 		if cursor < 0:
@@ -412,6 +426,9 @@ func reflect(enemy: Dictionary, unit: Dictionary, hit: int) -> void:
 
 func apply_jab(actor: Dictionary, target: int, action: String, damage: int) -> void:
 	if action == "Skill": damage += Techniques.stat(actor,"spell")
+	if actor.has("chorus"):
+		damage += actor.chorus
+		actor.erase("chorus")
 	var crit := mini(75,Techniques.stat(actor,"crit"))
 	if crit > 0 and randi_range(1,100) <= crit:
 		damage += ceili(damage*0.5)

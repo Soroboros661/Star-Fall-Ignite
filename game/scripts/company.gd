@@ -1,11 +1,11 @@
 extends RefCounted
 ## A character's class determines techniques. Equipment is independent of class.
-const ORDER := ["traveler","nysera","kaia","selene","liora","veyra","oriel"]
+const ORDER := ["traveler","nysera","kaia","selene","liora","veyra","oriel","branna","pip","rue"]
 const CAPACITY := 5
 const DEFAULT_SIZE := 3
 # Relative size when sharing the same floor. Individual armory views still fill the frame.
-const STATURE := {"traveler":0.99,"nysera":0.948,"kaia":1.036,"selene":0.983,"liora":0.91,"veyra":0.866,"oriel":1.082}
-const TEMPO := {"traveler":1.08,"nysera":1.0,"kaia":1.18,"selene":0.84,"liora":1.04,"veyra":1.23,"oriel":0.72,"mira":1.21,"courier":0.91}
+const STATURE := {"traveler":0.99,"nysera":0.948,"kaia":1.036,"selene":0.983,"liora":0.91,"veyra":0.866,"oriel":1.082,"branna":0.965,"pip":0.79,"rue":1.061}
+const TEMPO := {"traveler":1.08,"nysera":1.0,"kaia":1.18,"selene":0.84,"liora":1.04,"veyra":1.23,"oriel":0.72,"branna":1.13,"pip":1.43,"rue":0.64,"mira":1.21,"courier":0.91}
 const HEROES := {
 	"traveler":{"name":"Traveler","job":"Vanguard","hp":55,"attack":6,"color":"#91e6ef","weapon":"sword",
 		"bio":"A pilot without a ship. You still know how to hold a line and exactly when to break one.",
@@ -27,7 +27,16 @@ const HEROES := {
 		"contract":"Take the courier’s commission in Emberfall.","gate":"commission"},
 	"oriel":{"name":"Oriel","job":"Rift Warden","hp":52,"attack":10,"color":"#ffaff5","weapon":"spear",
 		"bio":"A navigator from the rings of Ione. She sees two possible futures at once. In both of them, you owe her a drink.",
-		"contract":"Return the recorder to the courier after the relay.","gate":"case_closed"}
+		"contract":"Return the recorder to the courier after the relay.","gate":"case_closed"},
+	"branna":{"name":"Branna","job":"Cinder Dancer","hp":50,"attack":12,"color":"#ff9270","weapon":"axe",
+		"bio":"An oni who danced at royal funerals until she heard a dead man keeping time. Never misses a beat. Terrible at last rites.",
+		"contract":"Silence the Bell Keeper on floor 3 of the Hollow Choir.","gate":"bell"},
+	"pip":{"name":"Pip","job":"Scrapper","hp":44,"attack":11,"color":"#ffc353","weapon":"bow",
+		"bio":"A scrapyard engineer on her third set of eyebrows. She can hear a loose bolt at fifty paces and miss a hint from six inches.",
+		"contract":"Reach Emberfall to find the mechanic.","gate":"village"},
+	"rue":{"name":"Rue","job":"Dirge Bard","hp":42,"attack":12,"color":"#ff89c1","weapon":"staff",
+		"bio":"Half vampire. Full-time bassist at the Last Call. The dead keep turning up at her gigs and nobody buys a damn drink.",
+		"contract":"Take the courier’s commission in Emberfall.","gate":"commission"}
 }
 const SPELLS := {
 	"traveler":[
@@ -71,6 +80,24 @@ const SPELLS := {
 		["Eventide dome",1,"dome","Give 10 barrier to allies. Heal each for 5."],
 		["Twin orbit",1,"orbit","Hit twice for ¾ ATK. Retarget on kill."],
 		["Supernova",2,"nova","All foes take ATK + 10 plus half your barrier."]
+	],
+	"branna":[
+		["First spark",1,"spark","Strike for ATK + 1. Burn for 5 twice."],
+		["Kiln floor",1,"kiln","ATK to every foe. +8 against burning foes."],
+		["Cut in",1,"intercept","Guard. Take the next single hit and counter."],
+		["Last dance",2,"crescendo","Double ATK + half your missing HP."]
+	],
+	"pip":[
+		["Loose bolt",1,"rivet","ATK + 2. Plant a charge on this foe."],
+		["Gear jam",1,"jam","¾ ATK to all. Weaken by 4 and plant charges."],
+		["Jump leads",1,"jump","Give the weakest ally 12 HP and 1 Focus."],
+		["Scrap bomb",2,"scrap","ATK + 5 to all. Detonate charges for +ATK."]
+	],
+	"rue":[
+		["Sound bite",1,"fang","Strike for ATK + 2. Drain half the damage."],
+		["Feedback",1,"feedback","Hit all for ATK. Expose each for 1 hit."],
+		["Heartstrings",1,"refrain","Allies heal 6 HP and gain 6 on their next hit."],
+		["Encore",2,"encore","Double ATK. Heal the team for 15% of damage."]
 	]
 }
 
@@ -81,8 +108,14 @@ static func active(state: Dictionary) -> Array:
 	if not state.lineup.is_empty(): return state.lineup
 	return state.party.slice(0,DEFAULT_SIZE)
 
+static func unlocked(state: Dictionary, id: String) -> bool:
+	if not HEROES.has(id): return false
+	var gate: String = HEROES[id].gate
+	if gate=="bell": return state.depths.clears>0
+	return gate.is_empty() or state[gate]
+
 static func available(state: Dictionary, id: String) -> bool:
-	return HEROES.has(id) and id not in ["traveler","nysera"] and state[HEROES[id].gate] and not state.party.has(id)
+	return id not in ["traveler","nysera"] and not state.party.has(id) and unlocked(state,id)
 
 static func enlist(state: Dictionary, id: String) -> bool:
 	if not available(state,id): return false

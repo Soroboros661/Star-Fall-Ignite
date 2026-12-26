@@ -4,6 +4,7 @@ const Skills = preload("res://scripts/skill_panel.gd")
 const Company = preload("res://scripts/company.gd")
 const Progress = preload("res://scripts/progress.gd")
 const HeroView = preload("res://scripts/hero_view.gd")
+const Lineup = preload("res://scripts/lineup.gd")
 const CAMP = preload("res://art/company/camp.png")
 signal gear_requested(hero: String)
 signal talk_requested(hero: String)
@@ -25,7 +26,8 @@ var ferry_button: Button
 var back: Button
 var talk: Button
 var skills := VBoxContainer.new()
-var squad := Astral.label("",19,Astral.GOLD)
+var squad: Button
+var lineup: Lineup
 var hint := Astral.label("",20,Astral.MINT)
 var sparks := Node2D.new()
 var elapsed := 0.0
@@ -53,25 +55,28 @@ func begin(progress: Progress, first := "", expedition := false) -> void:
 	rng.seed = 8622
 	for i in 64: motes.append(Vector3(rng.randf_range(72,686),rng.randf_range(0,463),rng.randf_range(0,TAU)))
 	add_child(portrait)
-	portrait.position = Vector2(177,13)
-	portrait.size = Vector2(496,637)
-	var column := VBoxContainer.new()
+	portrait.shared_stage = true
+	portrait.position = Vector2(217,13)
+	portrait.size = Vector2(452,637)
+	var column := GridContainer.new()
+	column.columns = 2
 	add_child(column)
 	column.position = Vector2(25,23)
-	column.add_theme_constant_override("separation",6)
+	column.add_theme_constant_override("h_separation",6)
+	column.add_theme_constant_override("v_separation",7)
 	for id in Company.ORDER:
-		var choice := button(column,"",select.bind(id),Vector2.ZERO,136,82)
+		var choice := button(column,"",select.bind(id),Vector2.ZERO,92,95)
 		choice.clip_contents = true
 		var face := TextureRect.new()
 		choice.add_child(face)
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		face.texture = Astral.region(HeroView.ART[id],HeroView.FACES[id])
-		face.size = Vector2(78,78)
-		face.position = Vector2(29,0)
+		face.size = Vector2(88,88)
+		face.position = Vector2(2,1)
 		face.mouse_filter = MOUSE_FILTER_IGNORE
-		var name_tag := Astral.label("",18)
-		name_tag.size = Vector2(134,26)
-		name_tag.position = Vector2(2,55)
+		var name_tag := Astral.label("",15)
+		name_tag.size = Vector2(89,26)
+		name_tag.position = Vector2(2,68)
 		name_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_tag.mouse_filter = MOUSE_FILTER_IGNORE
 		name_tag.add_theme_constant_override("outline_size",6)
@@ -114,11 +119,11 @@ func begin(progress: Progress, first := "", expedition := false) -> void:
 	bar.position = Vector2(24,646)
 	bar.size = Vector2(636,52)
 	add_child(bar)
-	squad.position = Vector2(17,14)
-	bar.add_child(squad)
+	squad = button(bar,"Lineup",review,Vector2.ZERO,365 if data.temporary else 472,52,Astral.GOLD)
+	squad.clip_text = true
 	if not expedition:
-		ferry_button = button(self,"",passage.emit,Vector2(171,22),177,54,Astral.GOLD)
-		ferry_button.add_theme_font_size_override("font_size",17)
+		ferry_button = button(self,"",passage.emit,Vector2(226,22),149,54,Astral.GOLD)
+		ferry_button.add_theme_font_size_override("font_size",16)
 	if data.temporary and not expedition:
 		button(bar,"Spar",spar.emit,Vector2(512,0),124,52)
 	if data.state.commission and not expedition:
@@ -156,7 +161,7 @@ func update_team() -> void:
 	var active := Company.active(data.state)
 	if ferry_button:
 		var count := Progress.Wake.ready(data.state)
-		ferry_button.text = ("Night Ferry" if data.state.case_closed or data.temporary else "Achievements")+("   ◆ %d" % count if count>0 else "")
+		ferry_button.text = ("Night Ferry" if data.state.case_closed or data.temporary else "Awards")+("   ◆ %d" % count if count>0 else "")
 	var can_join := Company.available(data.state,selected)
 	var recruited: bool = selected in data.state.party
 	var hero: Dictionary = Company.HEROES[selected]
@@ -164,13 +169,14 @@ func update_team() -> void:
 	for id in Company.ORDER:
 		var present := active.find(id)
 		var available := Company.available(data.state,id)
-		var tag := "%d   " % (present+1) if present >= 0 else ("+   " if available else "")
+		var tag := "%d  " % (present+1) if present >= 0 else ("+  " if available else "")
 		faces[id].get_child(0).modulate = Color.WHITE if (id in data.state.party or available) else Color("#87899b")
 		faces[id].get_child(1).text = tag+Company.HEROES[id].name
 		Astral.accent(faces[id],Astral.GOLD if selected == id else (Company.tint(id) if present>=0 else Color("#69758c")))
 	for id in active: names.append(Company.HEROES[id].name)
-	squad.text = "%d/%d    %s" % [active.size(),Company.CAPACITY," · ".join(names)]
-	squad.add_theme_font_size_override("font_size",16 if active.size()>=4 else 18)
+	squad.text = "Lineup  %d/%d     %s" % [active.size(),Company.CAPACITY," · ".join(names)]
+	squad.add_theme_font_size_override("font_size",14 if data.temporary and active.size()>=4 else 17)
+	if active.size()==Company.CAPACITY and data.temporary: squad.text = "Lineup  ·  "+", ".join(names)
 	head.text = hero.name
 	var member := data.combatant(selected)
 	role.text = "%s   /   %d HP   ·   %d ATK   /   %s" % [hero.job,member.max_hp,member.attack,Progress.Wake.progress_line(data.state,selected)]
@@ -200,6 +206,23 @@ func update_team() -> void:
 		else:
 			join.text = ("Replace "+Company.HEROES[active[-1]].name) if active.size() == Company.CAPACITY else "Deploy"
 			join.disabled = false
+
+func review() -> void:
+	if is_instance_valid(lineup): return
+	lineup = Lineup.new()
+	add_child(lineup)
+	lineup.picked.connect(close_review)
+	lineup.begin(data.state,selected)
+
+func close_review(id := "") -> void:
+	if not is_instance_valid(lineup): return
+	lineup.hide()
+	lineup.queue_free()
+	lineup = null
+	if id!="":
+		select(id)
+		faces[id].grab_focus()
+	else: squad.grab_focus()
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or Astral.reduced_motion: return

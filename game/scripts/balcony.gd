@@ -3,6 +3,47 @@ extends RefCounted
 ## save flag depends on a romantic choice. A blank speaker is the narrator.
 const Tales = preload("res://scripts/camp_tales.gd")
 const EVENING := {
+	"rue":[
+		["The B-side",[
+			["rue","Got my first bad review today. ‘A noise so hideous it could wake the dead.’"],
+			["traveler","Want me to have a word?"],
+			["rue","I had it printed on shirts. Here. You get the first one."],
+			["","On the sleeve, in tiny purple stitches, are two names. Hers and her drummer’s. She hands you a needle and points to the empty space below."]]],
+		["After hours",[
+			["rue","You can stop pretending you came up here for the view."],
+			["traveler","I like the view. Especially when she smiles."],
+			["rue","Christ. That line would get you bottled downstairs. Kiss me before you try another one."],
+			["","You do. She smiles against your mouth, cool fingers on your neck. For a minute there’s no sound but the soft clink of her chains."],
+			["rue","I’m staying upstairs. Want to stay with me?"],
+			["traveler","Yes."],
+			["","Rue hangs a little sign on the door. It’s still there at noon. NO REQUESTS."]]]],
+	"pip":[
+		["A nine out of ten",[
+			["pip","I’ve built something for the next pilot who wakes up alone in a tree. Push the red button."],
+			["","The little tin seat rattles, then Pip’s voice comes out. ‘It’s all right. We’re on our way.’"],
+			["traveler","Ten. I’m revising my score to a ten."],
+			["pip","Bollocks. Come here. You’ve got me crying into a live circuit."]]],
+		["Safety goggles",[
+			["pip","Before I kiss you I should tell you something. My glasses steam up, I go blind and I will headbutt you."],
+			["traveler","Let me take those off. Can I kiss you first?"],
+			["pip","Please."],
+			["","She reaches up, gets a fistful of your shirt and pulls you down for a very long answer. The lights on the terrace flicker."],
+			["pip","That one wasn’t me. Want to come in?"],
+			["traveler","I do."],
+			["","The door clicks shut. Three floors down a little tin voice tells the night watch that help is on the way."]]]],
+	"branna":[
+		["One chair over",[
+			["branna","I made a list of everyone who showed up to your funeral. Want to see?"],
+			["traveler","That’s a lot of names."],
+			["branna","That’s the first page."],
+			["","She sits beside you as you read. When you reach your own name she puts down her glass and taps it out, gently, on the back of your hand."]]],
+		["In stocking feet",[
+			["branna","There’s one step I haven’t taught you. Your hands go here. You can say no."],
+			["traveler","I’m in. And I should warn you I’m a spectacularly bad dancer."],
+			["","She guides your hands to her waist and kisses you until the two of you miss the turn and hit the door."],
+			["branna","Perfect. Right where I wanted us. Stay the night?"],
+			["traveler","Yes. I’m taking these bloody shoes off."],
+			["","She slips you inside, laughing. In the morning four shoes are lined up on the sill, full of fresh snow."]]]],
 	"nysera":[
 		["The last round",[
 			["nysera","I finally collected on that bet about you. Forty crowns and a set of false teeth."],
