@@ -1,8 +1,21 @@
 extends Sprite2D
 const Astral = preload("res://scripts/astral_ui.gd")
-const REGIONS := [Rect2(0,0,470,1024),Rect2(470,0,600,1024),Rect2(1070,0,466,1024)]
-const CENTERS := [Vector2(275,315),Vector2(737,310),Vector2(1318,334)]
-enum Pose { READY, PUNCH, GUARD }
+const Combo = preload("res://scripts/nysera_combo.gd")
+const IDLE = preload("res://art/nysera_stances.png")
+const ACTIONS = preload("res://art/nysera_action.png")
+enum Pose { READY, PUNCH, GUARD, COIL, LEAP, UPPERCUT }
+const REGIONS := [
+	Rect2(0,0,470,1024),Rect2(470,0,600,1024),Rect2(1070,0,466,1024),
+	Rect2(0,0,474,1024),Rect2(474,0,560,1024),Rect2(1034,0,502,1024)
+]
+const CENTERS := [
+	Vector2(275,315),Vector2(737,310),Vector2(1318,334),
+	Vector2(289,443),Vector2(876,392),Vector2(1309,315)
+]
+const ANCHORS := [
+	Vector2(235,987),Vector2(275,987),Vector2(225,987),
+	Vector2(249,949),Vector2(297,915),Vector2(242,951)
+]
 var pose := -1
 var elapsed := 0.0
 var bounce := 0.0
@@ -11,13 +24,18 @@ var strength := 1.0
 var hair := 1.0
 var cloth := 1.0
 var sequence: Tween
+var guarding := false
+var airborne := 0.0:
+	set(height):
+		airborne = height
+		if pose >= 0: offset.y = -ANCHORS[pose].y-airborne/scale.y
 
 func _ready() -> void:
-	texture = preload("res://art/nysera_stances.png")
+	texture = IDLE
 	region_enabled = true
 	region_filter_clip_enabled = true
 	centered = false
-	scale = Vector2.ONE*0.325
+	scale = Vector2.ONE*0.303
 	material = ShaderMaterial.new()
 	material.shader = preload("res://art/stance.gdshader")
 	var config := ConfigFile.new()
@@ -34,13 +52,24 @@ static func intensity(config: ConfigFile, key: String) -> float:
 
 func set_pose(next: int, impulse := 0.0) -> void:
 	pose = next
+	texture = ACTIONS if pose >= Pose.COIL else IDLE
 	region_rect = REGIONS[pose]
-	offset = Vector2(-[235,275,225][pose],-987)
+	offset = -ANCHORS[pose]-Vector2(0,airborne/scale.y)
 	material.set_shader_parameter("center",CENTERS[pose])
 	if impulse != 0.0: speed = clampf(impulse,-820,820)
 
+func guard(enabled: bool) -> void:
+	if guarding == enabled: return
+	guarding = enabled
+	if not enabled and pose == Pose.GUARD: set_pose(Pose.READY,420.0)
+
+func finish() -> void:
+	airborne = 0.0
+	if not guarding: set_pose(Pose.READY,570.0)
+
 func act(action: String) -> void:
 	if sequence: sequence.kill()
+	airborne = 0.0
 	set_pose(Pose.READY)
 	if Astral.reduced_motion: return
 	sequence = create_tween()
@@ -49,22 +78,38 @@ func act(action: String) -> void:
 		sequence.tween_interval(0.82)
 	elif action == "Attack":
 		set_pose(Pose.GUARD,430.0)
-		sequence.tween_interval(0.48)
+		sequence.tween_interval(0.06)
+		sequence.tween_callback(set_pose.bind(Pose.COIL,640.0))
+		sequence.tween_interval(0.09)
+		sequence.tween_callback(set_pose.bind(Pose.LEAP,-690.0))
+		sequence.tween_method(func(t: float): airborne = -Combo.root_motion(t).y*233.0,0.15,0.45,0.30)
+		sequence.tween_callback(set_pose.bind(Pose.COIL,785.0))
+		sequence.tween_interval(Combo.RIGHT_HIT-0.50)
 		sequence.tween_callback(set_pose.bind(Pose.PUNCH,-790.0))
 		sequence.tween_interval(0.13)
-		sequence.tween_callback(set_pose.bind(Pose.READY,520.0))
+		sequence.tween_callback(set_pose.bind(Pose.GUARD,520.0))
 		sequence.tween_interval(0.08)
 		sequence.tween_callback(set_pose.bind(Pose.PUNCH,-810.0))
-		sequence.tween_interval(0.17)
+		sequence.tween_interval(0.13)
+		sequence.tween_callback(set_pose.bind(Pose.GUARD,580.0))
+		sequence.tween_method(func(t: float): airborne = sin(PI*t)*33.0,0.0,1.0,0.30)
+		sequence.tween_callback(set_pose.bind(Pose.COIL,680.0))
+		sequence.tween_interval(0.06)
 	else:
-		sequence.tween_interval(0.17)
-		sequence.tween_callback(set_pose.bind(Pose.PUNCH,-800.0))
-		sequence.tween_interval(0.2)
-	sequence.tween_callback(set_pose.bind(Pose.READY,700.0))
+		set_pose(Pose.COIL,650.0)
+		sequence.tween_interval(0.09)
+		sequence.tween_callback(set_pose.bind(Pose.LEAP,-640.0))
+		sequence.tween_method(func(t: float): airborne = sin(PI*t)*24.0,0.0,1.0,0.095)
+		sequence.tween_callback(set_pose.bind(Pose.UPPERCUT,-820.0))
+		sequence.tween_interval(0.15)
+		sequence.tween_callback(set_pose.bind(Pose.GUARD,600.0))
+		sequence.tween_interval(0.10)
+	sequence.tween_callback(finish)
 
 func _process(delta: float) -> void:
 	if Astral.reduced_motion:
 		if sequence: sequence.kill()
+		airborne = 0.0
 		if pose != Pose.READY: set_pose(Pose.READY)
 		speed = 0.0
 		bounce = 0.0

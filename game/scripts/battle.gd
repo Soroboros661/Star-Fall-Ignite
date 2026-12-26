@@ -38,6 +38,7 @@ func live_target() -> int:
 
 func sync_targets() -> void:
 	var target := live_target()
+	arena.select(str(enemies[target].name) if active and target >= 0 else "")
 	targets.visible = active and enemies.size() > 1
 	for i in range(enemies.size()):
 		var button := targets.get_child(i) as Button
@@ -59,6 +60,7 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 	size = Vector2(1280,720)
 	arena = Arena.new()
 	add_child(arena)
+	arena.enemy_selected.connect(choose_target)
 	combat_event.connect(arena.impact)
 	combat_event.connect(show_hit)
 	targets = HBoxContainer.new()
@@ -143,6 +145,7 @@ func living(group: Array[Dictionary]) -> int:
 func refresh(message: String) -> void:
 	sync_targets()
 	var danger := active and pulse_due()
+	if arena.drawings.has("Relay Guardian"): arena.drawings["Relay Guardian"].charged = danger
 	banner.text = ("RELAY  /  RED PULSE    •    Guard both heroes!" if danger else "BROKEN HORIZON    /    ROUND %02d" % round_number)
 	banner.modulate = Color("#ff9980") if danger else Color.WHITE
 	sync_health()

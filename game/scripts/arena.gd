@@ -1,33 +1,99 @@
 extends Control
-
 const Astral = preload("res://scripts/astral_ui.gd")
-const SHEET = preload("res://art/sentinels.png")
 const Stance = preload("res://scripts/stance.gd")
+const Actor = preload("res://scripts/battle_actor.gd")
+const Effect = preload("res://scripts/battle_effect.gd")
+const RELAY = preload("res://art/relay_sky.png")
+const PASS = preload("res://art/ember_sky.png")
+signal enemy_selected(index: int)
+var sky := TextureRect.new()
 var nysera: Stance
-# Trace the gutters between the sword, hunter's cloak and floating armor.
-const CUTS = [
-	[0,0, 280,0, 280,156, 228,216, 228,300, 238,390, 238,512, 0,512],
-	[280,0, 462,0, 474,220, 513,310, 513,512, 238,512, 238,390, 228,300, 228,216, 280,156],
-	[462,0, 768,0, 768,512, 513,512, 513,310, 474,220]
-]
 var fighters := {}
+var drawings := {}
 var captions := {}
 var positions := {}
-
+var shadows := {}
 var effects := {}
+var fallen := {}
+var opponents: Array[String] = []
+var target := ""
+var reticle := Node2D.new()
+var elapsed := 0.0
+var underlay := Node2D.new()
+var flares: Array[Vector3] = []
 
 func _ready() -> void:
-	var sky := TextureRect.new()
-	sky.texture = preload("res://art/ember_sky.png")
+	size = Vector2(1280,720)
+	sky.texture = PASS
 	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sky.size = Vector2(1280,720)
+	sky.size = size
+	sky.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(sky)
+	add_child(underlay)
+	underlay.draw.connect(draw_motes)
+	add_child(reticle)
+	reticle.draw.connect(draw_target)
+	var random := RandomNumberGenerator.new()
+	random.seed = 6229
+	for i in range(42):
+		flares.append(Vector3(random.randf_range(0,1280),random.randf_range(70,560),random.randf_range(0.0,TAU)))
+
+func _process(delta: float) -> void:
+	if not Astral.reduced_motion:
+		elapsed += delta
+		underlay.queue_redraw()
+		if reticle.visible: reticle.queue_redraw()
+	for id in drawings:
+		var t := clampf(drawings[id].airborne/60.0,0,1)
+		shadows[id].scale.x = 1-t*0.3
+		shadows[id].modulate.a = 1-t*0.5
+
+func draw_motes() -> void:
+	var tint := Color("#f88566") if sky.texture == RELAY else Color("#ffd88a")
+	for pt in flares:
+		var wave := 0.5+0.5*sin(elapsed*1.6+pt.z)
+		var height := fposmod(pt.y-elapsed*12,490.0)
+		var pos := Vector2(pt.x+sin(pt.z+elapsed*0.83)*21.0,height+62)
+		var alpha := clampf(sin(height/490*PI)*wave,0.0,1.0)
+		underlay.draw_circle(pos,4,Color(tint,alpha*0.27))
+		underlay.draw_circle(pos,1.9,Color(tint,alpha))
+
+func draw_target() -> void:
+	for i in range(3):
+		var extent := 91.0+i*5
+		var points := PackedVector2Array()
+		for j in range(65): points.append(Vector2.from_angle(j*TAU/64.0)*Vector2(extent,extent*0.17))
+		reticle.draw_polyline(points,Color(Astral.GOLD,0.8 if i == 1 else 0.34),1.7,true)
+	for i in range(2):
+		var rad := (elapsed*2.3+i*PI)
+		reticle.draw_circle(Vector2(cos(rad)*96,sin(rad)*16),4,Astral.GOLD)
+
+func select(id: String) -> void:
+	target = id
+	reticle.visible = id != ""
+	if reticle.visible: reticle.position = positions[id]
+
+func _gui_input(event: InputEvent) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION: return
+	if event is InputEventMouseButton and event.button_index != MOUSE_BUTTON_LEFT: return
+	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed:
+		for i in opponents.size():
+			var id := opponents[i]
+			if fallen.has(id): continue
+			var at: Vector2 = positions[id]
+			if Rect2(at-Vector2(99,290),Vector2(198,330)).has_point(event.position):
+				enemy_selected.emit(i)
+				accept_event()
+				return
 
 func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void:
 	var id: String = unit.name
 	var boss := bool(unit.get("guardian",false))
 	var at := Vector2(360-205*slot if ally else 905+204*slot,514-48*slot)
-	if boss: at = Vector2(933,500)
+	if boss:
+		at = Vector2(933,500)
+		sky.texture = RELAY
+	if not ally: opponents.append(id)
 	var body := Node2D.new()
 	add_child(body)
 	body.position = at
@@ -40,22 +106,16 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 	shadow.polygon = oval
 	shadow.color = Color(0.02,0.03,0.09,0.6)
 	body.add_child(shadow)
+	shadows[id] = shadow
 	if id == "Nysera":
 		nysera = Stance.new()
 		body.add_child(nysera)
+		drawings[id] = nysera
 	else:
-		var index := 2 if boss else (0 if ally else 1)
-		var sprite := Polygon2D.new()
-		sprite.texture = SHEET
-		var points := PackedVector2Array()
-		for i in range(0,CUTS[index].size(),2):
-			points.append(Vector2(CUTS[index][i],CUTS[index][i+1])*2)
-		sprite.polygon = points
-		sprite.uv = points
-		sprite.offset = Vector2(-[124,366,620][index]*2,-976)
-		sprite.scale = Vector2.ONE*(0.39 if boss else (0.265 if slot else 0.32))
-		if slot: sprite.modulate = Color("#9cd5ef")
-		body.add_child(sprite)
+		var actor := Actor.new()
+		body.add_child(actor)
+		actor.setup(id)
+		drawings[id] = actor
 	var label := Label.new()
 	label.position = at+Vector2(-98,5)
 	label.size.x = 196
@@ -63,54 +123,101 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 	label.add_theme_font_size_override("font_size",18)
 	label.add_theme_constant_override("outline_size",6)
 	label.add_theme_color_override("font_outline_color",Color("#101328"))
+	label.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(label)
 	captions[id] = label
 	bar.position = at+Vector2(-86,32)
 	bar.custom_minimum_size = Vector2(172,9)
+	bar.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bar)
-
 
 func sync(unit: Dictionary, selected: bool) -> void:
 	var id: String = unit.name
+	var guard: bool = unit.get("guard",false)
 	captions[id].text = ("◆ " if selected else "")+id+"  "+str(unit.hp)
-	captions[id].modulate = Color("#ffe39d") if selected else Color.WHITE
-	fighters[id].visible = unit.hp > 0
+	captions[id].modulate = Astral.MINT if guard else (Astral.GOLD if selected else Color.WHITE)
+	drawings[id].guard(guard)
+	if unit.hp <= 0 and not fallen.has(id):
+		fallen[id] = true
+		var body: Node2D = fighters[id]
+		if Astral.reduced_motion:
+			body.hide()
+		else:
+			var fall := body.create_tween()
+			fall.tween_interval(0.08)
+			fall.tween_property(drawings[id],"modulate:a",0.0,0.27)
+			fall.parallel().tween_property(shadows[id],"self_modulate:a",0.0,0.27)
+			fall.tween_callback(body.hide)
 
-func impact(_actor: String, action: String, target: String, damage: int) -> void:
-	if not fighters.has(target): return
-	if target == "Nysera" and damage > 0 and not Astral.reduced_motion: nysera.speed = 760.0
-	var guarded := action == "Guard"
-	var label := Astral.heading("GUARD" if guarded else "−%d" % damage)
+func show_number(value: String, at: Vector2, tint: Color) -> void:
+	var label := Astral.heading(value)
 	label.add_theme_constant_override("outline_size",7)
 	label.add_theme_color_override("font_outline_color",Color("#131b30"))
-	label.modulate = Color("#83fff6" if guarded else "#ffcf92")
-	label.position = positions[target]+Vector2(-32,-235 if action != "Left Jab" else -175)
+	label.add_theme_color_override("font_color",tint)
+	label.position = at
 	label.z_index = 3
+	label.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(label)
 	var fade := label.create_tween()
 	if Astral.reduced_motion:
 		fade.tween_interval(0.55)
 	else:
-		fade.tween_property(label,"position:y",label.position.y-62,0.47).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		var body: Node2D = fighters[target]
-		burst(body.position+Vector2(0,-140),label.modulate,guarded)
-		if effects.has(target) and effects[target].is_valid(): effects[target].kill()
-		var recoil := body.create_tween()
-		effects[target] = recoil
-		body.modulate = label.modulate
-		body.position = positions[target]+Vector2(0,-6) if guarded else positions[target]+Vector2(16 if positions[target].x > 640 else -16,0)
-		recoil.tween_property(body,"position",positions[target],0.2)
-		recoil.parallel().tween_property(body,"modulate",Color.WHITE,0.24)
+		fade.tween_property(label,"position:y",at.y-62,0.47).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	fade.tween_property(label,"modulate:a",0.0,0.18)
 	fade.tween_callback(label.queue_free)
 
-func contact(id: String, target: String) -> Vector2:
-	var direction := signf(positions[target].x-positions[id].x)
-	var reach := 104.0 if id == "Nysera" else 137.0
-	return positions[target]-Vector2(direction*reach,0)
+func effect(kind: Effect.Kind, at: Vector2, tint: Color, power := false) -> Effect:
+	var node := Effect.new()
+	add_child(node)
+	node.start(kind,at,tint,power)
+	return node
 
-func strike(id: String, action: String, target: String) -> void:
-	if id == "Nysera": nysera.act(action)
+func impact(actor: String, action: String, victim: String, damage: int) -> void:
+	if not fighters.has(victim): return
+	var guarded := action == "Guard"
+	var at: Vector2 = positions[victim]
+	var offset := Vector2(-32,-175 if action == "Left Jab" else -235)
+	if actor == "Nysera" and not guarded: offset.y -= 58.0
+	var tint := Astral.MINT if guarded else Astral.GOLD
+	show_number("GUARD" if guarded else "−%d" % damage,at+offset,tint)
+	if Astral.reduced_motion: return
+	if victim == "Nysera" and damage > 0: nysera.speed = 760.0
+	var body: Node2D = fighters[victim]
+	var power := action == "Skill"
+	var hit := Effect.Kind.CUT
+	if guarded: hit = Effect.Kind.BARRIER
+	elif action.ends_with("Jab") or action == "Red Pulse": hit = Effect.Kind.JAB
+	elif actor == "Nysera": hit = Effect.Kind.UPPERCUT
+	var shade := Color("#ff845f") if at.x < 640 else Color("#73e7ff")
+	if actor == "Nysera": shade = Color("#c9a7ff")
+	if guarded: shade = Astral.MINT
+	var flash := effect(hit,at+impact_offset(actor,action),shade,power)
+	if at.x < 640: flash.scale.x = -1
+	if effects.has(victim) and effects[victim].is_valid(): effects[victim].kill()
+	var recoil := body.create_tween()
+	effects[victim] = recoil
+	body.modulate = tint
+	var direction := 1 if at.x > 640 else -1
+	body.position = at if guarded else at+Vector2(direction*(22 if power else 14),0)
+	recoil.tween_property(body,"position",at,0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	recoil.parallel().tween_property(body,"modulate",Color.WHITE,0.22)
+
+func impact_offset(actor: String, action: String) -> Vector2:
+	if actor == "Nysera":
+		if action.ends_with("Jab"): return Vector2(-15,-227)
+		if action == "Skill": return Vector2(-21,-249)
+	if actor == "Hunter": return Vector2(10,-95)
+	if actor == "Scout": return Vector2(10,-83)
+	return Vector2(0,-139)
+
+func contact(id: String, enemy: String, action := "Attack") -> Vector2:
+	var direction := signf(positions[enemy].x-positions[id].x)
+	var reach := 104.0 if id == "Nysera" else 131.0
+	if id == "Nysera" and action == "Skill": reach = 62.0
+	return positions[enemy]-Vector2(direction*reach,0)
+
+func strike(id: String, action: String, enemy: String) -> void:
+	drawings[id].act(action)
 	if Astral.reduced_motion or action == "Guard": return
 	var body: Node2D = fighters[id]
 	if effects.has(id) and effects[id].is_valid(): effects[id].kill()
@@ -119,72 +226,40 @@ func strike(id: String, action: String, target: String) -> void:
 	var lunge := body.create_tween()
 	effects[id] = lunge
 	var jab := id == "Nysera" and action == "Attack"
-	var direction := signf(positions[target].x-origin.x)
+	var direction := signf(positions[enemy].x-origin.x)
 	body.z_index = 1
-	lunge.tween_property(body,"position",origin-Vector2(18*direction,4),0.1 if jab else 0.06)
-	lunge.tween_property(body,"position",contact(id,target),0.35 if jab else 0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	var prep := 0.15 if jab else 0.06
+	var sprint := 0.30 if jab else 0.17
+	lunge.tween_property(body,"position",origin-Vector2(18*direction,0),prep)
+	lunge.tween_property(body,"position",contact(id,enemy,action),sprint).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not jab:
+		if id != "Nysera":
+			var height := 47.0 if action == "Skill" else 24.0
+			lunge.parallel().tween_method(func(t: float): drawings[id].airborne = height*sin(PI*t),0.0,1.0,sprint)
 		lunge.tween_interval(0.04)
 		lunge.tween_property(body,"position",origin,0.19).set_trans(Tween.TRANS_SINE)
+		if id != "Nysera":
+			lunge.parallel().tween_method(func(t: float): drawings[id].airborne = 19*sin(PI*t),0.0,1.0,0.19)
 		lunge.tween_callback(body.set.bind("z_index",0))
 
-func follow_up(target: String) -> void:
+func follow_up(enemy: String) -> void:
 	if Astral.reduced_motion: return
 	var body: Node2D = fighters.Nysera
 	var next := body.create_tween()
 	effects.Nysera = next
-	next.tween_property(body,"position",contact("Nysera",target),0.16).set_trans(Tween.TRANS_SINE)
-	next.tween_interval(0.1)
-	next.tween_property(body,"position",positions.Nysera,0.32).set_trans(Tween.TRANS_SINE)
+	next.tween_property(body,"position",contact("Nysera",enemy),0.16).set_trans(Tween.TRANS_SINE)
+	next.tween_interval(0.12)
+	next.tween_property(body,"position",positions.Nysera,0.30).set_trans(Tween.TRANS_SINE)
 	next.tween_callback(body.set.bind("z_index",0))
 
 func pulse(id: String) -> void:
 	if Astral.reduced_motion: return
 	var origin: Vector2 = positions[id]+Vector2(0,-236)
-	for target in fighters:
-		if positions[target].x > 640 or not fighters[target].visible: continue
-		var beam := Line2D.new()
-		beam.default_color = Color("#ff795c")
-		beam.width = 8
-		beam.points = PackedVector2Array([origin,positions[target]+Vector2(0,-140)])
-		add_child(beam)
-		var fade := beam.create_tween()
-		fade.tween_property(beam,"width",1.0,0.25)
-		fade.tween_callback(beam.queue_free)
-
-func burst(at: Vector2, tint: Color, shield: bool) -> void:
-	var effect := Node2D.new()
-	effect.z_index = 2
-	effect.position = at
-	add_child(effect)
-	for i in range(12):
-		var angle := TAU*i/12
-		var line := Line2D.new()
-		line.width = 4.0
-		line.default_color = tint
-		var axis := Vector2.from_angle(angle)
-		if shield:
-			line.points = PackedVector2Array([axis*90,Vector2.from_angle(angle+TAU/12)*90])
-		else:
-			line.points = PackedVector2Array([axis*26,axis*(78 if i%2 else 114)])
-		effect.add_child(line)
-	effect.scale = Vector2.ONE*0.35
-	var tween := effect.create_tween()
-	tween.tween_property(effect,"scale",Vector2.ONE,0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(effect,"modulate:a",0.0,0.32)
-	tween.tween_callback(effect.queue_free)
+	for victim in fighters:
+		if positions[victim].x > 640 or fallen.has(victim): continue
+		var beam := effect(Effect.Kind.PULSE,origin,Color("#ff6244"))
+		beam.endpoint = positions[victim]+Vector2(0,-140)-origin
 
 func recover(id: String, amount: int) -> void:
-	var label := Astral.heading("+%d HP" % amount)
-	label.add_theme_color_override("font_color",Astral.MINT)
-	label.add_theme_constant_override("outline_size",6)
-	label.position = positions[id]+Vector2(-48,-248)
-	label.z_index = 3
-	add_child(label)
-	var tween := label.create_tween()
-	if not Astral.reduced_motion:
-		burst(positions[id]+Vector2(0,-125),Astral.MINT,true)
-		tween.tween_property(label,"position:y",label.position.y-48,0.5)
-	else:
-		tween.tween_interval(0.55)
-	tween.tween_callback(label.queue_free)
+	show_number("+%d HP" % amount,positions[id]+Vector2(-48,-248),Astral.MINT)
+	if not Astral.reduced_motion: effect(Effect.Kind.HEAL,positions[id]+Vector2(0,-125),Astral.MINT)

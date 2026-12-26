@@ -56,6 +56,7 @@ func finish_timed_tests() -> void:
 	test_stance_motion()
 	await test_timed_combo()
 	await test_target_switch()
+	await test_combat_art()
 	await test_patrol()
 	await test_chapter()
 	await test_field_and_flask()
@@ -485,11 +486,21 @@ func test_target_switch() -> void:
 	battle.begin(members,foes)
 	battle.targets.get_child(1).pressed.emit()
 	check(battle.selected == 1,"Select Scout via target menu")
+	battle.choose_target(0)
+	touch(Vector2(1109,299),true)
+	touch(Vector2(1109,299),false)
+	check(battle.selected == 1 and battle.arena.target == "Scout","Tap a combat sprite to aim at it")
 	var contacts: Array = []
 	battle.combat_event.connect(func(actor, _move, target, _amount):
 		if actor == "Nysera":
 			var location: Vector2 = battle.arena.fighters.Nysera.position
-			contacts.append(location.distance_to(battle.arena.contact(actor,target)) < 2.0))
+			contacts.append(location.distance_to(battle.arena.contact(actor,target)) < 2.0)
+			var stance = battle.arena.nysera
+			check(stance.pose == stance.Pose.PUNCH and is_zero_approx(stance.airborne),"Both jab frames land with feet on the floor")
+			# Measure the painted knuckles against the flash, including a retarget.
+			var fist := location+Vector2(288,-752)*float(stance.scale.x)
+			var spark: Vector2 = battle.arena.positions[target]+battle.arena.impact_offset(actor,_move)
+			check(fist.distance_to(spark)<6,"Jab flash follows knuckles"))
 	battle.take_turn("Attack")
 	battle.choose_target(0)
 	check(battle.selected == 1,"Cannot redirect an attack during windup")
@@ -614,3 +625,32 @@ func test_wardrobe_and_input() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
 	world.queue_free()
 	await process_frame
+
+func test_combat_art() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var previous: bool = astral.reduced_motion
+	astral.reduced_motion = false
+	var battle := Battle.new()
+	root.add_child(battle)
+	var allies: Array[Dictionary] = [{"name":"Traveler","hp":55,"max_hp":55,"attack":9},{"name":"Nysera","hp":45,"max_hp":45,"attack":12}]
+	var boss: Array[Dictionary] = [{"name":"Relay Guardian","hp":124,"max_hp":124,"attack":9,"guardian":true}]
+	battle.begin(allies,boss)
+	var stage := battle.arena
+	check(stage.sky.texture == stage.RELAY,"Boss uses the relay battlements")
+	var poses: Array = []
+	battle.combat_event.connect(func(actor,action,_target,_damage):
+		if action == "Skill":
+			poses.append(stage.nysera.pose if actor == "Nysera" else stage.drawings.Traveler.frame))
+	battle.take_turn("Skill")
+	check(stage.drawings.Traveler.frame == "windup","Sword attack has an anticipation frame")
+	await create_timer(0.54).timeout
+	await battle.take_turn("Skill")
+	check(poses == ["slash",stage.nysera.Pose.UPPERCUT],"Each skill lands on its own contact frame")
+	check(stage.drawings["Relay Guardian"].charged and battle.pulse_due(),"Pulse tell lasts for the full decision window")
+	await battle.take_turn("Guard")
+	check(stage.drawings.Traveler.frame == "block","Guard is held across party turns")
+	await battle.take_turn("Guard")
+	check(not stage.drawings["Relay Guardian"].charged and stage.drawings.Traveler.frame == "ready","Guard and telegraph clear after pulse")
+	check(stage.nysera.pose == stage.nysera.Pose.READY,"Nysera releases her guard after the enemy move")
+	battle.free()
+	astral.reduced_motion = previous

@@ -1,0 +1,67 @@
+extends Node2D
+## Short-lived drawn effects. Local (0,0) is the point of contact.
+enum Kind { CUT, UPPERCUT, JAB, BARRIER, HEAL, PULSE }
+var kind := Kind.CUT
+var hue := Color.WHITE
+var time := 0.0
+var endpoint := Vector2.ZERO
+var duration := 0.36
+var strong := false
+
+func start(style: Kind, at: Vector2, color: Color, power := false) -> void:
+	position = at
+	kind = style
+	hue = color
+	strong = power
+	z_index = 2
+	duration = 0.52 if kind == Kind.HEAL else (0.27 if kind == Kind.JAB else 0.38)
+
+func _process(delta: float) -> void:
+	time += delta/duration
+	if time >= 1.0:
+		queue_free()
+		return
+	queue_redraw()
+
+func _draw() -> void:
+	var ease := 1.0-pow(1.0-time,3)
+	var alpha := 1.0-smoothstep(0.12,1.0,time)
+	var accent := Color(hue,alpha)
+	var hot := Color(hue.lerp(Color.WHITE,0.74),alpha)
+	if kind == Kind.PULSE:
+		var finish := endpoint*minf(1.0,time*4)
+		var brightness := sin(time*PI)
+		draw_line(Vector2.ZERO,finish,Color(hue,0.24*alpha),24*brightness,true)
+		draw_line(Vector2.ZERO,finish,accent,11*brightness,true)
+		draw_line(Vector2.ZERO,finish,hot,4*brightness,true)
+		draw_circle(finish,23*brightness,Color(hot,alpha*0.42))
+		return
+	if kind == Kind.BARRIER or kind == Kind.HEAL:
+		for i in range(2):
+			var radius := 36+ease*63-i*10
+			draw_arc(Vector2.ZERO,radius,time,TAU+time,64,accent,4.0-i*2.0,true)
+		for i in range(6):
+			var pt := Vector2.from_angle(time+TAU*i/6.0)*(36+ease*63)
+			draw_circle(pt,6,hot)
+		if kind == Kind.HEAL:
+			draw_line(Vector2(-29,0),Vector2(29,0),hot,12,true)
+			draw_line(Vector2(0,-29),Vector2(0,29),hot,12,true)
+		return
+	if kind == Kind.CUT or kind == Kind.UPPERCUT:
+		var points := PackedVector2Array()
+		var radius := 205.0 if strong else 152.0
+		for i in range(40):
+			var angle := lerpf(-1.15+0.57*ease,0.52+0.67*ease,i/39.0)
+			if kind == Kind.UPPERCUT: angle = -angle
+			var point := Vector2(-radius,0)+Vector2.from_angle(angle)*radius
+			points.append(point.rotated(-0.65 if kind == Kind.CUT else 0.53))
+		draw_polyline(points,Color(hue,alpha*0.22),20 if strong else 13,true)
+		draw_polyline(points,accent,9 if strong else 5,true)
+		draw_polyline(points,hot,2.2,true)
+	draw_circle(Vector2.ZERO,33*(1-time),Color(hot,alpha*0.45))
+	for i in range(16 if strong else 10):
+		var direction := Vector2.from_angle(i*2.399)
+		var distance := 24.0+ease*(93.0 if strong else 66.0)*(1.0+0.32*cos(6.4*i))
+		var tip := direction*distance+Vector2(0,time*time*36)
+		var tail := tip-direction*(1.0-time)*(57 if i%2 else 34)
+		draw_line(tail,tip,accent if i%2 else hot,3.0 if strong else 2.0,true)
