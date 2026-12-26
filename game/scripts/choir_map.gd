@@ -230,7 +230,7 @@ func show_party() -> void:
 		var y := i*(35 if compact else 58)
 		var art := TextureRect.new()
 		art.position = Vector2(0,y)
-		art.texture = Astral.region(HeroView.ART[member.id],HeroView.FACES[member.id])
+		art.texture = HeroView.thumbnail(member.id)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.size = Vector2(32,32) if compact else Vector2(50,50)
 		art.mouse_filter = MOUSE_FILTER_IGNORE

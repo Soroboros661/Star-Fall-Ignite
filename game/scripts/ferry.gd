@@ -198,7 +198,7 @@ func draw_deck() -> void:
 	for i in crew.size():
 		var unit: Dictionary = crew[i]
 		var y := 121+i*49
-		art(left,Astral.region(Hero.ART[unit.id],Hero.FACES[unit.id]),Rect2(23,y,46,46))
+		art(left,Hero.thumbnail(unit.id),Rect2(23,y,46,46))
 		words(left,"%s   ·   Lv %d" % [unit.name,unit.level],Rect2(76,y,179,46),19,Company.tint(unit.id))
 		words(left,"%d / %d" % [unit.hp,unit.max_hp],Rect2(251,y,138,46),20,HINT if unit.hp>0 else ROSE,true)
 	if crew.is_empty():

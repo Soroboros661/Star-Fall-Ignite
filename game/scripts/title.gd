@@ -4,6 +4,7 @@ const Pad = preload("res://scripts/controller.gd")
 const PadSettings = preload("res://scripts/pad_settings.gd")
 var pad := Pad.new()
 var pad_options: PadSettings
+const Art = preload("res://scripts/illustration.gd")
 const World = preload("res://main.gd")
 const Progress = preload("res://scripts/progress.gd")
 const Records = preload("res://scripts/records.gd")
@@ -30,7 +31,9 @@ var new_motion := false
 func _ready() -> void:
 	add_child(score)
 	var settings := ConfigFile.new()
+	Art.cel = false
 	if settings.load(preferences) == OK:
+		Art.cel = settings.get_value("title","cel",false)==true
 		pad.restore(settings.get_value("controller","mapping",{}))
 		var index: Variant = settings.get_value("title","slot",0)
 		if index is int: slot = clampi(index,0,paths.size()-1)
@@ -168,6 +171,7 @@ func save_preferences() -> void:
 	config.set_value("controller","mapping",pad.mapping)
 	config.set_value("title","slot",slot)
 	config.set_value("title","reduced",new_motion)
+	config.set_value("title","cel",Art.cel)
 	if config.save(preferences) != OK: push_warning("Could not save title preferences")
 
 func practice() -> void:
@@ -190,6 +194,7 @@ func practice() -> void:
 	progress.state.recorder = true
 	world = World.new()
 	world.progress = progress
+	world.art_changed.connect(save_preferences)
 	world.title_requested.connect(return_to_title,CONNECT_ONE_SHOT)
 	menu.hide()
 	add_child(world)
@@ -218,6 +223,7 @@ func begin(index: int) -> void:
 	menu.hide()
 	world = World.new()
 	world.progress = progress
+	world.art_changed.connect(save_preferences)
 	world.title_requested.connect(return_to_title,CONNECT_ONE_SHOT)
 	add_child(world)
 
@@ -253,7 +259,7 @@ func show_settings() -> void:
 	shade.show()
 	panel = PanelContainer.new()
 	menu.add_child(panel)
-	panel.position = Vector2(282,87)
+	panel.position = Vector2(282,54)
 	panel.custom_minimum_size = Vector2(716,438)
 	var body := VBoxContainer.new()
 	panel.add_child(body)
@@ -282,6 +288,15 @@ func show_settings() -> void:
 			amount.text = "%d%%" % roundi(value*100)
 			score.apply_volume())
 		if key == "effects": slider.drag_ended.connect(func(_changed): Score.fx("select"))
+	var style := CheckButton.new()
+	style.name = "CelArt"
+	style.custom_minimum_size.y = 58
+	style.text = "Cel-shaded characters"
+	style.button_pressed = Art.cel
+	style.toggled.connect(func(on: bool):
+		Art.cel = on
+		save_preferences())
+	body.add_child(style)
 	var reduce := CheckButton.new()
 	reduce.custom_minimum_size.y = 66
 	reduce.text = "Reduced motion"
@@ -293,7 +308,7 @@ func show_settings() -> void:
 			selected.state.reduced_motion = on
 			selected.save_game())
 	body.add_child(reduce)
-	var help := Astral.label("Skip combat movement and menu animation. This setting follows the current save slot.",20)
+	var help := Astral.label("Pause facial motion and skip combat and menu animations for this save. Change the art anytime at Camp.",20)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(help)
 	var keys := Astral.action(body,"Controller    /    Test and remap",show_pad,480,59)

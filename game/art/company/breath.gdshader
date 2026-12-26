@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://art/face.gdshaderinc"
 
 uniform vec4 chest : source_color = vec4(0.);
 uniform vec4 leggings : source_color = vec4(0.);
@@ -24,7 +25,11 @@ void fragment() {
 	float cloak = smoothstep(0.52,0.65,p.y)*(1.0-smoothstep(0.80,0.99,p.y));
 	p.x -= lift*0.34*high + sway*outer*high + drift*cloak*outer;
 	p.y -= lift*high + bounce*body;
-	vec4 color = texture(TEXTURE,bounds.xy+p*scale);
+	vec2 uv = bounds.xy+p*scale;
+	vec2 unit = TEXTURE_PIXEL_SIZE;
+#define FACE_SOURCE TEXTURE
+#include "res://art/apply_face.gdshaderinc"
+	vec4 color = face_color;
 	vec4 fabric = mix(chest,leggings,smoothstep(0.416,0.48,p.y));
 	fabric = mix(fabric,feet,smoothstep(0.70,0.755,p.y));
 	float value = dot(color.rgb,vec3(0.24,0.63,0.13));

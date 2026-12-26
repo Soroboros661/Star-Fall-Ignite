@@ -8,6 +8,10 @@ const BACKDROPS := [
 	preload("res://art/fields/emberfall.png"),
 	preload("res://art/fields/hearth.png")
 ]
+const Art = preload("res://scripts/illustration.gd")
+const ExpressionTrack = preload("res://scripts/expression.gd")
+var locals := {}
+var voices := {}
 const RESIDENTS = preload("res://art/fields/residents.png")
 const NYSERA = preload("res://art/nysera/0_neutral_full.png")
 const ENEMIES = preload("res://art/sentinels.png")
@@ -132,6 +136,24 @@ func character(at: String, texture: Texture2D, rect: Rect2, height: float) -> Sp
 	shade.basis = actor.basis.inverse()*Basis(Vector3.RIGHT,-PI/2)
 	return actor
 
+func refresh_art() -> void:
+	for id in locals:
+		var actor: Sprite3D = locals[id]
+		actor.texture = Art.picture(id,NYSERA if id=="nysera" else RESIDENTS)
+		if id!="nysera":
+			actor.region_rect = Art.RESIDENTS[id] if Art.cel else (Rect2(737,0,517,1254) if id=="mira" else Rect2(0,0,502,1254))
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://art/field_actor.gdshader")
+		mat.set_shader_parameter("painting",actor.texture)
+		mat.set_shader_parameter("unit",Vector2.ONE/actor.texture.get_size())
+		mat.render_priority = 2
+		actor.material_override = mat
+		voices[id] = ExpressionTrack.new()
+		voices[id].attach(mat,id,Art.landmarks(id))
+
+func speak(id: String, text: String) -> void:
+	if voices.has(id): voices[id].speak(text)
+
 func set_zone(next: Zone) -> void:
 	zone = next
 	meters = SCALE[zone]
@@ -147,19 +169,25 @@ func set_zone(next: Zone) -> void:
 	for child in actors.get_children():
 		child.hide()
 		child.queue_free()
+	locals.clear()
+	voices.clear()
 	nysera = null
 	guardian = null
 	garden.visible = zone == Zone.VILLAGE
 	if zone != Zone.HOME:
 		nysera = character("companion" if zone == Zone.VILLAGE else "stranger",NYSERA,Rect2(0,0,1024,1536),1.52)
+		locals.nysera = nysera
 	if zone == Zone.VILLAGE:
-		character("courier",RESIDENTS,Rect2(0,0,502,1254),1.52)
-		character("market",RESIDENTS,Rect2(737,0,517,1254),1.49)
+		locals.courier = character("courier",RESIDENTS,Rect2(0,0,502,1254),1.52)
+		locals.mira = character("market",RESIDENTS,Rect2(737,0,517,1254),1.49)
 		guardian = character("gate",ENEMIES,Rect2(1026,0,510,936),1.84)
 		guardian.offset.y = 560
+	refresh_art()
 	follow(ground(SPAWN[zone]))
 
 func _process(delta: float) -> void:
+	for id in voices:
+		if locals[id].visible: voices[id].advance(delta)
 	if guardian and guardian.visible:
 		age += delta
 		guardian.offset.y = 560 if Astral.reduced_motion else 560+sin(age*2.4)*22.0

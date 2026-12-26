@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://art/face.gdshaderinc"
 
 // The front of each modeled plate samples its own patch of the painted
 // costume. At grazing angles the leather, hair and metal wrap around in 3D.
@@ -31,7 +32,11 @@ void fragment() {
 	if (strength>0.0) {
 		vec2 p = sample_at.xy;
 		vec2 local = clamp(p,vec2(0.0),vec2(1.0));
-		vec4 texel = texture(painting,(region.xy+local*region.zw)/vec2(1024.0,1536.0));
+		vec2 unit = 1.0/vec2(1024.,1536.);
+		vec2 uv = (region.xy+local*region.zw)*unit;
+#define FACE_SOURCE painting
+#include "res://art/apply_face.gdshaderinc"
+		vec4 texel = face_color;
 		vec3 paint = OUTPUT_IS_SRGB ? texel.rgb : pow(max(vec3(0.0),texel.rgb),vec3(1.0/2.2));
 		float edge = 1.0-smoothstep(0.40,0.51,max(abs(p.x-0.5),abs(p.y-0.5)));
 		float front = smoothstep(0.05,0.73,sample_at.z);

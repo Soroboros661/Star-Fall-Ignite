@@ -1,4 +1,6 @@
 extends Control
+const Art = preload("res://scripts/illustration.gd")
+var performance := preload("res://scripts/expression.gd").new()
 const Combo = preload("res://scripts/nysera_combo.gd")
 var combo_offset := Vector2.ZERO
 var combo_acceleration := 0.0
@@ -144,6 +146,14 @@ func refresh_mode() -> void:
 		if requested == null: requested = production_texture(outfit_index, "neutral")
 		if requested == null: requested = production_texture(0, expression)
 		if requested == null: requested = production_texture(0, "neutral")
+		var points := Art.landmarks("nysera")
+		if outfit_index==1:
+			if Art.cel:
+				if not crop_cache.has("travel"): crop_cache.travel = Astral.region(requested,Rect2(0,0,1024,860))
+				requested = crop_cache.travel
+			else: points = Art.TRAVEL_FACE
+		if raster.texture!=framed_texture(requested) or not performance.material:
+			performance.attach(raster_motion,"nysera",points)
 		raster.texture = framed_texture(requested)
 		raster.visible = requested != null
 		use_raster = raster.visible
@@ -219,6 +229,7 @@ func set_dialogue_crop(enabled: bool) -> void:
 	refresh_mode()
 
 func production_texture(outfit: int, mood: String) -> Texture2D:
+	if Art.cel: return load("res://art/cel/nysera.png") as Texture2D
 	var key := "%d_%s" % [outfit, mood]
 	if production_variants.has(key): return production_variants[key] as Texture2D
 	var path := RASTER_PATH if key == "0_neutral" else PRODUCTION_DIR + key + ".png"
@@ -231,6 +242,7 @@ func production_texture(outfit: int, mood: String) -> Texture2D:
 
 func _process(delta: float) -> void:
 	if parts.size() < 4 or not is_visible_in_tree(): return
+	performance.advance(delta)
 	if Astral.reduced_motion:
 		clear_combat_motion()
 		for part in parts: part.rotation = 0.0; part.scale = Vector2.ONE

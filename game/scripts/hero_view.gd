@@ -1,6 +1,9 @@
 extends Control
 ## Full-height portrait with the feet fixed at the bottom of the stage. The
 ## original Nysera illustration is sampled intact, at its native aspect ratio.
+const Art = preload("res://scripts/illustration.gd")
+const ExpressionTrack = preload("res://scripts/expression.gd")
+var performance := ExpressionTrack.new()
 const Astral = preload("res://scripts/astral_ui.gd")
 const Stance = preload("res://scripts/stance.gd")
 const Company = preload("res://scripts/company.gd")
@@ -85,24 +88,35 @@ func _ready() -> void:
 		motion = Vector3(Stance.intensity(cfg,"hair"),Stance.intensity(cfg,"torso"),Stance.intensity(cfg,"cloth"))
 	resized.connect(place)
 
+static func thumbnail(hero: String) -> AtlasTexture:
+	var region: Rect2 = FACES[hero]
+	if Art.cel:
+		var points: Array = Art.INK[hero]
+		region = Rect2(Vector2((points[0]+points[2])/2.-154,maxf(0.,points[1]-162)),Vector2(313,313))
+	return Astral.region(Art.picture(hero,ART[hero]),region)
+
 func show_hero(hero: String, worn := {}) -> void:
 	id = hero
 	gear = worn.duplicate()
 	look = Relic.look(worn)
 	var resident := TOWNSFOLK.has(hero)
-	figure.texture = RESIDENTS if resident else (ART[id] if look < 0 else Relic.LOOKS[id])
+	figure.texture = Art.picture(hero,RESIDENTS if resident else (ART[id] if look < 0 else Relic.LOOKS[id]),look)
+	performance.attach(figure.material,id,Art.landmarks(id,look),Company.TEMPO.get(id,1.0))
 	figure.region_enabled = resident or look >= 0
 	figure.region_filter_clip_enabled = true
 	var bounds := Vector4(0,0,1,1)
 	var center: Vector2 = CENTERS[id][look+1] if CENTERS.has(id) else Vector2(0.52,0.27)
 	if resident:
-		figure.region_rect = TOWNSFOLK[id]
+		figure.region_rect = Art.RESIDENTS[id] if Art.cel else TOWNSFOLK[id]
 		bounds = Vector4(figure.region_rect.position.x/1254.,0,figure.region_rect.end.x/1254.,1)
 		center = Vector2(0.649,0.262) if id=="mira" else Vector2(0.592,0.26)
+		if Art.cel: center = Vector2(0.58,0.233) if id=="mira" else Vector2(0.651,0.234)
 	elif look >= 0:
 		var cuts := [0,512,1024,1536]
 		figure.region_rect = Rect2(cuts[look],0,cuts[look+1]-cuts[look],1024)
 		bounds = Vector4(cuts[look]/1536.,0,cuts[look+1]/1536.,1)
+	if not resident and Art.use_ink(id,look):
+		center = Art.SIGNATURE[id][1]/figure.texture.get_size() if look<0 else Art.COSTUMES[id][look][1]/Vector2(512,1024)
 	figure.material.set_shader_parameter("lobes",Vector3(0.106,0.141,0.065) if look>=0 else Vector3(0.078,0.109,0.065))
 	if resident: figure.material.set_shader_parameter("lobes",Vector3(0.09,0.128,0.063))
 	figure.material.set_shader_parameter("bounds",bounds)
@@ -123,6 +137,8 @@ func place() -> void:
 	var source := figure.region_rect.size if figure.region_enabled else figure.texture.get_size()
 	factor = minf(size.x/source.x,(size.y-10)/source.y)
 	var sole: float = SOLES[id][look+1] if SOLES.has(id) else source.y
+	if Art.use_ink(id,look) and Art.SIGNATURE.has(id):
+		sole = Art.SIGNATURE[id][0] if look<0 else Art.COSTUMES[id][look][0]
 	if shared_stage:
 		# Account for different headroom and heel padding in signature and
 		# costume art. Keep the tallest horns inside the dialogue viewport.
@@ -163,11 +179,13 @@ func place() -> void:
 			piece.set_meta("anchor",piece.position)
 			palms.append(piece)
 
-func speak() -> void:
+func speak(text := "") -> void:
+	performance.speak(text)
 	if not Astral.reduced_motion: impulse = 0.23
 
 func _process(delta: float) -> void:
 	if id == "" or not is_visible_in_tree(): return
+	performance.advance(delta)
 	if Astral.reduced_motion:
 		elapsed = 0.0
 		bounce = 0.0

@@ -298,7 +298,8 @@ func paint_line() -> void:
 		if Astral.reduced_motion: view.modulate = tint
 		else:
 			view.create_tween().tween_property(view,"modulate",tint,0.18)
-			if i==actor: view.speak()
+			view.performance.stop()
+			if i==actor and id!="": view.speak(turns[page][1])
 	speaker.text = Company.HEROES[id].name if id!="" else ("On the terrace" if episode==-2 else "By the fire")
 	speaker.add_theme_color_override("font_color",Company.tint(id) if id!="" else Astral.GOLD)
 	line.text = turns[page][1]
@@ -322,6 +323,7 @@ func paint_line() -> void:
 
 func advance() -> void:
 	if mode!="lines": return
+	for view in portraits: view.performance.stop()
 	if line.visible_ratio<0.999:
 		if reveal: reveal.kill()
 		line.visible_ratio = 1

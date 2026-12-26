@@ -6,6 +6,8 @@ const Progress = preload("res://scripts/progress.gd")
 const HeroView = preload("res://scripts/hero_view.gd")
 const Lineup = preload("res://scripts/lineup.gd")
 const CAMP = preload("res://art/company/camp.png")
+signal art_changed
+var art_button: Button
 signal gear_requested(hero: String)
 signal talk_requested(hero: String)
 signal passage
@@ -70,7 +72,7 @@ func begin(progress: Progress, first := "", expedition := false) -> void:
 		var face := TextureRect.new()
 		choice.add_child(face)
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		face.texture = Astral.region(HeroView.ART[id],HeroView.FACES[id])
+		face.texture = HeroView.thumbnail(id)
 		face.size = Vector2(88,88)
 		face.position = Vector2(2,1)
 		face.mouse_filter = MOUSE_FILTER_IGNORE
@@ -128,8 +130,16 @@ func begin(progress: Progress, first := "", expedition := false) -> void:
 		button(bar,"Spar",spar.emit,Vector2(512,0),124,52)
 	if data.state.commission and not expedition:
 		button(bar,"Dungeon",descent.emit,Vector2(374 if data.temporary else 479,0),133 if data.temporary else 156,52,Astral.GOLD)
+	art_button = button(self,"Art · "+HeroView.Art.title(),change_art,Vector2(523,22),141,54)
 	select(first if Company.HEROES.has(first) else Company.active(data.state)[0])
 	faces[selected].grab_focus()
+
+func change_art() -> void:
+	HeroView.Art.cel = not HeroView.Art.cel
+	art_button.text = "Art · "+HeroView.Art.title()
+	for id in faces: faces[id].get_child(0).texture = HeroView.thumbnail(id)
+	portrait.show_hero(selected,portrait.gear)
+	art_changed.emit()
 
 func select(id: String) -> void:
 	if id == selected: return

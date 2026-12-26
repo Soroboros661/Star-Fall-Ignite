@@ -1,5 +1,6 @@
 extends Node3D
 signal title_requested
+signal art_changed
 const Pad = preload("res://scripts/controller.gd")
 const Score = preload("res://scripts/score.gd")
 
@@ -248,7 +249,6 @@ func use_point(id: String) -> void:
 		"courier":
 			courier.show()
 			if courier.id=="": courier.show_hero("courier")
-			courier.speak()
 			if Chapter.report(progress):
 				Score.fx("award")
 				status.text = "Chapter I complete. Find the missing villagers aboard the Night Ferry at Camp. +50 XP, +30 credits, Royal Starblade."
@@ -261,6 +261,8 @@ func use_point(id: String) -> void:
 				progress.state.commission = true
 				progress.save_game()
 				status.text = "Courier: Someone cut your engines. Liora’s at Camp. The Hollow Choir is open. Guard when the relay goes red."
+			courier.speak(status.text)
+			field.speak("courier",status.text)
 		"gate": start_encounter(false,true)
 		"cottage":
 			if progress.state.farm_owned: enter_home()
@@ -276,6 +278,8 @@ func use_point(id: String) -> void:
 				portrait.show()
 				Astral.reveal(portrait)
 				status.text = "Nysera: Those hunters are after me. Please, draw their fire. I’ll take the scout."
+				portrait.performance.speak(status.text)
+				field.speak("nysera",status.text)
 		"beacon":
 			activated = true
 			Score.fx("award")
@@ -303,12 +307,20 @@ func enter_home() -> void:
 	place(Map.SPAWN[Map.Zone.HOME])
 	status.text = "Rest at the bed or brew a flask at the hearth with two Sungrain."
 
+func update_art() -> void:
+	art_changed.emit()
+	portrait.refresh_mode()
+	if courier.id!="": courier.show_hero("courier")
+	field.refresh_art()
+	visual.refresh_art()
+
 func open_camp(first := "", from_map := false) -> void:
 	if blocked() and not from_map: return
 	if from_map: dungeon.hide()
 	camp = Camp.new()
 	ui_root.add_child(camp)
 	camp.closed.connect(close_camp)
+	camp.art_changed.connect(update_art)
 	camp.gear_requested.connect(open_pack)
 	camp.spar.connect(spar)
 	camp.talk_requested.connect(open_story)

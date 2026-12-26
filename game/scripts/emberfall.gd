@@ -131,7 +131,7 @@ func refresh(message: String) -> void:
 		var who := "nysera" if page==Page.COMPANION else "mira"
 		var worn := Progress.Armory.loadout(s,who) if who=="nysera" else {}
 		if who!=speaker.id or worn!=speaker.gear: speaker.show_hero(who,worn)
-		speaker.speak()
+		speaker.speak(message)
 	buy.text = "Buy one seed     •     %d credits" % spec.buy
 	buy.disabled = s.credits < spec.buy
 	sale.text = "Sell one %s     •     +%d credits" % [item_name,spec.sell]

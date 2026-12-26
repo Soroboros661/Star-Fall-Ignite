@@ -1,4 +1,5 @@
 extends RefCounted
+const Art = preload("res://scripts/illustration.gd")
 const Astral = preload("res://scripts/astral_ui.gd")
 const Gear = preload("res://scripts/armory.gd")
 const BLADES = preload("res://art/company/weapons.png")
@@ -36,6 +37,7 @@ const GRIPS := {
 
 static func palm(id: String, outfit: int, main: bool) -> Vector2:
 	var pair: Vector4 = GRIPS[id][outfit+1]
+	if Art.use_ink(id,outfit): pair = Art.SIGNATURE[id][2] if outfit<0 else Art.COSTUMES[id][outfit][2]
 	return Vector2(pair.x,pair.y) if main else Vector2(pair.z,pair.w)
 
 static func cell(sheet: Texture2D, i: int) -> AtlasTexture:

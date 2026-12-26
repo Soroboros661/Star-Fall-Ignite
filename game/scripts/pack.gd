@@ -96,7 +96,7 @@ func begin(p: Progress, id := "") -> void:
 		tab.size = Vector2(step-5,51)
 		if step<90:
 			tab.text = ""
-			tab.icon = Astral.region(HeroView.ART[key],HeroView.FACES[key])
+			tab.icon = HeroView.thumbnail(key)
 			tab.expand_icon = true
 			tab.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			tab.tooltip_text = Company.HEROES[key].name

@@ -1,4 +1,6 @@
 extends Node3D
+var face: MeshInstance3D
+var performance := preload("res://scripts/expression.gd").new()
 const Spring = preload("res://scripts/secondary_motion.gd")
 var torso: MeshInstance3D
 var weapon: MeshInstance3D
@@ -40,7 +42,8 @@ func _ready() -> void:
 	torso = Model.part(upper,"armor",Color("#ede3ce"))
 	var head := pivot(upper,Vector3(0,0.401,0.016))
 	head.scale = Vector3(0.72,0.74,0.75)
-	Model.part(head,"face")
+	face = Model.part(head,"face")
+	performance.attach(face.material_override,"traveler",Model.Art.landmarks("traveler"))
 	hair = Spring.new()
 	head.add_child(hair)
 	Model.part(hair,"hair")
@@ -82,6 +85,16 @@ func _ready() -> void:
 	slots.weapon = [weapon,other_glove]
 	equip(0)
 	animate_motion(Vector3.ZERO,0.0)
+
+func refresh_art() -> void:
+	var texture := Model.Art.picture("traveler",Model.PAINTED)
+	for mesh in find_children("*","MeshInstance3D",true,false):
+		var mat := mesh.material_override as ShaderMaterial
+		if mat and mat.shader==Model.shader: mat.set_shader_parameter("painting",texture)
+	performance.attach(face.material_override,"traveler",Model.Art.landmarks("traveler"))
+
+func _process(delta: float) -> void:
+	if is_visible_in_tree(): performance.advance(delta)
 
 func equip(index: int) -> void:
 	torso.material_override.set_shader_parameter("dye",Color("#ede3ce"))

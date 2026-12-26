@@ -1,6 +1,8 @@
 extends RefCounted
 ## A single indexed mesh per rigid bone. Profiles use meters in local bone space.
 ## Cache geometry across the field and the Wardrobe, but keep dye uniforms local.
+const Art = preload("res://scripts/illustration.gd")
+const PAINTED = preload("res://art/company/traveler.png")
 const FABRIC := Color.WHITE
 const LINING := Color(0.68,0.68,0.76,1)
 const GOLD := Color("#e2a55100")
@@ -44,7 +46,7 @@ static func part(parent: Node3D, kind: String, tint := Color.WHITE, side := 1) -
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("dye",tint)
-	mat.set_shader_parameter("painting",preload("res://art/company/traveler.png"))
+	mat.set_shader_parameter("painting",Art.picture("traveler",PAINTED))
 	if PAINT.has(kind):
 		var source: Array = PAINT[kind]
 		for i in 4: mat.set_shader_parameter(["window","region","strength","film"][i],source[i])
