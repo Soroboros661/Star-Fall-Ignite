@@ -43,6 +43,7 @@ func _ready() -> void:
 	rng.seed = 9202
 	for i in range(64):
 		motes.append(Vector3(rng.randf_range(0,1600),rng.randf_range(80,965),rng.randf_range(0.0,TAU)))
+	compass.focus_mode = FOCUS_NONE
 	compass.position = Vector2(24,22)
 	compass.size = Vector2(476,92)
 	compass.add_theme_stylebox_override("normal",Astral.frame(Astral.INK,Astral.LINE))
@@ -69,12 +70,14 @@ func _ready() -> void:
 	for pair in [["Pack",bag],["Wardrobe",dress],["Journal",options]]:
 		var b := Button.new()
 		b.text = pair[0]
+		b.focus_mode = FOCUS_NONE
 		b.custom_minimum_size = Vector2(118,64)
 		b.add_theme_stylebox_override("normal",Astral.frame(Astral.INK,Astral.LINE))
 		b.pressed.connect(pair[1].emit)
 		menu.add_child(b)
 		Astral.wire_button(b)
 	Astral.stagger(menu)
+	use.focus_mode = FOCUS_NONE
 	use.position = Vector2(1008,593)
 	use.size = Vector2(242,90)
 	use.add_theme_font_size_override("font_size",24)
@@ -135,6 +138,15 @@ func _gui_input(event: InputEvent) -> void:
 			stick = ((event.position-CENTER)/RADIUS).limit_length()
 			accept_event()
 
+func pin_at(id: String) -> Vector2:
+	var feet := field.screen(Map.POINTS[id])
+	var at := feet-Vector2(0,HEIGHTS.get(id,47)*field.ratio)
+	if id == goal:
+		if not Rect2(40,170,1200,390).has_point(at):
+			at = at.clamp(Vector2(64,174),Vector2(1216,532))
+		at.y += 4*sin(elapsed*3)
+	return at
+
 func target_at(pos: Vector2) -> String:
 	var best := ""
 	var score := INF
@@ -143,6 +155,10 @@ func target_at(pos: Vector2) -> String:
 		var top := feet-Vector2(0,HEIGHTS.get(id,47)*field.ratio)
 		var nearest := Geometry2D.get_closest_point_to_segment(pos,feet,top)
 		var distance := pos.distance_to(nearest)
+		# A clamped objective sits at the screen edge, away from its world point.
+		if id == goal or Rect2(40,170,1200,390).has_point(top):
+			var pin := pin_at(id)
+			distance = minf(distance,pos.distance_to(Geometry2D.get_closest_point_to_segment(pos,pin,pin-Vector2(0,35))))
 		if distance < 55 and distance < score:
 			best = id
 			score = distance
@@ -184,15 +200,14 @@ func _draw() -> void:
 
 func draw_pin(id: String) -> void:
 	var feet := field.screen(Map.POINTS[id])
-	var at := feet-Vector2(0,HEIGHTS.get(id,47)*field.ratio)
+	var raw := feet-Vector2(0,HEIGHTS.get(id,47)*field.ratio)
 	var main := id == goal
-	if not Rect2(40,170,1200,390).has_point(at):
+	var at := pin_at(id)
+	if not Rect2(40,170,1200,390).has_point(raw):
 		if not main: return
-		var dir := (at-Map.VIEW*0.5).normalized()
-		at = at.clamp(Vector2(64,174),Vector2(1216,532))
+		var dir := (raw-Map.VIEW*0.5).normalized()
 		var tip := at+dir*24
 		draw_colored_polygon(PackedVector2Array([tip+dir*10,tip+dir.orthogonal()*8,tip-dir.orthogonal()*8]),Astral.GOLD)
-	if main: at.y += 4*sin(elapsed*3)
 	if id == "beacon":
 		draw_circle(feet,32,Color("#5acdee46"))
 		draw_line(feet,at,Color("#80e9ff80"),9)

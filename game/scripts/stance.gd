@@ -8,6 +8,7 @@ var elapsed := 0.0
 var bounce := 0.0
 var speed := 0.0
 var strength := 1.0
+var hair := 1.0
 var cloth := 1.0
 var sequence: Tween
 
@@ -22,10 +23,11 @@ func _ready() -> void:
 	var config := ConfigFile.new()
 	if config.load("user://nysera_motion.cfg") == OK:
 		strength = intensity(config,"torso")
+		hair = intensity(config,"hair")
 		cloth = intensity(config,"cloth")
 	set_pose(Pose.READY)
 
-func intensity(config: ConfigFile, key: String) -> float:
+static func intensity(config: ConfigFile, key: String) -> float:
 	var value: Variant = config.get_value("motion",key,1.0)
 	if (value is int or value is float) and is_finite(value): return clampf(value,0,1)
 	return 1.0
@@ -77,4 +79,5 @@ func _process(delta: float) -> void:
 			remaining -= dt
 	material.set_shader_parameter("bounce",strength*(bounce+4.0*sin(4.2*elapsed)))
 	material.set_shader_parameter("breath",8.0*sin(3.0*elapsed))
+	material.set_shader_parameter("hair",hair*5.0*sin(3.1*elapsed))
 	material.set_shader_parameter("drift",6.0*cloth*sin(2.3*elapsed))

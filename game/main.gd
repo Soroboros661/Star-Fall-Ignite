@@ -26,6 +26,7 @@ var inventory_text: Label
 var village_panel: PanelContainer
 var inspection: PanelContainer
 var journal: PanelContainer
+var shade := ColorRect.new()
 var battle: Control
 var activated := false
 var rescued := false
@@ -75,6 +76,11 @@ func _ready() -> void:
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(portrait)
 	portrait.hide()
+	apply_motion_settings()
+	shade.color = Color("#040b1aab")
+	ui_root.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.hide()
 	progress.load_game()
 	activated = progress.state.beacon
 	rescued = progress.state.rescued
@@ -308,12 +314,19 @@ func open_journal() -> void:
 	close.grab_focus()
 	Astral.reveal(journal)
 
+func apply_motion_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(Inspection.MOTION_CONFIG) != OK: return
+	portrait.hair_motion = preload("res://scripts/stance.gd").intensity(config,"hair")
+	portrait.body_motion = preload("res://scripts/stance.gd").intensity(config,"torso")
+	portrait.clothing_motion = preload("res://scripts/stance.gd").intensity(config,"cloth")
+
 func open_inspection() -> void:
 	if blocked(): return
 	inspection = Inspection.new()
 	ui_root.add_child(inspection)
-	inspection.position = Vector2(250,120)
 	inspection.begin(progress,visual)
+	inspection.tree_exited.connect(apply_motion_settings,CONNECT_ONE_SHOT)
 	Astral.reveal(inspection)
 
 func open_homestead(page := Emberfall.Page.GARDEN) -> void:
@@ -389,15 +402,31 @@ func equip_item(id: String) -> void:
 func change_outfit():
 	outfit = (outfit + 1) % 2
 	visual.equip(outfit)
+	visual.apply_cosmetics(progress.state.wardrobe,progress.state.dyes,progress.DYES)
+
+func dismiss() -> bool:
+	for panel in [journal,inventory_panel,inspection,village_panel]:
+		if is_instance_valid(panel):
+			panel.queue_free()
+			return true
+	if walking:
+		stop_walk()
+		return true
+	if is_instance_valid(battle):
+		# Back must never discard an active fight or bypass the result screen.
+		if not battle.active: battle.actions.get_child(-1).pressed.emit()
+		return true
+	return false
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_inside_tree():
+		if not dismiss(): get_tree().quit()
 
 func _unhandled_input(event):
 	if event.is_action_pressed("ui_cancel"):
-		for panel in [journal,inventory_panel,inspection,village_panel]:
-			if is_instance_valid(panel):
-				panel.queue_free()
-				get_viewport().set_input_as_handled()
-				return
-		stop_walk()
+		if not dismiss(): open_journal()
+		get_viewport().set_input_as_handled()
+		return
 	if blocked(): return
 	if event.is_action_pressed("ui_accept") and event is InputEventKey and event.keycode == KEY_ENTER:
 		interaction()
@@ -408,8 +437,13 @@ func _unhandled_input(event):
 			KEY_C: open_inspection()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
 		change_outfit()
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_X:
-		change_outfit()
+	if event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_BUTTON_X: change_outfit()
+			JOY_BUTTON_Y: toggle_inventory()
+			JOY_BUTTON_START: open_journal()
+			JOY_BUTTON_LEFT_SHOULDER: open_inspection()
+			JOY_BUTTON_RIGHT_SHOULDER: follow_goal()
 
 func start_encounter(patrol: bool, boss := false) -> void:
 	portrait.hide()
@@ -463,6 +497,7 @@ func encounter_result(victory: bool, patrol: bool, boss := false) -> void:
 
 func _physics_process(delta: float) -> void:
 	hud.visible = not blocked()
+	shade.visible = not hud.visible and not is_instance_valid(battle)
 	if not hud.visible:
 		stop_walk()
 		hero.velocity = Vector3.ZERO

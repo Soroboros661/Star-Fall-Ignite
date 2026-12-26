@@ -142,3 +142,5 @@ func apply_cosmetics(variants: Dictionary, dyes: Dictionary, palette: Array) -> 
 			if dyes.has(slot):
 				var index := clampi(int(dyes[slot]),0,palette.size()-1)
 				mesh.material_override.set_shader_parameter("dye",Color(palette[index]))
+			elif mesh != torso:
+				mesh.material_override.set_shader_parameter("dye",mesh.get_meta("base_dye"))

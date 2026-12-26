@@ -31,6 +31,7 @@ static func part(parent: Node3D, kind: String, tint := Color.WHITE, side := 1) -
 		cache[key] = builder.mesh()
 	var node := MeshInstance3D.new()
 	node.name = kind.capitalize()
+	node.set_meta("base_dye",tint)
 	node.mesh = cache[key]
 	var mat := ShaderMaterial.new()
 	mat.shader = shader

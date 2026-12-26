@@ -59,6 +59,7 @@ func finish_timed_tests() -> void:
 	await test_patrol()
 	await test_chapter()
 	await test_field_and_flask()
+	await test_wardrobe_and_input()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -507,6 +508,8 @@ func test_target_switch() -> void:
 	astral.reduced_motion = previous
 
 func test_field_and_flask() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var previous: bool = astral.reduced_motion
 	var world = preload("res://main.gd").new()
 	var p = world.progress
 	p.save_path = "user://field_%d.json" % Time.get_ticks_usec()
@@ -533,6 +536,81 @@ func test_field_and_flask() -> void:
 	p.cook()
 	p.cook()
 	check(p.state.inventory.flask == 2 and p.state.inventory.sungrain == 0,"Two Sungrain per flask")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
+	world.queue_free()
+	await process_frame
+	astral.reduced_motion = previous
+
+func touch(at: Vector2, pressed: bool, index := 0) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.pressed = pressed
+	event.position = at
+	root.push_input(event,true)
+
+func test_wardrobe_and_input() -> void:
+	var world = preload("res://main.gd").new()
+	var p: Progress = world.progress
+	var path := "user://wardrobe_%d" % Time.get_ticks_usec()
+	p.save_path = path+".json"
+	root.add_child(world)
+	await process_frame
+	touch(world.hud.CENTER + Vector2(42,0),true)
+	check(world.hud.stick.x > 0.5,"Touch joystick follows a partial press")
+	touch(world.hud.CENTER,false,1)
+	check(world.hud.stick.x > 0.5,"A second finger cannot release the joystick")
+	touch(world.hud.CENTER,false)
+	check(world.hud.stick == Vector2.ZERO,"First finger releases joystick")
+	world.place(Vector2(138,622))
+	world.activated = true
+	p.state.beacon = true
+	world.update_objective()
+	var pin: Vector2 = world.hud.pin_at("stranger")
+	check(world.field.screen(world.Map.POINTS.stranger).x > 1280,"Survivor is offscreen in this test")
+	touch(pin-Vector2(0,35),true)
+	touch(pin-Vector2(0,35),false)
+	check(world.walking and world.destination_id == "stranger","Tap an offscreen destination label")
+	world.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not world.walking,"Back cancels auto-walk")
+	world.open_inspection()
+	check(world.inspection.tabs[1].disabled,"Rescue gates the Nysera tab")
+	world.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await process_frame
+	check(not world.blocked(),"Android Back closes wardrobe without leaving the game")
+	p.recruit_nysera()
+	p.state.inventory.starblade = 1
+	p.equip_weapon("starblade")
+	var panel := preload("res://scripts/inspection.gd").new()
+	panel.motion_path = path+".cfg"
+	world.ui_root.add_child(panel)
+	panel.begin(p,world.visual)
+	await process_frame
+	check(panel.get_global_rect().end.x <= 1280 and panel.get_global_rect().end.y <= 720,"Wardrobe fits the screen")
+	check(panel.avatar.weapon.visible and world.visual.weapon.visible,"Preview retains the Royal Starblade")
+	panel.slots.boots.pressed.emit()
+	var boot: MeshInstance3D = panel.avatar.slots.boots[0]
+	var base_color: Color = boot.material_override.get_shader_parameter("dye")
+	panel.palette[2].pressed.emit()
+	panel.fit_buttons[1].pressed.emit()
+	check(p.load_game() and p.state.dyes.boots == 2 and p.state.wardrobe.boots == 1,"Dye and fit survive reload")
+	check(boot.material_override.get_shader_parameter("dye") != base_color,"Preview updates the selected cloth")
+	panel.dye(-1)
+	check(boot.material_override.get_shader_parameter("dye") == base_color,"Original restores unique piece color")
+	panel.show_member(1)
+	check(panel.pan.visible and not panel.preview.visible and panel.portrait.raster.visible,"Companion tab keeps the production portrait")
+	panel.select_view(1)
+	check(panel.portrait.raster.texture == preload("res://art/nysera/1_neutral.png"),"Approved travel armor is selectable")
+	panel.select_view(2)
+	panel.sliders.torso.value = 0.55
+	panel.sliders.hair.value = 0.25
+	panel.preview_move("Guard")
+	check(panel.pose.visible and panel.pose.pose == panel.pose.Pose.GUARD,"Preview uses real combat stances")
+	check(is_equal_approx(panel.pose.strength,0.55) and is_equal_approx(panel.portrait.hair_motion,0.25),"Motion sliders drive both views")
+	panel.queue_free()
+	await process_frame
+	var saved := ConfigFile.new()
+	check(saved.load(path+".cfg") == OK and is_equal_approx(saved.get_value("motion","torso"),0.55),"Immediate close saves pending motion preferences")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path+".cfg"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
 	world.queue_free()
 	await process_frame
