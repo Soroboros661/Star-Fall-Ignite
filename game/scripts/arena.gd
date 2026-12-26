@@ -23,6 +23,7 @@ var formation_size := 2
 var falls := {}
 var styles := {}
 var last_forms := {}
+var strike_targets := {}
 var positions := {}
 var shadows := {}
 var effects := {}
@@ -270,6 +271,10 @@ func impact_offset(actor: String, action: String) -> Vector2:
 			var frame: Armed = drawings[actor]
 			# Flash at the cutting edge. Shafts and fists strike at different heights.
 			var tip := frame.contact_tip()*scale_
+			# A kick in the flurry extends further than the opening jab.
+			var target_id: String = strike_targets.get(actor,"")
+			if target_id in positions:
+				return fighters[actor].position+tip-positions[target_id]
 			return Vector2(tip.x-reach_for(actor,action),tip.y)
 		if action.ends_with("Jab"): return Vector2(-15,-223)*scale_
 	if actor == "Nysera":
@@ -291,8 +296,9 @@ func contact(id: String, enemy: String, action := "Attack") -> Vector2:
 	return positions[enemy]-Vector2(direction*reach_for(id,action),0)
 
 func strike(id: String, action: String, enemy: String, kind := "") -> void:
-	var move := Motion.form(styles.get(id,""),kind)
+	var move := Motion.form(styles.get(id,""),kind,id.to_lower())
 	last_forms[id] = move
+	strike_targets[id] = enemy
 	drawings[id].act(action,kind)
 	if Astral.reduced_motion or action == "Guard": return
 	var body: Node2D = fighters[id]
@@ -314,19 +320,15 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 		lunge.tween_callback(projectile.bind(origin+Vector2(-102,-212),positions[enemy]+Vector2(0,-124),Color("#fe708a" if id=="Admiral" else "#77e2ff"),"void",id))
 		return
 	if Motion.ranged(move):
-		var origin_offset := Vector2(75,-217)*body.scale
-		if move=="staff": origin_offset += Vector2(6,-55)
-		var start := origin+origin_offset
 		for foe in opponents:
 			if fallen.has(foe) or (foe!=enemy and kind not in Techniques.AREA): continue
 			var finish: Vector2 = positions[foe]+Vector2(-7,-145)
-			var source := finish+Vector2(-105,-385) if move=="meteor" else start
-			lunge.parallel().tween_callback(projectile.bind(source,finish,color,kind,"Liora" if move=="bow" else id)).set_delay(Motion.CONTACT-0.118)
+			lunge.parallel().tween_callback(launch.bind(id,finish,color,kind,move)).set_delay(Motion.CONTACT-Motion.FLIGHT)
 		return
 	var jab: bool = id == "Nysera" and action == "Attack" and styles.get(id,"") in ["","fists"]
 	var direction := signf(positions[enemy].x-origin.x)
 	body.z_index = 1
-	var spec: Array = Motion.FORMS[move]
+	var spec: Array = drawings[id].spec if drawings[id] is Armed else Motion.FORMS[move]
 	var prep: float = 0.15 if jab else spec[0]
 	var sprint := 0.30 if jab else Motion.CONTACT-prep
 	lunge.tween_property(body,"position",origin-Vector2(spec[1]*direction,0),prep)
@@ -336,6 +338,9 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 		if drawings[id] is Stance: height = 0.0
 		if height>0:
 			lunge.parallel().tween_method(func(t: float): drawings[id].airborne = height*sin(PI*t),0.0,1.0,sprint)
+		if move=="rush" and drawings[id] is Armed:
+			# Retarget each hit after the damage calculation in battle.gd.
+			return
 		if move=="rush":
 			for i in 2:
 				lunge.tween_property(body,"position:x",contact(id,enemy).x-direction*44,0.059)
@@ -347,11 +352,41 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 			lunge.parallel().tween_method(func(t: float): drawings[id].airborne = minf(20,height)*sin(PI*t),0.0,1.0,retreat)
 		lunge.tween_callback(body.set.bind("z_index",0))
 
+func launch(id: String, finish: Vector2, hue: Color, kind: String, move: String) -> void:
+	var start: Vector2 = positions[id]+Vector2(75,-217)*fighters[id].scale
+	if move=="meteor": start = finish+Vector2(-105,-385)
+	elif drawings[id] is Armed:
+		var actor: Armed = drawings[id]
+		start = fighters[id].position+(actor.position+actor.release_point())*fighters[id].scale
+	projectile(start,finish,hue,kind,"Liora" if move=="bow" else id)
+
 func orbit_follow(id: String, foe: String) -> void:
-	projectile(positions[id]+Vector2(66,-221),positions[foe]+Vector2(0,-145),Color("#82dcff"),"orbit_return",id)
+	launch(id,positions[foe]+Vector2(0,-145),Color("#82dcff"),"orbit_return","cast")
+
+func flurry_follow(id: String, foe: String, index: int) -> void:
+	if Astral.reduced_motion or not drawings[id] is Armed: return
+	var actor: Armed = drawings[id]
+	var body: Node2D = fighters[id]
+	strike_targets[id] = foe
+	var at := contact(id,foe)
+	if index==1 and actor.look<0: at.x = positions[foe].x-(actor.kick_tip().x+12.)*body.scale.x
+	var follow := body.create_tween()
+	effects[id] = follow
+	follow.tween_property(body,"position:x",body.position.x-35.,0.041)
+	follow.tween_property(body,"position",at,Motion.REPEAT-0.058).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+func flurry_recover(id: String) -> void:
+	if Astral.reduced_motion or not drawings[id] is Armed: return
+	var body: Node2D = fighters[id]
+	var retreat := body.create_tween()
+	effects[id] = retreat
+	retreat.tween_interval(0.041)
+	retreat.tween_property(body,"position",positions[id],Motion.RECOVER-0.06).set_trans(Tween.TRANS_SINE)
+	retreat.tween_callback(body.set.bind("z_index",0))
 
 func follow_up(enemy: String) -> void:
 	if Astral.reduced_motion: return
+	strike_targets.Nysera = enemy
 	var body: Node2D = fighters.Nysera
 	var next := body.create_tween()
 	effects.Nysera = next

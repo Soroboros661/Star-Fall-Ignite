@@ -316,8 +316,10 @@ func take_turn(action: String, index := 0) -> void:
 					if target < 0: break
 					if i>0 and timed:
 						if kind=="orbit": arena.orbit_follow(actor.name,enemies[target].name)
-						await beat(0.115)
+						else: arena.flurry_follow(actor.name,enemies[target].name,i)
+						await beat(Motion.REPEAT)
 					Techniques.apply(self,actor,kind,target)
+				if kind=="flurry": arena.flurry_recover(actor.name)
 			elif kind != "":
 				Techniques.apply(self,actor,kind,target)
 			else:

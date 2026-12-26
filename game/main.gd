@@ -622,6 +622,7 @@ func dismiss() -> bool:
 		return true
 	if is_instance_valid(camp) and camp.visible:
 		if is_instance_valid(camp.lineup): camp.close_review()
+		elif camp.rehearsal.visible: camp.close_moves()
 		else: close_camp()
 		return true
 	for panel in [journal,inspection,village_panel]:

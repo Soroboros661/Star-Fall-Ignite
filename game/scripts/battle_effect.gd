@@ -8,6 +8,7 @@ var time := 0.0
 var endpoint := Vector2.ZERO
 var duration := 0.36
 var strong := false
+var playback := 1.0
 
 func start(style: Kind, at: Vector2, color: Color, power := false) -> void:
 	position = at
@@ -18,7 +19,7 @@ func start(style: Kind, at: Vector2, color: Color, power := false) -> void:
 	duration = 0.52 if kind == Kind.HEAL else (0.27 if kind == Kind.JAB else 0.38)
 
 func _process(delta: float) -> void:
-	time += delta/duration
+	time += delta*playback/duration
 	if time >= 1.0:
 		queue_free()
 		return

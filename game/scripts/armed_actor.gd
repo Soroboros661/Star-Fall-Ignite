@@ -6,6 +6,10 @@ const Art = preload("res://scripts/relic_art.gd")
 const Gear = preload("res://scripts/armory.gd")
 const Company = preload("res://scripts/company.gd")
 const Motion = preload("res://scripts/combat_motion.gd")
+const Cel = preload("res://scripts/cel_poses.gd")
+const Style = preload("res://scripts/illustration.gd")
+var performance := preload("res://scripts/expression.gd").new()
+var cel := false
 const Stance = preload("res://scripts/stance.gd")
 const ORIGINAL := {
 	"branna":preload("res://art/company/branna_plain.png"),
@@ -114,20 +118,36 @@ var glove := Sprite2D.new()
 var sequence: Tween
 var form := ""
 var nock := 0.0
+var bow_tips := PackedVector2Array()
 var string := Node2D.new()
 var motion := Vector3.ONE
 
+const Pose = Motion.Pose
+const Painted = preload("res://scripts/painted_faces.gd")
+var base_sheet: Texture2D
+var action_sheet: Texture2D
+var atlas := ""
+var stance_angle := 0.0
+var item_offset := 0.0
+var spec: Array
+var steps: Array
+var alternate := false
+var basic_count := 0
+var style: Array
+var kind := ""
+var armed_scale := 1.0
+var action_scale := 1.0
+var base_matte := 0.12
+var streak := Node2D.new()
+var sweeping := false
+var swing := 0.0
+
 static func needed(unit: Dictionary) -> bool:
-	if not unit.has("id") or not Company.HEROES.has(unit.id): return false
-	if unit.id in ["veyra","oriel","branna","pip","rue"]: return true
-	var worn_: Dictionary = unit.get("worn",{})
-	if not worn_.is_empty() and (Art.look(worn_)>=0 or worn_.has("off_hand") or worn_.has("leggings") or worn_.has("feet") or worn_.has("chest")): return true
-	if worn_.has("main_hand") and worn_.main_hand not in ["survival_blade","hunter_blade","starblade"]: return true
-	return unit.get("weapon","") != Company.HEROES[unit.id].weapon
+	return Company.HEROES.has(unit.get("id",""))
 
 func setup(member: Dictionary) -> void:
 	id = member.id
-	weapon = member.weapon
+	weapon = member.get("weapon",Company.HEROES[id].weapon)
 	worn = member.get("worn",{})
 	look = Art.look(worn)
 	add_child(art)
@@ -136,11 +156,25 @@ func setup(member: Dictionary) -> void:
 	add_child(grip)
 	add_child(string)
 	string.draw.connect(draw_bowstring)
-	art.texture = ORIGINAL[id] if look<0 else ATLAS[id]
+	add_child(streak)
+	streak.draw.connect(draw_trail)
+	style = Motion.STYLE[id]
+	stance_angle = float(POISE[weapon])+float(style[0])*(0.34 if weapon=="bow" else 1.0)
+	cel = Style.cel
+	atlas = Pose.key(id,cel)
+	action_scale = 294.*Company.STATURE[id]/470.
+	if cel:
+		base_sheet = load("res://art/cel/ink_%s_battle.png"%id)
+		if id=="nysera": base_matte = 0.925
+	else:
+		base_sheet = ORIGINAL[id] if look<0 else ATLAS[id]
+		if look>=0 and id in ["traveler","kaia"]: base_matte = 0.917
+	# Keep the selected art loaded through the fight. Loading it on impact
+	# would interrupt the first swing on a mobile device.
+	if look<0 and not Astral.reduced_motion: action_sheet = load("res://art/cel/%s_action.png"%atlas)
 	art.material = ShaderMaterial.new()
 	art.material.shader = preload("res://art/company/breath.gdshader")
-	if look>=0 and id in ["traveler","kaia"]:
-		art.material.set_shader_parameter("matte",0.917)
+	performance.attach(art.material,id,landmarks(0),Company.TEMPO[id])
 	Art.surface(art.material,worn,true)
 	var cfg := ConfigFile.new()
 	if cfg.load("user://nysera_motion.cfg") == OK:
@@ -151,7 +185,20 @@ func setup(member: Dictionary) -> void:
 	var anchor := 0.81
 	if weapon in ["staff","bow","spear"]: anchor = 0.51
 	if weapon=="fists": anchor = 0.32
-	grip.offset = Vector2(0,(0.5-anchor)*grip.texture.get_height())
+	if weapon=="bow":
+		# Horizontal mirroring puts the curved riser on the right.
+		var bow: String = worn.get("main_hand","")
+		item_offset = Art.bow_center(bow)-0.5
+		# Coordinates along each limb of the mirrored bow sprite.
+		var tips: Vector4 = {
+			"w50":Vector4(.646,.01,.641,.99),"w51":Vector4(.641,.019,.617,.948),
+			"w52":Vector4(.633,.01,.652,.927),"w53":Vector4(.583,.019,.604,.949),
+			"f5":Vector4(.697,.002,.696,.97)
+		}.get(bow,Vector4(.567,.018,.566,.964))
+		var dims := grip.texture.get_size()*grip.scale
+		bow_tips.append(Vector2(.5+item_offset-tips.x,tips.y-anchor)*dims)
+		bow_tips.append(Vector2(.5+item_offset-tips.z,tips.w-anchor)*dims)
+	grip.offset = Vector2(item_offset,0.5-anchor)*grip.texture.get_size()
 	grip.flip_h = weapon=="bow"
 	grip.visible = weapon!="fists" or worn.has("main_hand")
 	if worn.has("main_hand"): grip.modulate = Color.WHITE.lerp(Art.shade(worn.main_hand),0.34)
@@ -170,7 +217,18 @@ func setup(member: Dictionary) -> void:
 		side.modulate = Color.WHITE.lerp(Art.shade(worn.off_hand),0.26)
 	rest()
 
-func set_pose(next: int, impulse := 0.0) -> void:
+func landmarks(index: int) -> Array:
+	if index>=Pose.CRANE: return [0,0,0,0,0,0,0,0,0,0]
+	return Cel.landmarks(id,look+1,index) if cel else Painted.landmarks(id,look,index)
+
+func costume_pose(index: int) -> int:
+	# Special outfits use their own illustrations throughout an action.
+	if look<0 or index<Pose.CRANE: return index
+	if index in [Pose.KICK,Pose.CAST,Pose.DRAW,Pose.SWEEP]: return Pose.STRIKE
+	return Pose.GUARD if index in [Pose.CRANE,Pose.KNEEL] else Pose.READY
+
+func set_pose(request: int, impulse := 0.0) -> void:
+	var next := costume_pose(request)
 	pose = next
 	speed = impulse
 	var points := PackedVector2Array()
@@ -179,7 +237,30 @@ func set_pose(next: int, impulse := 0.0) -> void:
 	var other: Vector2
 	var span: Rect2
 	var height: float = 294.0*Company.STATURE[id]
-	if look < 0:
+	var special := next>=Pose.CRANE
+	if special and not action_sheet: action_sheet = load("res://art/cel/%s_action.png"%atlas)
+	art.texture = action_sheet if special else base_sheet
+	art.material.set_shader_parameter("matte",Pose.matte(atlas) if special else base_matte)
+	performance.rebind(landmarks(next))
+	if special:
+		var marks: Array = Pose.MARKS[atlas][next-Pose.CRANE]
+		anchor = Vector2(marks[0],marks[1])
+		palm = Vector2(marks[2],marks[3])
+		other = Vector2(marks[4],marks[5])
+		span = Pose.bounds(next)
+		points = Pose.polygon(atlas,next)
+		art.scale = Vector2.ONE*action_scale
+	elif cel:
+		var row := look+1
+		var slot := row*3+next
+		span = Cel.rectangle(id,row,next)
+		points = Cel.polygon(id,row,next)
+		anchor = Vector2(Cel.FEET[id][slot],Cel.SOLES[id][slot])
+		var pair: Array = Cel.GRIPS[id][slot]
+		palm = Vector2(pair[0],384*row+pair[1])
+		other = Vector2(pair[2],384*row+pair[3])
+		art.scale = Vector2.ONE*height/371.0
+	elif look < 0:
 		var left: Array = [0,0,0,1024] if next==0 else GUTTERS[id][next-1]
 		var right: Array = [1536,0,1536,1024] if next==2 else GUTTERS[id][next]
 		for i in range(left.size()-2,-1,-2): points.append(Vector2(left[i],left[i+1]))
@@ -208,7 +289,8 @@ func set_pose(next: int, impulse := 0.0) -> void:
 			palm = Vector2(pair.x,pair.y)
 			other = Vector2(pair.z,pair.w)
 			if id in ["pip","rue"]: art.scale = Vector2.ONE*height/490.0
-	anchor.y = SOLES[id][(look+1)*3+next]
+	if not special: armed_scale = art.scale.x
+	if not cel and not special: anchor.y = SOLES[id][(look+1)*3+next]
 	art.uv = points
 	art.polygon = points
 	art.offset = -anchor
@@ -218,10 +300,15 @@ func set_pose(next: int, impulse := 0.0) -> void:
 	art.material.set_shader_parameter("center",Vector2(0.59,0.315))
 	grip.position = (palm-anchor)*art.scale
 	glove.position = (other-anchor)*art.scale
-	glove.rotation = [0.49,0.67,-0.19][next]
+	glove.rotation = 0.57 if special else [0.49,0.67,-0.19][next]
+	# Palms open to channel magic. Gauntlets remain on both hands.
+	var channel := request in [Pose.KICK,Pose.INVOKE,Pose.KNEEL,Pose.CAST] or unarmed_move()
+	grip.visible = worn.has("main_hand") if weapon=="fists" else not channel
+	if weapon=="bow" and form not in ["","bow"]: grip.visible = false
+	if request==Pose.SWEEP and weapon in ["staff","spear","bow"]: grip.visible = false
 	side.position = glove.position
 	if side.visible:
-		var stowed: bool = Gear.library()[worn.off_hand].type=="quiver" or glove.visible
+		var stowed: bool = Gear.library()[worn.off_hand].type=="quiver" or glove.visible or channel or request in [Pose.DRAW,Pose.OVERHEAD]
 		side.show_behind_parent = stowed
 		if stowed: side.position = Vector2(-49,-height*0.668)
 		# The buckler is strapped below the knuckles; a guard brings the
@@ -235,91 +322,170 @@ func guard(value: bool) -> void:
 	if guarded == value: return
 	guarded = value
 	if not value: rest()
-	elif not Astral.reduced_motion: set_pose(2,-0.14)
+	elif not Astral.reduced_motion: set_pose(Pose.GUARD,-0.14)
 
 func rest() -> void:
 	nock = 0
 	string.hide()
 	form = ""
+	kind = ""
+	sweeping = false
+	streak.queue_redraw()
 	var buckler: bool = side.visible and Gear.library()[worn.off_hand].type=="shield"
-	var stance := 2 if guarded or (not buckler and weapon in ["dagger","greatsword"]) else 0
-	set_pose(stance,0.23)
-	grip.rotation = POISE[weapon]
+	var stance: int = style[1]
+	if weapon in ["bow","staff","spear"]: stance = Pose.READY
+	if weapon in ["dagger","greatsword"]: stance = Pose.GUARD
+	if buckler: stance = Pose.READY
+	set_pose(Pose.GUARD if guarded else stance,0.23)
+	grip.rotation = stance_angle
 	airborne = 0.0
 
+func unarmed_move() -> bool:
+	return form in ["rush","uppercut","bite"] or (weapon=="bow" and form not in ["","bow"])
+
 func edge_length() -> float:
+	if unarmed_move(): return 9.0
 	var fraction := 0.70
 	if weapon=="spear": fraction = 0.45
 	if weapon=="fists": fraction = 0.26
 	return float(LENGTH[weapon])*fraction
 
+func kick_tip() -> Vector2:
+	var marks: Array = Pose.MARKS[atlas][Pose.KICK-Pose.CRANE]
+	return (Pose.TOE[atlas]-Vector2(marks[0],marks[1]))*action_scale
+
 func reach() -> float:
+	# Calculated before the windup, even if the windup uses a larger sheet.
+	if form!="" and costume_pose(steps[1])==Pose.KICK: return kick_tip().x+12.
 	var strike_x: float = (GRIPS[id][1].x-ANCHORS[1].x) if look<0 else 655-DRESSED[1].x
 	if look>=0 and id in COSTUME_HANDS: strike_x = COSTUME_HANDS[id][look*3+1].x-DRESSED[1].x
-	var angle: float = Motion.FORMS.get(form,Motion.FORMS[weapon])[4]
-	return 12.0+strike_x*art.scale.x+edge_length()*sin(angle)
+	if cel: strike_x = Cel.strike_reach(id,look+1)
+	var angle: float = spec[4] if form!="" else Motion.FORMS[weapon][4]
+	return 12.0+strike_x*armed_scale+edge_length()*sin(angle)
 
 func contact_tip() -> Vector2:
+	if pose==Pose.KICK: return kick_tip()
 	return grip.position+Vector2.UP.rotated(grip.rotation)*edge_length()
+
+func release_point() -> Vector2:
+	if form=="staff": return contact_tip()
+	return grip.position
 
 func draw_bowstring() -> void:
 	if nock<=0: return
-	var start := grip.position+Vector2(-18-55*nock,0)
-	for s in [-1,1]:
-		var end := grip.position+Vector2(-12,s*77).rotated(grip.rotation)
+	var start := glove.position
+	for limb in bow_tips:
+		var end := grip.position+limb.rotated(grip.rotation)
 		string.draw_line(start,end,Color("#ffe3bb"),1.5,true)
-	var head := start+Vector2(121,0)
+	var head := grip.position+Vector2(46-17*nock,0)
 	string.draw_line(start,head,Color("#fff0bc"),2.5,true)
 	string.draw_colored_polygon(PackedVector2Array([head,head-Vector2(15,5),head-Vector2(15,-5)]),Color("#9effd6"))
 
-func act(action: String, kind := "") -> void:
+func draw_trail() -> void:
+	if not sweeping or Astral.reduced_motion: return
+	var hue := Company.tint(id)
+	var start: float = spec[3]
+	var arc := grip.rotation-start
+	if absf(arc)<0.12 or edge_length()<30.0 or pose==Pose.KICK:
+		var tip := contact_tip()
+		for j in [-1,0,1]:
+			var d := Vector2(-80.-48.*swing,12.*j)
+			streak.draw_line(tip+Vector2(-12,j*9),tip+d,Color(hue,0.53),4,true)
+		return
+	var radius := edge_length()
+	var path := PackedVector2Array()
+	for i in 14:
+		var u := 1.0-i/13.0
+		var point := grip.position+Vector2.UP.rotated(start+arc*u)*radius
+		path.append(point)
+		if i>0:
+			streak.draw_line(path[i-1],point,Color(hue,0.56*u),12*u+0.7,true)
+			streak.draw_line(path[i-1],point,Color(hue.lightened(.67),0.94*u),4*u+0.5,true)
+
+func wind(t: float) -> void:
+	swing = t
+	sweeping = not Motion.ranged(form) and t>0.02 and t<0.995
+	var sharp := form in ["spear","dagger","prism","snare"]
+	var u := pow(t,3.0) if sharp else smoothstep(0.,1.,t)
+	grip.rotation = lerpf(spec[3],spec[4],u)
+	streak.queue_redraw()
+
+func recover_pose() -> void:
+	set_pose(steps[2],0.19)
+	if steps[2]==Pose.SWEEP: grip.rotation = 1.43
+	if steps[2]==Pose.OVERHEAD: grip.rotation = -0.79
+
+func jab_pair() -> void:
+	# The two individual hit times are also used by battle.gd.
+	const Combo = preload("res://scripts/nysera_combo.gd")
+	set_pose(Pose.GUARD,-0.22)
+	sequence.tween_interval(0.15)
+	sequence.tween_callback(set_pose.bind(Pose.CRANE,-0.27))
+	sequence.tween_method(func(t: float): airborne = sin(PI*t)*44.0,0.0,1.0,0.30)
+	sequence.tween_callback(set_pose.bind(Pose.STRIKE,0.31))
+	sequence.tween_callback(grip.set.bind("rotation",spec[4]))
+	sequence.tween_interval(Combo.RIGHT_HIT-0.45+0.048)
+	sequence.tween_callback(set_pose.bind(Pose.GUARD,-0.26))
+	sequence.tween_interval(Combo.LEFT_HIT-Combo.RIGHT_HIT-0.105)
+	sequence.tween_callback(set_pose.bind(Pose.STRIKE,0.3))
+	sequence.tween_interval(0.145)
+	sequence.tween_callback(set_pose.bind(Pose.CRANE,0.22))
+	sequence.tween_interval(0.15)
+	sequence.tween_callback(rest)
+
+func act(action: String, technique := "") -> void:
 	if sequence: sequence.kill()
 	rest()
 	if Astral.reduced_motion: return
 	if action=="Guard":
-		set_pose(2,0.33)
+		set_pose(Pose.GUARD,0.33)
 		grip.rotation = -0.25
 		return
-	form = Motion.form(weapon,kind)
+	kind = technique
+	if action=="Skill":
+		if kind=="": kind = Company.SPELLS[id][0][2]
+		performance.speak("Ha!")
+	alternate = action=="Attack" and kind=="" and basic_count%2==1
+	if action=="Attack" and kind=="": basic_count += 1
+	form = Motion.form(weapon,kind,id)
+	spec = Motion.timing(id,form,alternate)
+	steps = Motion.frames(id,weapon,kind,alternate)
 	sequence = create_tween()
-	set_pose(0 if form in ["staff","ritual","meteor","greatsword","dagger"] else 2,-0.24)
-	if id=="nysera" and action=="Attack" and weapon=="fists":
-		sequence.tween_interval(0.16)
-		sequence.tween_method(func(t: float): airborne = sin(PI*t)*44.0,0.0,1.0,0.278)
-		sequence.tween_callback(set_pose.bind(1,0.31))
-		sequence.tween_callback(grip.set.bind("rotation",1.55))
-		sequence.tween_interval(0.156)
-		sequence.tween_callback(set_pose.bind(2,-0.26))
-		sequence.tween_interval(0.088)
-		sequence.tween_callback(set_pose.bind(1,0.3))
-		sequence.tween_interval(0.175)
-		sequence.tween_callback(rest)
+	if id=="nysera" and action=="Attack" and weapon=="fists" and kind=="":
+		steps = [Pose.CRANE,Pose.STRIKE,Pose.GUARD]
+		jab_pair()
 		return
-	var spec: Array = Motion.FORMS[form]
 	var anticipation: float = spec[0]
 	var hold: float = spec[5]
-	var hit: float = spec[4]
+	set_pose(steps[0],-0.24)
+	if steps[0]==Pose.OVERHEAD: grip.rotation = -0.98
+	if steps[0]==Pose.SWEEP: grip.rotation = 1.49
 	sequence.tween_property(grip,"rotation",spec[3],anticipation).set_trans(Tween.TRANS_SINE)
 	if form=="bow":
+		nock = 0.01
 		string.show()
 		sequence.parallel().tween_property(self,"nock",1.0,anticipation)
 		sequence.tween_callback(string.hide)
-	sequence.tween_callback(set_pose.bind(2 if form=="ritual" else 1,-0.29))
-	if form=="spear" or form=="dagger":
-		sequence.tween_property(grip,"rotation",hit,Motion.CONTACT-anticipation).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_IN)
-	else:
-		sequence.tween_property(grip,"rotation",hit,Motion.CONTACT-anticipation).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	sequence.tween_callback(set_pose.bind(steps[1],-0.29))
+	sequence.tween_method(wind,0.,1.,Motion.CONTACT-anticipation)
 	if form=="rush":
-		for i in 2:
-			sequence.tween_interval(0.054)
-			sequence.tween_callback(set_pose.bind(2,0.21))
-			sequence.tween_interval(0.061)
-			sequence.tween_callback(set_pose.bind(1,-0.26))
+		for follow in [Pose.KICK,Pose.STRIKE]:
+			sequence.tween_interval(0.042)
+			sequence.tween_callback(set_pose.bind(Pose.CRANE if follow==Pose.KICK else Pose.GUARD,0.21))
+			sequence.tween_interval(Motion.REPEAT-0.064)
+			sequence.tween_callback(set_pose.bind(follow,-0.26))
+			sequence.tween_interval(0.022)
+	if kind=="orbit":
+		sequence.tween_interval(0.018)
+		sequence.tween_callback(set_pose.bind(Pose.CAST,0.23))
+		sequence.tween_interval(Motion.REPEAT-0.018)
 	sequence.tween_interval(hold)
-	sequence.tween_property(grip,"rotation",POISE[weapon],Motion.RECOVER-hold-0.012).set_trans(Tween.TRANS_SINE)
+	sequence.tween_callback(recover_pose)
+	sequence.tween_property(grip,"rotation",stance_angle,Motion.RECOVER-hold-0.012).set_trans(Tween.TRANS_SINE)
 	sequence.tween_callback(rest)
 
 func _process(delta: float) -> void:
+	performance.advance(delta)
 	position.y = -airborne
 	if Astral.reduced_motion:
 		time = 0.0
@@ -335,9 +501,9 @@ func _process(delta: float) -> void:
 			remain -= step
 	var lift := 0.004*sin(time*2.53)
 	if string.visible: string.queue_redraw()
-	if form=="" and not guarded:
-		grip.rotation = POISE[weapon]+sin(time*2.53)*0.041
-	grip.offset.x = lift*grip.texture.get_width()*0.55
+	if form=="" and not guarded and pose<3:
+		grip.rotation = stance_angle+sin(time*2.53)*0.041
+	grip.offset.x = (item_offset+lift*0.55)*grip.texture.get_width()
 	art.material.set_shader_parameter("lift",lift)
 	art.material.set_shader_parameter("bounce",0.0 if id=="traveler" else (offset_y+0.003*sin(time*3.9))*motion.y)
 	art.material.set_shader_parameter("sway",sin(time*2.76)*0.009*motion.x)

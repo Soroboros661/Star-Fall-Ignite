@@ -92,6 +92,10 @@ static func surface(material: ShaderMaterial, worn: Dictionary, detailed := fals
 			color = shade(worn[slot])
 		material.set_shader_parameter(slot,color)
 
+static func bow_center(key: String) -> float:
+	if key in Gear.HEIRLOOMS: return 0.323
+	return {"w50":0.36,"w51":0.446,"w52":0.418,"w53":0.434}.get(key,0.418)
+
 static func position_hand(node: Sprite2D, key: String, id: String, size: Vector2, outfit: int, main: bool, stow := false) -> void:
 	node.visible = key!=""
 	if not node.visible: return
@@ -120,7 +124,7 @@ static func position_hand(node: Sprite2D, key: String, id: String, size: Vector2
 			node.rotation = -0.29 if kind!="bow" else -0.08
 			pivot.y = 0.51
 			if kind=="bow":
-				pivot.x = 0.41 if item.tier in [1,3] else 0.398
+				pivot.x = bow_center(key)
 		elif kind=="axe": pivot.y = 0.77
 		elif kind=="dagger": node.rotation = -2.6
 		if item.tier==1 and kind=="sword": pivot.x = 0.55
@@ -128,7 +132,6 @@ static func position_hand(node: Sprite2D, key: String, id: String, size: Vector2
 		if key=="f6":
 			length = 0.73
 			pivot.y = 0.54
-		if key in Gear.HEIRLOOMS and kind=="bow": pivot.x = 0.323
 	else:
 		match kind:
 			"shield":

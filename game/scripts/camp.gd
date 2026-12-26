@@ -8,6 +8,8 @@ const Lineup = preload("res://scripts/lineup.gd")
 const CAMP = preload("res://art/company/camp.png")
 signal art_changed
 var art_button: Button
+var moves_button: Button
+var rehearsal := preload("res://scripts/rehearsal.gd").new()
 signal gear_requested(hero: String)
 signal talk_requested(hero: String)
 signal passage
@@ -58,8 +60,11 @@ func begin(progress: Progress, first := "", expedition := false) -> void:
 	for i in 64: motes.append(Vector3(rng.randf_range(72,686),rng.randf_range(0,463),rng.randf_range(0,TAU)))
 	add_child(portrait)
 	portrait.shared_stage = true
-	portrait.position = Vector2(217,13)
-	portrait.size = Vector2(452,637)
+	portrait.position = Vector2(217,73)
+	portrait.size = Vector2(452,577)
+	add_child(rehearsal)
+	visibility_changed.connect(func():
+		if not visible: close_moves())
 	var column := GridContainer.new()
 	column.columns = 2
 	add_child(column)
@@ -130,6 +135,7 @@ func begin(progress: Progress, first := "", expedition := false) -> void:
 		button(bar,"Spar",spar.emit,Vector2(512,0),124,52)
 	if data.state.commission and not expedition:
 		button(bar,"Dungeon",descent.emit,Vector2(374 if data.temporary else 479,0),133 if data.temporary else 156,52,Astral.GOLD)
+	moves_button = button(self,"Moves",toggle_moves,Vector2(383,22),132,54)
 	art_button = button(self,"Art · "+HeroView.Art.title(),change_art,Vector2(523,22),141,54)
 	select(first if Company.HEROES.has(first) else Company.active(data.state)[0])
 	faces[selected].grab_focus()
@@ -139,7 +145,30 @@ func change_art() -> void:
 	art_button.text = "Art · "+HeroView.Art.title()
 	for id in faces: faces[id].get_child(0).texture = HeroView.thumbnail(id)
 	portrait.show_hero(selected,portrait.gear)
+	if rehearsal.visible: rehearsal.start(data.combatant(selected),true)
 	art_changed.emit()
+
+func toggle_moves() -> void:
+	if rehearsal.visible:
+		close_moves()
+	else:
+		show_moves()
+		rehearsal.options[0].grab_focus()
+
+func show_moves() -> void:
+	if rehearsal.visible: return
+	moves_button.text = "Portrait"
+	portrait.hide()
+	rehearsal.start(data.combatant(selected))
+	hint.text = "Try an attack, guard or spell. No Focus spent."
+
+func close_moves() -> void:
+	if not rehearsal.visible: return
+	rehearsal.stop()
+	moves_button.text = "Moves"
+	portrait.show()
+	update_team()
+	if is_visible_in_tree(): moves_button.grab_focus()
 
 func select(id: String) -> void:
 	if id == selected: return
@@ -149,12 +178,14 @@ func select(id: String) -> void:
 		skills.remove_child(child)
 		child.queue_free()
 	for i in range(4):
-		var b := Skills.row(skills,id,i,demonstrate.bind(i),534,true)
-		b.focus_mode = FOCUS_NONE
+		Skills.row(skills,id,i,demonstrate.bind(i),534,true)
 	Astral.stagger(skills)
 	update_team()
+	if rehearsal.visible: rehearsal.start(data.combatant(selected))
 
 func demonstrate(index: int) -> void:
+	show_moves()
+	rehearsal.play(index)
 	hint.text = "%s   ·   Costs %d Focus in combat." % [Company.SPELLS[selected][index][0],Company.SPELLS[selected][index][1]]
 	portrait.impulse = -0.24
 	Astral.Score.fx("pulse",1.25+index*0.12)
@@ -219,6 +250,7 @@ func update_team() -> void:
 
 func review() -> void:
 	if is_instance_valid(lineup): return
+	close_moves()
 	lineup = Lineup.new()
 	add_child(lineup)
 	lineup.picked.connect(close_review)

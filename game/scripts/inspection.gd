@@ -4,6 +4,7 @@ const Visual = preload("res://scripts/character_visual.gd")
 const Progress = preload("res://scripts/progress.gd")
 const Stage = preload("res://scripts/wardrobe_stage.gd")
 const NyseraPortrait = preload("res://scripts/nysera_portrait.gd")
+const Armed = preload("res://scripts/armed_actor.gd")
 const Stance = preload("res://scripts/stance.gd")
 const MOTION_CONFIG := "user://nysera_motion.cfg"
 const SHADES := ["Midnight","Garnet","Jade","Gold","Pearl"]
@@ -15,7 +16,7 @@ var stage := Stage.new()
 var preview := SubViewportContainer.new()
 var viewport := SubViewport.new()
 var portrait: NyseraPortrait
-var pose: Stance
+var pose: Node2D
 var tabs: Array[Button] = []
 var traveler := VBoxContainer.new()
 var nysera := VBoxContainer.new()
@@ -185,10 +186,13 @@ func create_companion() -> void:
 	portrait = NyseraPortrait.new()
 	pan.add_child(portrait)
 	pan.resized.connect(fit_portrait)
-	pose = Stance.new()
+	pose = Armed.new() if Armed.Style.cel else Stance.new()
 	stage.add_child(pose)
 	pose.position = Vector2(218,483)
-	pose.scale = Vector2.ONE*0.477
+	if pose is Armed:
+		pose.setup(progress.combatant("nysera"))
+		pose.scale = Vector2.ONE*1.59
+	else: pose.scale = Vector2.ONE*0.477
 	nysera.add_child(Astral.heading("Nysera    /    "+progress.relationship_stage()))
 	var view := HBoxContainer.new()
 	nysera.add_child(view)
@@ -228,7 +232,8 @@ func select_view(index: int) -> void:
 	if Astral.reduced_motion: notice.text = "Reduced motion is enabled in the Journal."
 
 func preview_move(action: String) -> void:
-	pose.act(action)
+	if pose is Armed and action=="Skill": pose.act(action,"cut")
+	else: pose.act(action)
 
 func fit_portrait() -> void:
 	portrait.custom_minimum_size = pan.size*zoom
@@ -272,13 +277,16 @@ func update_motion(value: float,key: String,amount: Label) -> void:
 	amount.text = "%d%%" % roundi(value*100.0)
 	match key:
 		"hair":
-			pose.hair = value
+			if pose is Armed: pose.motion.x = value
+			else: pose.hair = value
 			portrait.hair_motion = value
 		"torso":
-			pose.strength = value
+			if pose is Armed: pose.motion.y = value
+			else: pose.strength = value
 			portrait.body_motion = value
 		"cloth":
-			pose.cloth = value
+			if pose is Armed: pose.motion.z = value
+			else: pose.cloth = value
 			portrait.clothing_motion = value
 
 func reset_motion() -> void:
