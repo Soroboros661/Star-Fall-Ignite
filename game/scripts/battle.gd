@@ -62,7 +62,7 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 	for member in party:
 		member.focus = mini(2,1+Techniques.stat(member,"focus"))
 		member.barrier = Techniques.stat(member,"ward")
-	cursor = 0
+	cursor = maxi(0,living(party))
 	active = true
 	size = Vector2(1280,720)
 	arena = Arena.new()
@@ -140,7 +140,11 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 		Astral.accent(flask,Color("#ffac93"))
 	actions.get_child(0).grab_focus()
 	Astral.reveal(panel)
-	refresh("No rewards or saves in practice." if encounter == "Practice" else ("The relay awakens." if enemies[0].get("guardian",false) else "The hunters block your escape."))
+	var greeting := "The hunters block your escape."
+	if encounter=="Practice": greeting = "No rewards or saves in practice."
+	if enemies[0].get("guardian",false): greeting = "The relay awakens."
+	if enemies[0].get("choir",false): greeting = "Wounds carry over. Guard to build Focus."
+	refresh(greeting)
 func show_hit(_actor: String, action: String, _target: String, _damage: int) -> void:
 	if combo_busy and cursor >= party.size():
 		sync_health()
@@ -155,8 +159,9 @@ func living(group: Array[Dictionary]) -> int:
 func refresh(message: String) -> void:
 	sync_targets()
 	var danger := active and pulse_due()
-	if arena.drawings.has("Relay Guardian"): arena.drawings["Relay Guardian"].charged = danger
+	if enemies[0].get("guardian",false): arena.drawings[enemies[0].name].charged = danger
 	banner.text = ("RED PULSE    /    Guard your party!" if danger else "%s    /    ROUND %02d" % [encounter.to_upper(),round_number])
+	if danger and enemies[0].get("bell",false): banner.text = "DEATH KNELL    /    Guard your party!"
 	banner.modulate = Color("#ff9980") if danger else Color.WHITE
 	sync_health()
 	log_label.text = message
@@ -304,12 +309,15 @@ func take_turn(action: String, index := 0) -> void:
 				if not Astral.reduced_motion: await beat(0.12)
 				for unit in party:
 					if unit.hp <= 0: continue
-					var hit := Techniques.incoming(unit,maxi(1,(4 if unit.get("guard",false) else 23)-weakness))
+					var hit := Techniques.incoming(unit,maxi(1,(4 if unit.get("guard",false) else int(enemy.get("pulse",23)))-weakness))
 					combat_event.emit(enemy.name,"Red Pulse",unit.name,hit)
 					reflect(enemy,unit,hit)
 				continue
 			var victim := living(party)
 			if victim < 0: break
+			if enemy.get("sing",false):
+				for i in party.size():
+					if party[i].hp > 0 and party[i].hp < party[victim].hp: victim = i
 			arena.strike(enemy.name,"Attack",party[victim].name)
 			if not Astral.reduced_motion: await beat(0.23)
 			var damage := maxi(1,int(enemy["attack"])-weakness)
@@ -337,7 +345,8 @@ func end_battle(victory: bool) -> void:
 	close_book()
 	active = false
 	if victory: Astral.Score.fx("award")
-	refresh("Victory!" if victory else "Defeat. You can retry.")
+	var result := "Route lost. You keep all previous finds." if enemies[0].get("choir",false) else "Defeat. You can retry."
+	refresh("Victory!" if victory else result)
 	actions.modulate = Color.WHITE
 	for b in actions.get_children(): b.hide()
 	var close := Button.new()

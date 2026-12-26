@@ -215,6 +215,7 @@ func return_to_title() -> void:
 	if is_instance_valid(world): world.queue_free()
 	world = null
 	Score.combat(false)
+	Score.dungeon(false)
 	menu.show()
 	refresh()
 

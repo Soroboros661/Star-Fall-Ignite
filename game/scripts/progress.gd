@@ -1,4 +1,5 @@
 extends RefCounted
+const Depths = preload("res://scripts/depths.gd")
 const Company = preload("res://scripts/company.gd")
 const Armory = preload("res://scripts/armory.gd")
 const LIMIT := 65536
@@ -9,7 +10,7 @@ const DYES := ["#394963","#883d56","#397d78","#c4a66b","#ded8e9"]
 const SLOTS := ["torso","legs","boots","gloves","cloak","weapon"]
 const CROPS := {"sungrain":{"seed":"grain_seed","days":2,"buy":3,"sell":8},"moonroot":{"seed":"moon_seed","days":3,"buy":5,"sell":12}}
 const ITEMS := {"flask":{"name":"Healing Flask","attack":0},"starblade":{"name":"Royal Starblade","attack":9},"moon_seed":{"name":"Moonroot Seed","attack":0},"moonroot":{"name":"Moonroot","attack":0},"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
-const DEFAULTS := {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"lineup":[],"gear":{},"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
+const DEFAULTS := {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"lineup":[],"gear":{},"depths":Depths.EMPTY,"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
 var state: Dictionary = DEFAULTS.duplicate(true)
 
 var last_loot := ""
@@ -28,7 +29,7 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 	var clean: Dictionary = DEFAULTS.duplicate(true)
 	for key in DEFAULTS:
 		if not data.has(key):
-			if strict and key not in ["lineup","gear"]: return {}
+			if strict and key not in ["lineup","gear","depths"]: return {}
 			continue
 		var value: Variant = data[key]
 		if DEFAULTS[key] is int:
@@ -68,7 +69,7 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 	for hero in clean.party:
 		if hero != "traveler" and not clean[Company.HEROES[hero].gate]: return {}
 	if not data.has("gear"): clean.gear = Armory.start(clean.weapon)
-	if not Armory.valid(clean): return {}
+	if not Armory.valid(clean) or not Depths.normalize(clean): return {}
 	return clean
 
 static func parse_save(text: String, strict := false) -> Dictionary:

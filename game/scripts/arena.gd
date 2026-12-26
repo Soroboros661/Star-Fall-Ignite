@@ -7,6 +7,7 @@ const Stance = preload("res://scripts/stance.gd")
 const Armed = preload("res://scripts/armed_actor.gd")
 const Actor = preload("res://scripts/battle_actor.gd")
 const Effect = preload("res://scripts/battle_effect.gd")
+const HOLLOW = preload("res://art/company/hollow.png")
 const RELAY = preload("res://art/relay_sky.png")
 const PASS = preload("res://art/ember_sky.png")
 signal enemy_selected(index: int)
@@ -102,6 +103,7 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 	if boss:
 		at = Vector2(933,500)
 		sky.texture = RELAY
+	if unit.get("choir",false): sky.texture = HOLLOW
 	if not ally: opponents.append(id)
 	var body := Node2D.new()
 	add_child(body)
@@ -271,6 +273,10 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 		return
 	var lunge := body.create_tween()
 	effects[id] = lunge
+	if id=="Cantor":
+		lunge.tween_interval(0.10)
+		lunge.tween_callback(projectile.bind(origin+Vector2(-102,-212),positions[enemy]+Vector2(0,-124),Color("#77e2ff"),"void",id))
+		return
 	var ranged: bool = styles.get(id,"") in ["staff","bow"]
 	if ranged or kind in ["chain","sweep","crash","firestorm","rain","void","leaves","venom","chill","expose"]:
 		var tint := Company.tint(id.to_lower())
@@ -308,7 +314,7 @@ func follow_up(enemy: String) -> void:
 	next.tween_callback(body.set.bind("z_index",0))
 
 func pulse(id: String) -> void:
-	Astral.Score.fx("pulse")
+	Astral.Score.fx("bell" if id=="Bell Keeper" else "pulse")
 	if Astral.reduced_motion: return
 	var origin: Vector2 = positions[id]+Vector2(0,-236)
 	for victim in fighters:

@@ -5,7 +5,11 @@ const Astral = preload("res://scripts/astral_ui.gd")
 const BASE = preload("res://art/sentinels.png")
 const SWORD = preload("res://art/traveler_action.png")
 const FOES = preload("res://art/foe_action.png")
+const CHOIR = preload("res://art/company/choir.png")
 const FRAMES := {
+	"hound":[CHOIR,Vector2(283,807),0.43,[0,383,470,383,556,574,561,887,0,887]],
+	"cantor":[CHOIR,Vector2(749,840),0.432,[463,58,970,58,970,891,561,891,556,574,473,380]],
+	"keeper":[CHOIR,Vector2(1242,807),0.498,[972,5,1536,5,1536,890,972,890]],
 	"ready":[BASE,Vector2(248,976),0.32,[0,0, 560,0, 560,312, 456,432, 456,600, 476,780, 476,1024, 0,1024]],
 	"windup":[SWORD,Vector2(218,912),0.40,[0,0, 459,0, 459,580, 453,790, 432,936, 0,936]],
 	"slash":[SWORD,Vector2(749,899),0.40,[460,103, 1058,103, 1068,940, 439,940, 454,790, 460,580]],
@@ -16,7 +20,7 @@ const FRAMES := {
 	"hook":[FOES,Vector2(1261,794),0.48,[960,188, 1536,188, 1536,858, 960,858]],
 	"guardian":[BASE,Vector2(1240,976),0.39,[924,0, 1536,0, 1536,1024, 1026,1024, 1026,620, 948,440]]
 }
-const IDLE := {"Hunter":"hunter","Scout":"scout","Relay Guardian":"guardian"}
+const IDLE := {"Bone Hound":"hound","Cantor":"cantor","Bell Keeper":"keeper","Hunter":"hunter","Scout":"scout","Relay Guardian":"guardian"}
 var id := ""
 var frame := ""
 var art := Polygon2D.new()
@@ -58,7 +62,7 @@ func guard(value: bool) -> void:
 
 func act(action: String) -> void:
 	if sequence: sequence.kill()
-	if Astral.reduced_motion or id == "Relay Guardian": return
+	if Astral.reduced_motion or id in ["Relay Guardian","Bell Keeper","Bone Hound","Cantor"]: return
 	if action == "Guard":
 		set_frame("block")
 		return
@@ -83,6 +87,6 @@ func _process(delta: float) -> void:
 		return
 	time += delta
 	art.position.y = -airborne
-	if id == "Relay Guardian":
+	if id in ["Relay Guardian","Cantor","Bell Keeper"]:
 		art.position.y -= 7+6*sin(2.9*time)
 		art.modulate = Color.WHITE.lerp(Color(1.6,0.49,0.39),0.55+0.35*sin(time*9.0)) if charged else Color.WHITE

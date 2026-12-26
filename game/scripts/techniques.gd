@@ -20,7 +20,7 @@ static func heal(fight, unit: Dictionary, amount: int, revive := false) -> void:
 
 static func shield(fight, unit: Dictionary, power: int) -> void:
 	if unit.hp <= 0: return
-	unit.barrier = mini(35,unit.get("barrier",0)+power)
+	unit.barrier = maxi(unit.get("barrier",0),mini(35,unit.get("barrier",0)+power))
 	fight.arena.protect(unit.name,unit.barrier)
 
 static func damage(actor: Dictionary, enemy: Dictionary, kind: String, primary: bool) -> int:

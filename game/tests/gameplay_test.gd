@@ -68,6 +68,7 @@ func finish_timed_tests() -> void:
 	await test_pack()
 	await test_gem_battle()
 	await test_armed_poses()
+	await preload("res://tests/dungeon_test.gd").new().run(self)
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 

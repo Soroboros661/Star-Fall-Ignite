@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="Star Fall: Ignite"
-config/version="0.1.135"
+config/version="0.1.136"
 config/quit_on_go_back=false
 config/icon="res://art/icon.svg"
 run/main_scene="res://main.tscn"

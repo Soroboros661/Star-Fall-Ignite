@@ -16,6 +16,8 @@ const HEIGHTS := {
 signal tapped(where: Vector2)
 signal requested
 signal guide
+signal descent
+var dungeon: Button
 signal bag
 signal camp
 signal dress
@@ -78,6 +80,11 @@ func _ready() -> void:
 		menu.add_child(b)
 		Astral.wire_button(b)
 	Astral.stagger(menu)
+	dungeon = Astral.action(self,"Hollow Choir",descent.emit,234,57)
+	dungeon.position = Vector2(1024,98)
+	dungeon.focus_mode = FOCUS_NONE
+	Astral.accent(dungeon,Astral.GOLD)
+	dungeon.hide()
 	use.focus_mode = FOCUS_NONE
 	use.position = Vector2(1008,593)
 	use.size = Vector2(242,90)

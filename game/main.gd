@@ -13,6 +13,10 @@ const Astral = preload("res://scripts/astral_ui.gd")
 const Emberfall = preload("res://scripts/emberfall.gd")
 const Camp = preload("res://scripts/camp.gd")
 var camp: Camp
+const ChoirMap = preload("res://scripts/choir_map.gd")
+const Depths = preload("res://scripts/depths.gd")
+var dungeon: ChoirMap
+var in_camp := false
 const Inspection = preload("res://scripts/inspection.gd")
 
 const SPEED := 4.25
@@ -73,6 +77,7 @@ func _ready() -> void:
 	hud.guide.connect(follow_goal)
 	hud.bag.connect(toggle_inventory)
 	hud.camp.connect(open_camp)
+	hud.descent.connect(open_dungeon)
 	hud.dress.connect(open_inspection)
 	hud.options.connect(open_journal)
 	status = hud.status
@@ -101,7 +106,7 @@ func _ready() -> void:
 	update_objective()
 
 func blocked() -> bool:
-	return is_instance_valid(battle) or is_instance_valid(camp) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection) or is_instance_valid(journal)
+	return is_instance_valid(dungeon) or is_instance_valid(battle) or is_instance_valid(camp) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection) or is_instance_valid(journal)
 
 func place(at: Vector2) -> void:
 	stop_walk()
@@ -117,6 +122,8 @@ func update_objective() -> void:
 	var stage := Chapter.stage(progress.state)
 	var step: Array = Chapter.STEPS[stage]
 	hud.active_points.clear()
+	hud.dungeon.visible = field.zone==Map.Zone.VILLAGE and progress.state.commission
+	hud.dungeon.text = "Hollow Choir" if progress.state.depths.run.is_empty() else "Resume dungeon"
 	hud.goal = step[1]
 	match field.zone:
 		Map.Zone.IMPACT:
@@ -233,7 +240,7 @@ func use_point(id: String) -> void:
 			else:
 				progress.state.commission = true
 				progress.save_game()
-				status.text = "Courier: Someone cut your engines. Liora can help. Find her at Camp. Guard when the relay goes red."
+				status.text = "Courier: Someone cut your engines. Liora’s at Camp. The Hollow Choir is open. Guard when the relay goes red."
 		"gate": start_encounter(false,true)
 		"cottage":
 			if progress.state.farm_owned: enter_home()
@@ -276,18 +283,24 @@ func enter_home() -> void:
 	place(Map.SPAWN[Map.Zone.HOME])
 	status.text = "Rest at the bed or brew a flask at the hearth with two Sungrain."
 
-func open_camp(first := "") -> void:
-	if blocked(): return
+func open_camp(first := "", from_map := false) -> void:
+	if blocked() and not from_map: return
+	if from_map: dungeon.hide()
 	camp = Camp.new()
 	ui_root.add_child(camp)
 	camp.closed.connect(close_camp)
 	camp.gear_requested.connect(open_pack)
 	camp.spar.connect(spar)
-	camp.begin(progress,first)
+	camp.descent.connect(open_dungeon)
+	camp.begin(progress,first,from_map)
 	Astral.reveal(camp)
 
 func close_camp() -> void:
-	if progress.temporary:
+	if is_instance_valid(dungeon):
+		camp.queue_free()
+		camp = null
+		dungeon.returned()
+	elif progress.temporary:
 		title_requested.emit()
 	else:
 		camp.queue_free()
@@ -302,6 +315,58 @@ func spar() -> void:
 	progress.state.inventory.flask = 2
 	start_encounter(true)
 	battle.finished.connect(func(_won): open_camp(first),CONNECT_ONE_SHOT)
+
+func open_dungeon() -> void:
+	if is_instance_valid(dungeon) or not progress.state.commission: return
+	if is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(journal): return
+	in_camp = is_instance_valid(camp)
+	if in_camp:
+		camp.queue_free()
+		camp = null
+	dungeon = ChoirMap.new()
+	ui_root.add_child(dungeon)
+	dungeon.closed.connect(close_dungeon)
+	dungeon.arrange.connect(open_camp.bind("",true))
+	dungeon.pack_requested.connect(open_pack)
+	dungeon.encounter.connect(dungeon_battle)
+	dungeon.begin(progress)
+	Astral.reveal(dungeon)
+	Score.dungeon(true)
+
+func close_dungeon() -> void:
+	if not is_instance_valid(dungeon) or is_instance_valid(battle): return
+	dungeon.queue_free()
+	dungeon = null
+	Score.dungeon(false)
+	update_objective()
+	if in_camp or progress.temporary: open_camp()
+	else:
+		status.text = "Your route is saved. Tap Resume dungeon to go back." if not progress.state.depths.run.is_empty() else "The bell has gone quiet. The passage is still open."
+
+func dungeon_battle(cell: int) -> void:
+	if is_instance_valid(battle) or not is_instance_valid(dungeon): return
+	var run: Dictionary = progress.state.depths.run
+	if not Depths.valid_destination(run,cell) or cell in run.cleared: return
+	var opponents := Depths.enemies(progress,cell)
+	if opponents.is_empty(): return
+	var team := Depths.team(progress)
+	if not team.any(func(unit): return unit.hp>0): return
+	dungeon.hide()
+	Score.combat(true)
+	battle = Battle.new()
+	ui_root.add_child(battle)
+	battle.encounter = Depths.FLOOR_NAMES[run.floor]
+	battle.finished.connect(dungeon_result.bind(cell),CONNECT_ONE_SHOT)
+	battle.begin(team,opponents,progress)
+	Astral.reveal(battle)
+
+func dungeon_result(victory: bool, cell: int) -> void:
+	Score.combat(false)
+	var result := Depths.finish(progress,cell,victory,battle.party)
+	battle = null
+	dungeon.show()
+	dungeon.resolve(result)
+	interaction_held = true
 
 func open_journal() -> void:
 	if blocked(): return
@@ -385,6 +450,7 @@ func toggle_inventory() -> void:
 func open_pack(first := "") -> void:
 	if is_instance_valid(inventory_panel): return
 	if is_instance_valid(camp): camp.hide()
+	if is_instance_valid(dungeon): dungeon.hide()
 	inventory_panel = Pack.new()
 	ui_root.add_child(inventory_panel)
 	inventory_panel.closed.connect(close_pack)
@@ -406,6 +472,7 @@ func close_pack() -> void:
 		camp.selected = ""
 		camp.select(selected)
 		camp.faces[selected].grab_focus()
+	elif is_instance_valid(dungeon): dungeon.returned()
 
 func change_outfit():
 	outfit = (outfit + 1) % 2
@@ -432,6 +499,9 @@ func dismiss() -> bool:
 		if is_instance_valid(battle.book): battle.close_book()
 		elif not battle.active: battle.actions.get_child(-1).pressed.emit()
 		return true
+	if is_instance_valid(dungeon):
+		dungeon.leave()
+		return true
 	return false
 
 func _notification(what: int) -> void:
@@ -450,6 +520,7 @@ func _unhandled_input(event):
 		match event.keycode:
 			KEY_J: open_journal()
 			KEY_P: open_camp()
+			KEY_H: open_dungeon()
 			KEY_I: toggle_inventory()
 			KEY_C: open_inspection()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:

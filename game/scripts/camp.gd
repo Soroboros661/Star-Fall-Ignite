@@ -6,6 +6,7 @@ const Progress = preload("res://scripts/progress.gd")
 const HeroView = preload("res://scripts/hero_view.gd")
 const CAMP = preload("res://art/company/camp.png")
 signal gear_requested(hero: String)
+signal descent
 signal spar
 signal closed
 var data: Progress
@@ -33,7 +34,7 @@ func button(parent: Control, text: String, callback: Callable, where: Vector2, w
 	Astral.accent(b,tint)
 	return b
 
-func begin(progress: Progress, first := "") -> void:
+func begin(progress: Progress, first := "", expedition := false) -> void:
 	size = Vector2(1280,720)
 	data = progress
 	var sky := TextureRect.new()
@@ -88,7 +89,7 @@ func begin(progress: Progress, first := "") -> void:
 	role.add_theme_font_size_override("font_size",19)
 	card.add_child(role)
 	button(card,"Gear",func(): gear_requested.emit(selected),Vector2(319,14),103,51)
-	back = button(card,"Title" if data.temporary else "Return",closed.emit,Vector2(433,14),125,51,Astral.GOLD)
+	back = button(card,"Title" if data.temporary and not expedition else "Return",closed.emit,Vector2(433,14),125,51,Astral.GOLD)
 	story.position = Vector2(25,103)
 	story.size = Vector2(528,82)
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -110,8 +111,10 @@ func begin(progress: Progress, first := "") -> void:
 	add_child(bar)
 	squad.position = Vector2(17,14)
 	bar.add_child(squad)
-	if data.temporary:
-		button(bar,"Spar",spar.emit,Vector2(494,0),142,52)
+	if data.temporary and not expedition:
+		button(bar,"Spar",spar.emit,Vector2(512,0),124,52)
+	if data.state.commission and not expedition:
+		button(bar,"Dungeon",descent.emit,Vector2(374 if data.temporary else 479,0),133 if data.temporary else 156,52,Astral.GOLD)
 	select(first if Company.HEROES.has(first) else Company.active(data.state)[0])
 	faces[selected].grab_focus()
 

@@ -1,7 +1,8 @@
 extends Node
 ## One pair of looping music players persists across the title, field and battles.
-const TRACKS := [preload("res://audio/pass.ogg"),preload("res://audio/duel.ogg")]
+const TRACKS := [preload("res://audio/pass.ogg"),preload("res://audio/duel.ogg"),preload("res://audio/choir.ogg")]
 const CUES := {
+	"bell":[preload("res://audio/bell.wav"),-3.0],
 	"select":[preload("res://audio/select.wav"),-13.0],
 	"sword":[preload("res://audio/sword.wav"),-7.0],
 	"jab":[preload("res://audio/jab.wav"),-2.0],
@@ -15,6 +16,8 @@ var music := 0.66
 var effects := 0.78
 var mix := 0.0
 var battle := false
+var underground := false
+var depth := 0.0
 var playback := DisplayServer.get_name() != "headless"
 var players: Array[AudioStreamPlayer] = []
 var sounds: Array[AudioStreamPlayer] = []
@@ -70,9 +73,12 @@ static func fx(name_: String, pitch := 1.0) -> void:
 static func combat(enabled: bool) -> void:
 	if is_instance_valid(current): current.battle = enabled
 
+static func dungeon(enabled: bool) -> void:
+	if is_instance_valid(current): current.underground = enabled
+
 func apply_volume() -> void:
 	for i in players.size():
-		var amount := music*sqrt(mix if i == 1 else 1.0-mix)
+		var amount := music*sqrt(mix if i == 1 else (1.0-mix)*(depth if i == 2 else 1.0-depth))
 		var player := players[i]
 		if amount == 0:
 			player.stream_paused = true
@@ -85,6 +91,8 @@ func apply_volume() -> void:
 
 func _process(delta: float) -> void:
 	var goal := 1.0 if battle else 0.0
-	if mix == goal: return
+	var destination := 1.0 if underground else 0.0
+	if mix==goal and depth==destination: return
+	depth = move_toward(depth,destination,delta*1.72)
 	mix = move_toward(mix,goal,delta*2.25)
 	apply_volume()
