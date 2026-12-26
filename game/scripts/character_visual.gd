@@ -144,3 +144,20 @@ func apply_cosmetics(variants: Dictionary, dyes: Dictionary, palette: Array) -> 
 				mesh.material_override.set_shader_parameter("dye",Color(palette[index]))
 			elif mesh != torso:
 				mesh.material_override.set_shader_parameter("dye",mesh.get_meta("base_dye"))
+
+func equipment(worn: Dictionary, variants: Dictionary, dyes: Dictionary, palette: Array) -> void:
+	var gear = preload("res://scripts/armory.gd")
+	var art = preload("res://scripts/relic_art.gd")
+	var key: String = worn.get("main_hand","")
+	var kind: String = gear.weapon(worn,"traveler")
+	weapon.mesh = Model.shape(kind)
+	weapon.quaternion = Quaternion(Vector3.UP,Vector3(-0.24,0.89,-0.35).normalized()) if kind in ["staff","bow","spear"] else Quaternion(Vector3.UP,Vector3(-0.235,-0.54,-0.81).normalized())
+	equip(1 if key not in ["","survival_blade"] else 0)
+	apply_cosmetics(variants,dyes,palette)
+	var parts := {"chest":"torso","leggings":"legs","feet":"boots","main_hand":"weapon"}
+	for slot in parts:
+		var dye: String = worn.get(slot,"")
+		if worn.has("cosmetic") and slot!="main_hand": dye = worn.cosmetic
+		if dye=="" or dyes.has(parts[slot]): continue
+		for part in slots[parts[slot]]:
+			part.material_override.set_shader_parameter("dye",art.shade(dye))

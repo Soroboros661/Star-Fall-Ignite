@@ -1,5 +1,6 @@
 extends RefCounted
 const Company = preload("res://scripts/company.gd")
+const Armory = preload("res://scripts/armory.gd")
 const LIMIT := 65536
 const PATH := "user://progress.json"
 var save_path := PATH
@@ -8,8 +9,13 @@ const DYES := ["#394963","#883d56","#397d78","#c4a66b","#ded8e9"]
 const SLOTS := ["torso","legs","boots","gloves","cloak","weapon"]
 const CROPS := {"sungrain":{"seed":"grain_seed","days":2,"buy":3,"sell":8},"moonroot":{"seed":"moon_seed","days":3,"buy":5,"sell":12}}
 const ITEMS := {"flask":{"name":"Healing Flask","attack":0},"starblade":{"name":"Royal Starblade","attack":9},"moon_seed":{"name":"Moonroot Seed","attack":0},"moonroot":{"name":"Moonroot","attack":0},"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
-const DEFAULTS := {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"lineup":[],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
+const DEFAULTS := {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"lineup":[],"gear":{},"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
 var state: Dictionary = DEFAULTS.duplicate(true)
+
+var last_loot := ""
+
+func _init() -> void:
+	state.gear = Armory.start()
 
 static func whole(value: Variant, maximum := 1000000000) -> bool:
 	if not (value is int or value is float): return false
@@ -22,7 +28,7 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 	var clean: Dictionary = DEFAULTS.duplicate(true)
 	for key in DEFAULTS:
 		if not data.has(key):
-			if strict and key != "lineup": return {}
+			if strict and key not in ["lineup","gear"]: return {}
 			continue
 		var value: Variant = data[key]
 		if DEFAULTS[key] is int:
@@ -61,6 +67,8 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 		if not clean.party.has("nysera"): clean.party.insert(1,"nysera")
 	for hero in clean.party:
 		if hero != "traveler" and not clean[Company.HEROES[hero].gate]: return {}
+	if not data.has("gear"): clean.gear = Armory.start(clean.weapon)
+	if not Armory.valid(clean): return {}
 	return clean
 
 static func parse_save(text: String, strict := false) -> Dictionary:
@@ -128,9 +136,28 @@ func recruit_nysera() -> void:
 func team(first_rescue := false) -> Array[Dictionary]:
 	var members: Array[Dictionary] = []
 	for id in (["traveler","nysera"] if first_rescue else Company.active(state)):
-		var stats := {"attack":attack_bonus()} if id == "traveler" else {}
-		members.append(Company.member(id,party_level(),stats))
+		members.append(combatant(id))
 	return members
+
+func combatant(id: String) -> Dictionary:
+	var worn := Armory.loadout(state,id)
+	var member := Company.member(id,party_level(),Armory.bonuses(state,worn))
+	member.weapon = Armory.weapon(worn,id)
+	member.worn = worn.duplicate()
+	return member
+
+func gear_change(method: Callable, args: Array) -> bool:
+	var before := state.duplicate(true)
+	if not method.callv([state]+args): return false
+	if save_game(): return true
+	state = before
+	return false
+
+func wear(hero: String, slot: String, item: String, transfer := false) -> bool:
+	return gear_change(Armory.equip,[hero,slot,item,transfer])
+
+func socket(item: String, at: int, stone: String) -> bool:
+	return gear_change(Armory.inlay,[item,at,stone])
 
 func enlist(id: String) -> bool:
 	var before := state.duplicate(true)
@@ -149,17 +176,16 @@ func switch(id: String, lead := false) -> bool:
 func equip_weapon(id: String) -> bool:
 	if not ITEMS.has(id) or int(state["inventory"].get(id,0)) < 1: return false
 	if int(ITEMS[id]["attack"]) <= 0: return false
-	state["weapon"] = id
-	save_game()
-	return true
+	return wear("traveler","main_hand",id)
 func attack_bonus() -> int:
-	return int(ITEMS.get(state["weapon"],{}).get("attack",0))
+	return int(Armory.bonuses(state,Armory.loadout(state,"traveler")).get("attack",0))
 func party_level() -> int:
 	return clampi(1 + int(state["xp"])/50,1,10)
 
 func patrol_reward() -> void:
 	state["xp"] += 25
 	state["credits"] += 5
+	last_loot = Armory.reward_text(Armory.award(state,randi(),1))
 	save_game()
 
 func summary() -> String:
@@ -167,8 +193,14 @@ func summary() -> String:
 	lines.append("Party Lv %d • %d XP • +%d attack" % [party_level(),state["xp"],party_level()-1])
 	for id in state["inventory"]:
 		lines.append("%s x%d" % [ITEMS.get(id,{}).get("name",id),state["inventory"][id]])
-	lines.append("Equipped: " + str(ITEMS.get(state["weapon"],{}).get("name","None")))
+	lines.append("Traveler’s weapon: " + str(primary("traveler").name))
 	return "\n".join(lines)
+
+func primary(id: String) -> Dictionary:
+	var worn := Armory.loadout(state,id)
+	if not worn.has("main_hand"): return {"name":Company.HEROES[id].weapon.capitalize(),"attack":0}
+	var item: Dictionary = Armory.library()[worn.main_hand]
+	return {"name":item.name,"attack":Armory.attributes(state,item.id).get("attack",0)}
 
 func buy_farm() -> bool:
 	if state["farm_owned"] or not state["village"] or state["credits"] < 20: return false

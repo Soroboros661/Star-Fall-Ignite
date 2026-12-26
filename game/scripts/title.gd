@@ -172,6 +172,7 @@ func practice() -> void:
 	progress.state.party = Progress.Company.ORDER.duplicate()
 	progress.state.lineup = ["kaia","selene","liora"]
 	progress.state.xp = 100
+	Progress.Armory.practice(progress.state)
 	progress.state.beacon = true
 	progress.state.rescued = true
 	progress.state.village = true

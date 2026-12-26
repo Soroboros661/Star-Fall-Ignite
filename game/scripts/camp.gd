@@ -5,6 +5,7 @@ const Company = preload("res://scripts/company.gd")
 const Progress = preload("res://scripts/progress.gd")
 const HeroView = preload("res://scripts/hero_view.gd")
 const CAMP = preload("res://art/company/camp.png")
+signal gear_requested(hero: String)
 signal spar
 signal closed
 var data: Progress
@@ -83,9 +84,11 @@ func begin(progress: Progress, first := "") -> void:
 	head.position = Vector2(24,18)
 	head.add_theme_font_size_override("font_size",31)
 	card.add_child(head)
-	role.position = Vector2(25,62)
+	role.position = Vector2(25,70)
+	role.add_theme_font_size_override("font_size",19)
 	card.add_child(role)
-	back = button(card,"Title" if data.temporary else "Return",closed.emit,Vector2(433,20),125,55,Astral.GOLD)
+	button(card,"Gear",func(): gear_requested.emit(selected),Vector2(319,14),103,51)
+	back = button(card,"Title" if data.temporary else "Return",closed.emit,Vector2(433,14),125,51,Astral.GOLD)
 	story.position = Vector2(25,103)
 	story.size = Vector2(528,82)
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -115,7 +118,7 @@ func begin(progress: Progress, first := "") -> void:
 func select(id: String) -> void:
 	if id == selected: return
 	selected = id
-	portrait.show_hero(id)
+	portrait.show_hero(id,Progress.Armory.loadout(data.state,id))
 	for child in skills.get_children():
 		skills.remove_child(child)
 		child.queue_free()
@@ -154,7 +157,8 @@ func update_team() -> void:
 	for id in active: names.append(Company.HEROES[id].name)
 	squad.text = ("Practice   /   " if data.temporary else "Front to back    /    ")+"   ·   ".join(names)
 	head.text = hero.name
-	role.text = "%s      /      %d HP     ·     %d ATK" % [hero.job,hero.hp,hero.attack+data.party_level()-1+(data.attack_bonus() if selected=="traveler" else 0)]
+	var member := data.combatant(selected)
+	role.text = "%s      /      %d HP     ·     %d ATK" % [hero.job,member.max_hp,member.attack]
 	role.modulate = Company.tint(selected)
 	story.text = hero.bio
 	join.text = "Recruit" if can_join else "Awaiting contract"

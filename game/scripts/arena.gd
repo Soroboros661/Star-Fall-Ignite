@@ -4,6 +4,7 @@ const Companion = preload("res://scripts/companion_actor.gd")
 const Techniques = preload("res://scripts/techniques.gd")
 const Astral = preload("res://scripts/astral_ui.gd")
 const Stance = preload("res://scripts/stance.gd")
+const Armed = preload("res://scripts/armed_actor.gd")
 const Actor = preload("res://scripts/battle_actor.gd")
 const Effect = preload("res://scripts/battle_effect.gd")
 const RELAY = preload("res://art/relay_sky.png")
@@ -115,7 +116,12 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 	shadow.color = Color(0.02,0.03,0.09,0.6)
 	body.add_child(shadow)
 	shadows[id] = shadow
-	if unit.get("id","") in Companion.SHEETS:
+	if ally and Armed.needed(unit):
+		var armed := Armed.new()
+		body.add_child(armed)
+		armed.setup(unit)
+		drawings[id] = armed
+	elif unit.get("id","") in Companion.SHEETS:
 		var companion := Companion.new()
 		body.add_child(companion)
 		companion.setup(unit.id)
@@ -214,7 +220,7 @@ func impact(actor: String, action: String, victim: String, damage: int) -> void:
 	var tint := Astral.MINT if guarded else Astral.GOLD
 	show_number("GUARD" if guarded else "−%d" % damage,at+offset,tint)
 	if Astral.reduced_motion: return
-	if victim == "Nysera" and damage > 0: nysera.speed = 760.0
+	if victim == "Nysera" and damage > 0 and is_instance_valid(nysera): nysera.speed = 760.0
 	var body: Node2D = fighters[victim]
 	var power := action == "Skill"
 	var hit := Effect.Kind.CUT
@@ -249,6 +255,8 @@ func contact(id: String, enemy: String, action := "Attack") -> Vector2:
 	var direction := signf(positions[enemy].x-positions[id].x)
 	var reach := 104.0 if id == "Nysera" else 131.0
 	if id == "Nysera" and action == "Skill": reach = 62.0
+	if drawings[id] is Armed:
+		reach = 103.0 if styles.get(id,"")=="fists" else 95.0+float(Armed.LENGTH[styles[id]])*0.60
 	return positions[enemy]-Vector2(direction*reach,0)
 
 func strike(id: String, action: String, enemy: String, kind := "") -> void:
@@ -258,20 +266,21 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 	if effects.has(id) and effects[id].is_valid(): effects[id].kill()
 	body.modulate = Color.WHITE
 	var origin: Vector2 = positions[id]
-	var lunge := body.create_tween()
-	effects[id] = lunge
 	if kind in Techniques.SUPPORT:
 		effect(Effect.Kind.HEAL,origin+Vector2(0,-165),Company.tint(id.to_lower()))
 		return
-	if id in ["Liora","Selene"] or kind in ["chain","sweep","crash","firestorm"]:
+	var lunge := body.create_tween()
+	effects[id] = lunge
+	var ranged: bool = styles.get(id,"") in ["staff","bow"]
+	if ranged or kind in ["chain","sweep","crash","firestorm","rain","void","leaves","venom","chill","expose"]:
 		var tint := Company.tint(id.to_lower())
 		var start := origin+Vector2(75,-217)
 		var finish: Vector2 = positions[enemy]+Vector2(-7,-145)
 		if kind in ["crash","rain","void"]: start = finish+Vector2(-105,-385)
 		lunge.tween_interval(0.108)
-		lunge.tween_callback(projectile.bind(start,finish,tint,kind,id))
+		lunge.tween_callback(projectile.bind(start,finish,tint,kind,"Liora" if styles.get(id)=="bow" else id))
 		return
-	var jab := id == "Nysera" and action == "Attack"
+	var jab: bool = id == "Nysera" and action == "Attack" and styles.get(id,"") in ["","fists"]
 	var direction := signf(positions[enemy].x-origin.x)
 	body.z_index = 1
 	var prep := 0.15 if jab else 0.06

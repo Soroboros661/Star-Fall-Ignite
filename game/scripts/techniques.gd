@@ -5,6 +5,9 @@ const Company = preload("res://scripts/company.gd")
 const SUPPORT := ["aegis","charge","fortify","mend","spring"]
 const AREA := ["sweep","chain","firestorm","rain","void","leaves"]
 
+static func stat(unit: Dictionary, key: String) -> int:
+	return int(unit.get("bonuses",{}).get(key,0))
+
 static func known(user: Dictionary) -> Array:
 	return Company.SPELLS.get(user.get("id",str(user.name).to_lower()),Company.SPELLS.traveler)
 
@@ -36,6 +39,7 @@ static func damage(actor: Dictionary, enemy: Dictionary, kind: String, primary: 
 	return power
 
 static func apply(fight, actor: Dictionary, kind: String, primary: int) -> void:
+	var bonus := stat(actor,"mend")
 	match kind:
 		"aegis":
 			for unit in fight.party: shield(fight,unit,7)
@@ -43,7 +47,7 @@ static func apply(fight, actor: Dictionary, kind: String, primary: int) -> void:
 			actor.guard = true
 			shield(fight,actor,14)
 		"charge":
-			heal(fight,actor,10)
+			heal(fight,actor,10+bonus)
 			for unit in fight.party:
 				if unit == actor or unit.hp <= 0: continue
 				unit.focus = mini(2,unit.focus+1)
@@ -52,9 +56,9 @@ static func apply(fight, actor: Dictionary, kind: String, primary: int) -> void:
 			var patient := actor
 			for unit in fight.party:
 				if unit.hp > 0 and unit.max_hp-unit.hp > patient.max_hp-patient.hp: patient = unit
-			heal(fight,patient,22)
+			heal(fight,patient,22+bonus)
 		"spring":
-			for unit in fight.party: heal(fight,unit,16,true)
+			for unit in fight.party: heal(fight,unit,16+bonus,true)
 		_:
 			for i in range(fight.enemies.size()):
 				var enemy: Dictionary = fight.enemies[i]
@@ -69,7 +73,7 @@ static func apply(fight, actor: Dictionary, kind: String, primary: int) -> void:
 					"chill","void": enemy.weak = maxi(enemy.get("weak",0),6 if kind == "chill" else 4)
 					"expose": enemy.expose = 3
 			if kind == "leaves":
-				for unit in fight.party: heal(fight,unit,4)
+				for unit in fight.party: heal(fight,unit,4+bonus)
 	fight.sync_health()
 
 static func afflictions(fight, enemy: Dictionary) -> void:
@@ -81,6 +85,7 @@ static func afflictions(fight, enemy: Dictionary) -> void:
 		fight.combat_event.emit("Embers" if kind == "burn" else "Poison",kind.capitalize(),enemy.name,harm)
 
 static func incoming(unit: Dictionary, amount: int) -> int:
+	amount -= roundi(amount*0.01*mini(60,stat(unit,"armor")))
 	var shielded := mini(amount,unit.get("barrier",0))
 	unit.barrier = unit.get("barrier",0)-shielded
 	var hit := mini(unit.hp,maxi(0,amount-shielded))

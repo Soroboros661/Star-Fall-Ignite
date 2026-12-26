@@ -100,7 +100,7 @@ func create_traveler() -> void:
 	cam.size = 2.32
 	cam.current = true
 	traveler.add_child(Astral.heading("Field equipment"))
-	var weapon: Dictionary = progress.ITEMS[progress.state.weapon]
+	var weapon: Dictionary = progress.primary("traveler")
 	traveler.add_child(Astral.label("%s    /    +%d attack    ·    Party Lv %d" % [weapon.name,weapon.attack,progress.party_level()],21,Astral.MINT))
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -171,8 +171,7 @@ func refresh() -> void:
 		palette[i].text = "◆" if i == chosen else ""
 		palette[i].add_theme_color_override("font_color",Astral.INK if i >= 3 else Color.WHITE)
 	for model in [avatar,live_avatar]:
-		model.equip(1 if progress.state.weapon in ["hunter_blade","starblade"] else 0)
-		model.apply_cosmetics(progress.state.wardrobe,progress.state.dyes,progress.DYES)
+		model.equipment(progress.Armory.loadout(progress.state,"traveler"),progress.state.wardrobe,progress.state.dyes,progress.DYES)
 	if slot == "weapon": avatar.weapon.visible = true
 
 func create_companion() -> void:

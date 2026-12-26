@@ -25,8 +25,8 @@ var progress := Progress.new()
 var portrait := NyseraPortrait.new()
 var status: Label
 var ui_root := Control.new()
-var inventory_panel: PanelContainer
-var inventory_text: Label
+const Pack = preload("res://scripts/pack.gd")
+var inventory_panel: Pack
 var village_panel: PanelContainer
 var inspection: PanelContainer
 var journal: PanelContainer
@@ -90,9 +90,7 @@ func _ready() -> void:
 	activated = progress.state.beacon
 	rescued = progress.state.rescued
 	Astral.reduced_motion = progress.state.reduced_motion
-	outfit = 1 if progress.state.weapon in ["hunter_blade","starblade"] else 0
-	visual.equip(outfit)
-	visual.apply_cosmetics(progress.state.wardrobe,progress.state.dyes,progress.DYES)
+	apply_loadout()
 	if progress.state.village:
 		enter_village()
 	else:
@@ -283,6 +281,7 @@ func open_camp(first := "") -> void:
 	camp = Camp.new()
 	ui_root.add_child(camp)
 	camp.closed.connect(close_camp)
+	camp.gear_requested.connect(open_pack)
 	camp.spar.connect(spar)
 	camp.begin(progress,first)
 	Astral.reveal(camp)
@@ -379,66 +378,34 @@ func open_homestead(page := Emberfall.Page.GARDEN) -> void:
 	Astral.reveal(village_panel)
 
 func toggle_inventory() -> void:
-	if blocked() and not is_instance_valid(inventory_panel): return
 	if is_instance_valid(inventory_panel):
-		inventory_panel.queue_free()
-		inventory_panel = null
-		return
-	inventory_panel = PanelContainer.new()
+		close_pack()
+	elif not blocked(): open_pack()
+
+func open_pack(first := "") -> void:
+	if is_instance_valid(inventory_panel): return
+	if is_instance_valid(camp): camp.hide()
+	inventory_panel = Pack.new()
 	ui_root.add_child(inventory_panel)
-	inventory_panel.position = Vector2(138,150)
-	var columns := HBoxContainer.new()
-	columns.name = "Columns"
-	columns.add_theme_constant_override("separation",32)
-	inventory_panel.add_child(columns)
-	var layout := VBoxContainer.new()
-	columns.add_child(layout)
-	layout.add_child(Astral.heading("01    /    FIELD PACK"))
-	var summary := ScrollContainer.new()
-	summary.custom_minimum_size = Vector2(462,310)
-	layout.add_child(summary)
-	inventory_text = Label.new()
-	inventory_text.add_theme_font_size_override("font_size",19)
-	inventory_text.add_theme_constant_override("line_spacing",6)
-	summary.add_child(inventory_text)
-	inventory_text.text = progress.summary()
-	var weapons := VBoxContainer.new()
-	weapons.name = "Weapons"
-	columns.add_child(weapons)
-	weapons.add_child(Astral.heading("02    /    ARMORY"))
-	for id in ["survival_blade","hunter_blade","starblade"]:
-		var b := Button.new()
-		b.name = id
-		b.custom_minimum_size = Vector2(450,68)
-		b.disabled = not progress.state.inventory.has(id)
-		Astral.wire_button(b)
-		weapons.add_child(b)
-		b.pressed.connect(equip_item.bind(id))
-	var close := Button.new()
-	close.text = "Return to field"
-	weapons.add_child(close)
-	Astral.wire_button(close)
-	close.pressed.connect(toggle_inventory)
-	close.grab_focus()
-	refresh_weapons(weapons)
+	inventory_panel.closed.connect(close_pack)
+	inventory_panel.changed.connect(apply_loadout)
+	inventory_panel.begin(progress,first)
 	Astral.reveal(inventory_panel)
-	Astral.stagger(weapons)
 
-func refresh_weapons(row: VBoxContainer) -> void:
-	for id in ["survival_blade","hunter_blade","starblade"]:
-		var b := row.get_node(id) as Button
-		var selected: bool = progress.state.weapon == id
-		var tag := "Locked" if b.disabled else ("Equipped" if selected else "Equip")
-		b.text = "%s    +%d     •     %s" % [progress.ITEMS[id].name,progress.ITEMS[id].attack,tag]
-		Astral.accent(b,Color("#f8cd83" if selected else "#92ded9"))
+func apply_loadout() -> void:
+	var equipped := Progress.Armory.loadout(progress.state,"traveler")
+	outfit = 1 if equipped.get("main_hand","") not in ["","survival_blade"] else 0
+	visual.equipment(equipped,progress.state.wardrobe,progress.state.dyes,progress.DYES)
 
-func equip_item(id: String) -> void:
-	if progress.equip_weapon(id):
-		inventory_text.text = progress.summary()
-		refresh_weapons(inventory_panel.get_node("Columns/Weapons"))
-		outfit = 1 if id in ["hunter_blade","starblade"] else 0
-		visual.equip(outfit)
-		visual.apply_cosmetics(progress.state["wardrobe"],progress.state["dyes"],progress.DYES)
+func close_pack() -> void:
+	var selected := inventory_panel.hero
+	inventory_panel.queue_free()
+	inventory_panel = null
+	if is_instance_valid(camp):
+		camp.show()
+		camp.selected = ""
+		camp.select(selected)
+		camp.faces[selected].grab_focus()
 
 func change_outfit():
 	outfit = (outfit + 1) % 2
@@ -446,10 +413,14 @@ func change_outfit():
 	visual.apply_cosmetics(progress.state.wardrobe,progress.state.dyes,progress.DYES)
 
 func dismiss() -> bool:
+	if is_instance_valid(inventory_panel):
+		if is_instance_valid(inventory_panel.modal): inventory_panel.close_overlay()
+		else: close_pack()
+		return true
 	if is_instance_valid(camp):
 		close_camp()
 		return true
-	for panel in [journal,inventory_panel,inspection,village_panel]:
+	for panel in [journal,inspection,village_panel]:
 		if is_instance_valid(panel):
 			panel.queue_free()
 			return true
@@ -512,7 +483,10 @@ func start_encounter(patrol: bool, boss := false) -> void:
 			enemy.max_hp = enemy.hp
 			enemy.attack += 3
 	if boss:
-		opponents = [{"name":"Relay Guardian","hp":124,"max_hp":124,"attack":9,"guardian":true}]
+		var health := 124
+		# An additional combatant adds one more spell per round.
+		if members.size()==3: health += 76
+		opponents = [{"name":"Relay Guardian","hp":health,"max_hp":health,"attack":9,"guardian":true}]
 	battle.finished.connect(encounter_result.bind(patrol,boss))
 	battle.combat_event.connect(_on_combat_event)
 	battle.action_performed.connect(_on_combat_action)
@@ -544,7 +518,7 @@ func encounter_result(victory: bool, patrol: bool, boss := false) -> void:
 		return
 	if patrol:
 		if victory: progress.patrol_reward()
-		status.text = "Patrol won! +25 XP, +5 credits. Party Lv %d" % progress.party_level() if victory else "Patrol lost. Regroup in Emberfall."
+		status.text = "Patrol won! +25 XP, +5 credits.  %s." % progress.last_loot if victory else "Patrol lost. Regroup in Emberfall."
 		return
 	rescued = victory
 	if victory: progress.recruit_nysera()

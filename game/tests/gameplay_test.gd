@@ -64,6 +64,10 @@ func finish_timed_tests() -> void:
 	await test_journeys()
 	await test_company()
 	await test_class_actions()
+	test_equipment()
+	await test_pack()
+	await test_gem_battle()
+	await test_armed_poses()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -768,6 +772,7 @@ func test_company() -> void:
 	check(Progress.read_code(p.transfer_code()).is_empty(),"Reject unearned contract")
 	var old := Progress.DEFAULTS.duplicate(true)
 	old.erase("lineup")
+	old.erase("gear")
 	check(not Progress.normalize(old,true).is_empty(),"Pre-company transfers remain readable")
 
 	var boot = preload("res://scripts/title.gd").new()
@@ -862,4 +867,185 @@ func test_class_actions() -> void:
 			battle.queue_free()
 			await process_frame
 	check(techniques.size()==19,"20 class spells use 19 resolution patterns")
+	astral.reduced_motion = previous
+
+func test_equipment() -> void:
+	var g = Progress.Armory
+	var p := Progress.new()
+	p.temporary = true
+	p.state.beacon = true
+	p.recruit_nysera()
+	check(g.library().size()==87 and g.GEMS.size()==11,"Complete item and gemstone libraries")
+	check(p.attack_bonus()==3 and p.combatant("nysera").attack==12,"A legacy start has the original stats")
+	check(not p.wear("traveler","feet","w50") and not p.wear("kaia","main_hand","w50"),"Reject incompatible gear or unrecruited wearer")
+	check(not p.wear("traveler","main_hand","starblade") and not p.wear("traveler","main_hand","ghost"),"Unknown and unearned relics cannot be equipped")
+	check(p.wear("nysera","main_hand","w50") and not p.wear("traveler","main_hand","w50"),"Reserve a single item for its wearer")
+	check(p.wear("traveler","main_hand","w50",true) and g.holder(p.state,"w50")=="traveler" and not g.loadout(p.state,"nysera").has("main_hand"),"Explicit transfer moves the sole copy")
+	check(not p.socket("w50",-1,"ruby") and not p.socket("w50",1,"ruby") and not p.socket("w50",0,"pearl"),"Socket bounds and valid gem IDs")
+	var attack := p.attack_bonus()
+	check(p.socket("w50",0,"ruby") and p.attack_bonus()==attack+2,"Ruby modifies the equipped weapon")
+	check(not p.socket("w50",0,"ruby") and not p.socket("w20",0,"ruby"),"No duplicated gem or replacement payment")
+	check(p.socket("w50",0,"emerald") and p.state.gear.gems.ruby==1 and p.attack_bonus()==attack,"Swap refunds the first gem")
+	check(p.socket("w50",0,"") and p.state.gear.gems.emerald==1 and not p.socket("w50",0,""),"Removal refunds once")
+	var legacy := p.state.duplicate(true)
+	legacy.erase("gear")
+	legacy.weapon = "hunter_blade"
+	check(Progress.normalize(legacy,true).gear.worn.traveler.main_hand=="hunter_blade","Migrate already equipped weapon")
+	var copy := p.state.duplicate(true)
+	for i in 93:
+		var first: Dictionary = g.award(copy,100+i,i%4+1)
+		var second: Dictionary = g.award(p.state,100+i,i%4+1)
+		check(first == second,"Seeded loot reproducibility")
+	check(p.state.gear.found.size()==80 and copy==p.state,"No duplicate drops and finite pool pays credits")
+	g.practice(p.state)
+	for key in g.catalog:
+		var item: Dictionary = g.catalog[key]
+		check(p.wear("nysera",item.slot,key,true),"Equip "+key+" independent of class")
+		check(g.stones(p.state,key).size()==item.holes,"Socket count from schema")
+		for i in range(item.holes):
+			p.state.gear.gems.ruby += 1
+			check(p.socket(key,i,"ruby"),"Populate each socket")
+	for key in g.SETS:
+		for slot in ["chest","leggings","feet","accessory"]:
+			check(p.wear("nysera",slot,key+"_"+slot),"Set member available")
+		var worn: Dictionary = g.loadout(p.state,"nysera")
+		var bonus: Dictionary = g.bonuses(p.state,worn)
+		var spec: Array = g.SETS[key]
+		var sum := 0
+		for gear in worn.values(): sum += int(g.attributes(p.state,gear).get(spec[2],0))
+		check(bonus[spec[2]]==sum+spec[3],"Activate "+spec[0]+" at four pieces")
+		p.wear("nysera","feet","")
+		check(g.pieces(worn,key)==3 and g.bonuses(p.state,worn).get(spec[2],0)==sum-g.attributes(p.state,key+"_feet").get(spec[2],0),"Remove bonus on breaking a set")
+	var code := p.transfer_code()
+	check(code.length()>5000 and code.length()<=Progress.LIMIT and Progress.read_code(code)==p.state,"Round trip fully socketed collection")
+	var valid := p.state.duplicate(true)
+	p.state.gear.sockets.w50 = ["stone"]
+	check(Progress.read_code(p.transfer_code()).is_empty(),"Reject malformed socket gem")
+	p.state = valid.duplicate(true)
+	p.state.gear.worn.traveler.main_hand = p.state.gear.worn.nysera.main_hand
+	check(Progress.read_code(p.transfer_code()).is_empty(),"Reject one item on two people")
+	p.state = valid.duplicate(true)
+	p.state.gear.found.w20 = -5
+	check(Progress.read_code(p.transfer_code()).is_empty(),"Reject negative equipment roll")
+	p.state = valid
+	p.state.gear.gems.ruby = 0.25
+	check(Progress.read_code(p.transfer_code()).is_empty(),"Reject fractional gem counts")
+
+func test_pack() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var previous: bool = astral.reduced_motion
+	var world = preload("res://main.gd").new()
+	var p: Progress = world.progress
+	p.save_path = "user://gear_%d.json" % Time.get_ticks_usec()
+	p.state.reduced_motion = true
+	p.state.beacon = true
+	p.recruit_nysera()
+	root.add_child(world)
+	world.hud.bag.emit()
+	await process_frame
+	var pack = world.inventory_panel
+	check(pack.get_global_rect().end.x<=1280 and pack.get_global_rect().end.y<=720,"Armory fits landscape")
+	pack.selector.nysera.pressed.emit()
+	pack.slots.cosmetic.pressed.emit()
+	check(pack.buy.visible and not pack.equip.visible,"Outfits preview before spending")
+	var funds := int(p.state.credits)
+	var price := int(pack.price())
+	pack.buy.pressed.emit()
+	pack.purchase()
+	check(p.state.credits==funds-price and pack.equip.visible,"Purchase exactly once")
+	pack.equip.pressed.emit()
+	check(p.combatant("nysera").worn.cosmetic==pack.item and pack.view.figure.region_enabled,"Equip alternate painted outfit")
+	pack.slots.main_hand.pressed.emit()
+	var expected: String = pack.item
+	pack.equip.pressed.emit()
+	pack.sockets.pressed.emit()
+	await process_frame
+	check(pack.modal.visible and pack.gem_options.size()==11,"Open all gemstone choices")
+	pack.gem_options.ruby.pressed.emit()
+	check(p.load_game() and p.state.gear.sockets[expected][0]=="ruby","Persist gem choice through UI")
+	pack.show_stats()
+	world.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(is_instance_valid(pack) and not is_instance_valid(pack.modal),"Back closes stats without losing the pack")
+	pack.show_supplies()
+	world.dismiss()
+	world.dismiss()
+	await process_frame
+	world.open_camp("nysera")
+	world.camp.gear_requested.emit("nysera")
+	check(world.inventory_panel.hero=="nysera" and not world.camp.visible,"Open gear in current camp context")
+	world.close_pack()
+	check(world.camp.selected=="nysera" and world.camp.visible,"Return to character")
+	world.close_camp()
+	Progress.Armory.practice(p.state)
+	var meshes := []
+	for i in 8:
+		p.wear("traveler","main_hand","w%d3"%i,true)
+		world.apply_loadout()
+		var mesh = world.visual.weapon.mesh
+		check(world.visual.weapon.visible and mesh.get_surface_count()==1 and mesh not in meshes,"Distinct 3D weapon "+str(i))
+		meshes.append(mesh)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
+	world.queue_free()
+	await process_frame
+	astral.reduced_motion = previous
+
+func test_gem_battle() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var previous: bool = astral.reduced_motion
+	astral.reduced_motion = true
+	var battle := Battle.new()
+	root.add_child(battle)
+	var member := Progress.Company.member("traveler",1,{"focus":1,"ward":6,"leech":2,"armor":20,"thorns":3,"regen":1,"spell":4})
+	var party: Array[Dictionary] = [member]
+	var foes: Array[Dictionary] = [{"name":"Hunter","hp":50,"max_hp":50,"attack":15}]
+	battle.begin(party,foes)
+	check(battle.party[0].focus==2 and battle.party[0].barrier==6,"Focus and barrier bonuses at battle start")
+	battle.party[0].hp = 40
+	battle.take_turn("Skill")
+	check(battle.party[0].hp==37 and battle.enemies[0].hp==32,"Spell damage, armor, barrier, drain, thorns and regen resolve in order")
+	battle.queue_free()
+	await process_frame
+	astral.reduced_motion = previous
+
+func test_armed_poses() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var armed = preload("res://scripts/armed_actor.gd")
+	var previous: bool = astral.reduced_motion
+	astral.reduced_motion = true
+	var p := Progress.new()
+	p.temporary = true
+	p.state.party = Progress.Company.ORDER.duplicate()
+	Progress.Armory.practice(p.state)
+	for id in p.state.party:
+		for i in 8:
+			var weapon := "w%d3"%i
+			p.wear(id,"main_hand",weapon,true)
+			var costumes := ["","","","","moon_hare","harlequin","solar_guard",""]
+			p.wear(id,"cosmetic",costumes[i],true)
+			var user := p.combatant(id)
+			check(armed.needed(user) and user.weapon == Progress.Armory.WEAPONS[i],"Visible gear matches main hand")
+			var figure = armed.new()
+			root.add_child(figure)
+			figure.setup(user)
+			for frame in 3:
+				figure.set_pose(frame)
+				check(figure.grip.visible and figure.art.polygon.size()>=4 and figure.grip.position.is_finite(),"Ready, strike and block grip data")
+				var poly: PackedVector2Array = figure.art.polygon
+				check(not Geometry2D.triangulate_polygon(poly).is_empty(),"Pose can be triangulated")
+			figure.queue_free()
+		await process_frame
+	p.wear("nysera","main_hand","w53",true)
+	p.wear("nysera","cosmetic","moon_hare",true)
+	var battle := Battle.new()
+	root.add_child(battle)
+	var party: Array[Dictionary] = [p.combatant("nysera")]
+	var foe: Array[Dictionary] = [{"name":"Hunter","hp":90,"max_hp":90,"attack":4}]
+	battle.begin(party,foe)
+	var moves := []
+	battle.combat_event.connect(func(user,move,_target,_damage):
+		if user=="Nysera" and move!="Thorns": moves.append(move))
+	battle.take_turn("Attack")
+	check(moves==["Attack"] and battle.arena.drawings.Nysera.look==0,"A bow replaces bare-hand jabs without losing the costume")
+	battle.queue_free()
+	await process_frame
 	astral.reduced_motion = previous

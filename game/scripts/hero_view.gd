@@ -4,6 +4,11 @@ extends Control
 const Astral = preload("res://scripts/astral_ui.gd")
 const Stance = preload("res://scripts/stance.gd")
 const Company = preload("res://scripts/company.gd")
+const Relic = preload("res://scripts/relic_art.gd")
+var right := Sprite2D.new()
+var left := Sprite2D.new()
+var look := -1
+var gear := {}
 const ART := {
 	"nysera":preload("res://art/nysera/0_neutral_full.png"),
 	"traveler":preload("res://art/company/traveler.png"),
@@ -34,6 +39,8 @@ func _ready() -> void:
 		shadow.draw_set_transform(Vector2.ZERO,0,Vector2(1.0,0.165))
 		for i in range(6): shadow.draw_circle(Vector2.ZERO,125-i*11,Color("#04071326")))
 	add_child(figure)
+	figure.add_child(right)
+	figure.add_child(left)
 	figure.centered = false
 	figure.material = ShaderMaterial.new()
 	figure.material.shader = preload("res://art/company/breath.gdshader")
@@ -42,11 +49,22 @@ func _ready() -> void:
 		motion = Vector3(Stance.intensity(cfg,"hair"),Stance.intensity(cfg,"torso"),Stance.intensity(cfg,"cloth"))
 	resized.connect(place)
 
-func show_hero(hero: String) -> void:
+func show_hero(hero: String, worn := {}) -> void:
 	id = hero
-	figure.texture = ART[id]
-	figure.region_enabled = false
-	figure.material.set_shader_parameter("center",CENTERS.get(id,Vector2(0.52,0.27)))
+	gear = worn.duplicate()
+	look = Relic.look(worn)
+	figure.texture = ART[id] if look < 0 else Relic.LOOKS[id]
+	figure.region_enabled = look >= 0
+	var bounds := Vector4(0,0,1,1)
+	var center: Vector2 = CENTERS.get(id,Vector2(0.52,0.27))
+	if look >= 0:
+		var cuts := [0,512,1024,1536]
+		figure.region_rect = Rect2(cuts[look],0,cuts[look+1]-cuts[look],1024)
+		bounds = Vector4(cuts[look]/1536.,0,cuts[look+1]/1536.,1)
+		center = Vector2(0.534,0.264)
+	figure.material.set_shader_parameter("bounds",bounds)
+	figure.material.set_shader_parameter("center",center)
+	Relic.surface(figure.material,worn,true)
 	place()
 	if entry: entry.kill()
 	figure.modulate.a = 1.0
@@ -66,6 +84,8 @@ func place() -> void:
 	figure.position = ground
 	figure.offset = -source*Vector2(0.5,1.0)
 	figure.scale = Vector2.ONE*factor
+	Relic.position_hand(right,gear.get("main_hand",""),id,source,look,true)
+	Relic.position_hand(left,gear.get("off_hand",""),id,source,look,false)
 
 func _process(delta: float) -> void:
 	if id == "" or not is_visible_in_tree(): return

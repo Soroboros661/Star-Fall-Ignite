@@ -24,15 +24,10 @@ var normals := PackedVector3Array()
 var triangles := PackedInt32Array()
 
 static func part(parent: Node3D, kind: String, tint := Color.WHITE, side := 1) -> MeshInstance3D:
-	var key := kind+str(side)
-	if not cache.has(key):
-		var builder := new()
-		builder.call(kind,side)
-		cache[key] = builder.mesh()
 	var node := MeshInstance3D.new()
 	node.name = kind.capitalize()
 	node.set_meta("base_dye",tint)
-	node.mesh = cache[key]
+	node.mesh = shape(kind,side)
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("dye",tint)
@@ -40,6 +35,14 @@ static func part(parent: Node3D, kind: String, tint := Color.WHITE, side := 1) -
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
 	return node
+
+static func shape(kind: String, side := 1) -> ArrayMesh:
+	var key := kind+str(side)
+	if not cache.has(key):
+		var builder := new()
+		builder.call(kind,side)
+		cache[key] = builder.mesh()
+	return cache[key]
 
 func mesh() -> ArrayMesh:
 	var arrays := []
@@ -222,3 +225,53 @@ func mantle(_side: int) -> void:
 	for s in [-1,1]:
 		stem(Vector3(0,-0.317,-0.212),Vector3(s*0.133,-0.32,-0.209),0.02,0.001,TRIM)
 	bead(Vector3(0,-0.317,-0.206),Vector3(0.046,0.107,0.028),TEAL,4)
+
+func dagger(_side: int) -> void:
+	stem(Vector3(0,-0.12,0),Vector3(0,0.14,0),0.026,0.026,LEATHER)
+	bead(Vector3(0,0.1,0),Vector3(0.11,0.039,0.034),GOLD)
+	profile([[0.11,0.058,0.018],[0.32,0.036,0.015,0,0.04],[0.49,0.001,0.001]],FABRIC,4)
+	bead(Vector3(0,-0.134,0),Vector3.ONE*0.04,GEM)
+
+func greatsword(_side: int) -> void:
+	sword(1)
+	profile([[0.18,0.128,0.035],[0.27,0.102,0.031],[0.36,0.111,0.026],[0.94,0.071,0.025],[1.21,0.001,0.001]],FABRIC,4)
+	stem(Vector3(0,0.18,0.037),Vector3(0,1.13,0.015),0.029,0.001,GOLD)
+	for s in [-1,1]: stem(Vector3(0,0.135,0),Vector3(0.18*s,0.26,0),0.036,0.009,TRIM)
+
+func axe(_side: int) -> void:
+	stem(Vector3(0,-0.18,0),Vector3(0,0.79,0),0.034,0.039,BOOT)
+	for side in [-1,1]:
+		profile([[0.45,0.003,0.009,0,side*0.24],[0.58,0.083,0.024,0,side*0.18],[0.69,0.13,0.029,0,side*0.116],[0.8,0.09,0.026,0,side*0.147],[0.88,0.003,0.012,0,side*0.19]],FABRIC,6)
+		stem(Vector3(0,0.69,0),Vector3(side*0.182,0.69,0),0.055,0.018,GOLD)
+	bead(Vector3(0,0.69,0),Vector3(0.068,0.14,0.072),GEM,4)
+
+func spear(_side: int) -> void:
+	stem(Vector3(0,-0.77,0),Vector3(0,0.76,0),0.027,0.025,TEAL)
+	for end in [-1,1]: bead(Vector3(0,0.73*end,0),Vector3(0.052,0.059,0.05),GOLD)
+	profile([[0.76,0.045,0.018],[0.835,0.097,0.034],[1.226,0.001,0.001]],FABRIC,4)
+	stem(Vector3(0,0.78,0.02),Vector3(0,1.12,0.012),0.02,0.001,IVORY)
+
+func staff(_side: int) -> void:
+	stem(Vector3(0,-0.75,0),Vector3(0,0.74,0),0.026,0.041,BRONZE)
+	bead(Vector3(0,-0.76,0),Vector3(0.037,0.059,0.037),TRIM)
+	bead(Vector3(0,0.893,0),Vector3.ONE*0.101,FABRIC)
+	for i in 16:
+		var start := i*TAU/16
+		var finish := (i+1)*TAU/16
+		stem(Vector3(0.181*cos(start),0.893+0.181*sin(start),0),Vector3(0.181*cos(finish),0.893+0.181*sin(finish),0),0.022,0.022,GOLD)
+		stem(Vector3(0.204*cos(start),0.893+0.066*cos(start),0.141*sin(start)),Vector3(0.204*cos(finish),0.893+0.066*cos(finish),0.141*sin(finish)),0.014,0.014,TRIM)
+
+func bow(_side: int) -> void:
+	for s in [-1,1]:
+		for i in range(8):
+			var a := i*0.125
+			var b := (i+1)*0.125
+			stem(Vector3(-0.26*a*a,s*0.63*a,0),Vector3(-0.26*b*b,s*0.63*b,0),0.037-0.02*a,0.037-0.02*b,FABRIC if i%4 else GOLD)
+		bead(Vector3(-0.26,0.64*s,0),Vector3(0.029,0.055,0.023),TRIM)
+	stem(Vector3(-0.26,-0.63,0),Vector3(-0.26,0.63,0),0.004,0.004,IVORY)
+
+func fists(_side: int) -> void:
+	bead(Vector3.ZERO,Vector3(0.104,0.137,0.118),FABRIC)
+	for n in range(4):
+		bead(Vector3(0.064-n*0.041,0.115,0.045),Vector3(0.029,0.046,0.039),GOLD)
+	bead(Vector3(0,0,0.099),Vector3(0.059,0.086,0.029),GEM,4)
