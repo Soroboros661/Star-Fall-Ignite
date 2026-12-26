@@ -6,6 +6,7 @@ const Progress = preload("res://scripts/progress.gd")
 const HeroView = preload("res://scripts/hero_view.gd")
 const CAMP = preload("res://art/company/camp.png")
 signal gear_requested(hero: String)
+signal talk_requested(hero: String)
 signal descent
 signal spar
 signal closed
@@ -20,6 +21,7 @@ var story := Astral.label("",20)
 var join: Button
 var lead: Button
 var back: Button
+var talk: Button
 var skills := VBoxContainer.new()
 var squad := Astral.label("",19,Astral.GOLD)
 var hint := Astral.label("",20,Astral.MINT)
@@ -88,6 +90,7 @@ func begin(progress: Progress, first := "", expedition := false) -> void:
 	role.position = Vector2(25,70)
 	role.add_theme_font_size_override("font_size",19)
 	card.add_child(role)
+	talk = button(card,"Talk",func(): talk_requested.emit(selected),Vector2(195,14),114,51,Color("#ffbbbf"))
 	button(card,"Gear",func(): gear_requested.emit(selected),Vector2(319,14),103,51)
 	back = button(card,"Title" if data.temporary and not expedition else "Return",closed.emit,Vector2(433,14),125,51,Astral.GOLD)
 	story.position = Vector2(25,103)
@@ -159,11 +162,17 @@ func update_team() -> void:
 		Astral.accent(faces[id],Astral.GOLD if selected == id else (Company.tint(id) if present>=0 else Color("#69758c")))
 	for id in active: names.append(Company.HEROES[id].name)
 	squad.text = ("Practice   /   " if data.temporary else "Front to back    /    ")+"   ·   ".join(names)
+	squad.add_theme_font_size_override("font_size",17 if data.temporary else 19)
 	head.text = hero.name
 	var member := data.combatant(selected)
 	role.text = "%s      /      %d HP     ·     %d ATK" % [hero.job,member.max_hp,member.attack]
 	role.modulate = Company.tint(selected)
 	story.text = hero.bio
+	talk.disabled = not recruited
+	var n := Progress.Tales.count(data.state,selected)
+	var ready := Progress.Tales.gate(data.state,selected,n,data.temporary)==""
+	talk.text = ("Council" if selected=="traveler" else "Talk")+("  ◆" if ready else "")
+	talk.add_theme_font_size_override("font_size",17 if selected=="traveler" else 20)
 	join.text = "Recruit" if can_join else "Awaiting contract"
 	join.disabled = not can_join
 	lead.disabled = not recruited or active[0] == selected
@@ -171,6 +180,8 @@ func update_team() -> void:
 	if can_join: hint.text = "Ready to join you in Emberfall."
 	if recruited:
 		hint.text = "Front fighter takes strikes. Guard to reduce damage."
+		if ready: hint.text = "New at the fire    /    "+Progress.Tales.TALES[selected][n].title
+		elif n==3: hint.text = Progress.Tales.stage(data.state,selected)+"    /    "+Progress.Tales.PERKS[selected][2]
 		if selected in active:
 			join.text = "Bench" if active.size() > 1 else "Last fighter"
 			join.disabled = active.size() == 1
@@ -179,7 +190,7 @@ func update_team() -> void:
 			join.disabled = false
 
 func _process(delta: float) -> void:
-	if Astral.reduced_motion: return
+	if not is_visible_in_tree() or Astral.reduced_motion: return
 	elapsed += delta
 	sparks.queue_redraw()
 

@@ -1,6 +1,7 @@
 extends RefCounted
 ## The Hollow Choir. Store only a seed and progress, never a serialized room
 ## graph. Reachability and encounter types are reconstructed on load.
+const Tales = preload("res://scripts/camp_tales.gd")
 const Company = preload("res://scripts/company.gd")
 const Gear = preload("res://scripts/armory.gd")
 const FLOOR_NAMES := ["The Undercroft","Saltwater Nave","The Belfry"]
@@ -35,6 +36,11 @@ const LINES := {
 
 static func reaction(state: Dictionary, kind: String, cell: int) -> String:
 	var spoken := []
+	if kind in ["well","fire"]:
+		for id in Company.active(state):
+			if Tales.count(state,id)==3:
+				spoken.append("%s   “%s”" % [Company.HEROES[id].name,Tales.ECHOES[id][int(Tales.dating(state,id))]])
+		if not spoken.is_empty(): return spoken[(state.depths.run.seed+cell)%spoken.size()]
 	for line in LINES.get(kind,[]):
 		if line.get_slice(" ",0).to_lower() in state.party: spoken.append(line)
 	if spoken.is_empty():
@@ -194,6 +200,9 @@ static func visit(progress, cell: int, oath := "") -> Dictionary:
 		"cache":
 			var reward := Gear.award(s,roll(run,cell),run.floor+1)
 			message = Gear.reward_text(reward)+"."
+			if Tales.verdict(s)==1:
+				s.credits += 4
+				message += " Family cache +4 credits."
 		"shrine":
 			if oath not in ["fang","ward"]: return {}
 			run.oaths.append(oath)
@@ -204,6 +213,9 @@ static func visit(progress, cell: int, oath := "") -> Dictionary:
 			run.cleared = [ENTRY]
 			s.depths.best = maxi(s.depths.best,run.floor+1)
 			message = "Reached "+str(FLOOR_NAMES[run.floor])+"."
+			if Tales.verdict(s)==0:
+				s.inventory.flask = s.inventory.get("flask",0)+1
+				message += " Villagers left a flask."
 		_: return {}
 	if kind!="gate":
 		run.at = cell

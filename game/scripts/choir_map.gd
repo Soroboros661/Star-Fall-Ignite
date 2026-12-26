@@ -176,6 +176,8 @@ func lobby(result := "", victory := false) -> void:
 	headline.text = ("Bell silenced" if victory else "Regroup") if result!="" else "The descent"
 	details.text = "A bell under Emberfall is calling the missing passengers by name. Trace the signal and silence the Keeper."
 	prompt.text = "Wounds persist between rooms. Find wells or a campfire to heal."
+	if Progress.Tales.verdict(data.state)==0: prompt.text = "The village sends a healing flask to every stair."
+	if Progress.Tales.verdict(data.state)==1: prompt.text = "Families hide 4 extra credits in each reliquary."
 	bless.text = "Practice    ·    Nothing is saved" if data.temporary else "Party level %d     /     %d credits" % [data.party_level(),data.state.credits]
 	action.text = "New expedition" if data.state.depths.runs>0 else "Descend"
 	action.disabled = false

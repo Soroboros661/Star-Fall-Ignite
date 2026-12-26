@@ -13,6 +13,8 @@ const Astral = preload("res://scripts/astral_ui.gd")
 const Emberfall = preload("res://scripts/emberfall.gd")
 const Camp = preload("res://scripts/camp.gd")
 var camp: Camp
+const Story = preload("res://scripts/camp_story.gd")
+var story: Story
 const ChoirMap = preload("res://scripts/choir_map.gd")
 const Depths = preload("res://scripts/depths.gd")
 var dungeon: ChoirMap
@@ -236,7 +238,10 @@ func use_point(id: String) -> void:
 				Score.fx("award")
 				status.text = "Chapter I complete. The missing villagers boarded your ship before launch. +50 XP, +30 credits, Royal Starblade."
 			elif progress.state.case_closed:
-				status.text = "Courier: The Queen has your evidence. Equip the Royal Starblade in your pack."
+				match Progress.Tales.verdict(progress.state):
+					0: status.text = "Courier   “Every bell in the capital just shouted the Queen’s business. I’m going to need a new job.”"
+					1: status.text = "Courier   “Thirteen families paid my fare out of town. I won’t ask where you got that key.”"
+					_: status.text = "Courier   “The Queen has the recorder. What you do with your copy is your own damn business.”"
 			else:
 				progress.state.commission = true
 				progress.save_game()
@@ -291,9 +296,26 @@ func open_camp(first := "", from_map := false) -> void:
 	camp.closed.connect(close_camp)
 	camp.gear_requested.connect(open_pack)
 	camp.spar.connect(spar)
+	camp.talk_requested.connect(open_story)
 	camp.descent.connect(open_dungeon)
 	camp.begin(progress,first,from_map)
 	Astral.reveal(camp)
+
+func open_story(id: String) -> void:
+	if is_instance_valid(story) or not is_instance_valid(camp) or id not in progress.state.party: return
+	camp.hide()
+	story = Story.new()
+	ui_root.add_child(story)
+	story.closed.connect(close_story)
+	story.begin(progress,id)
+	Astral.reveal(story)
+
+func close_story() -> void:
+	story.queue_free()
+	story = null
+	camp.show()
+	camp.update_team()
+	camp.talk.grab_focus()
 
 func close_camp() -> void:
 	if is_instance_valid(dungeon):
@@ -372,22 +394,56 @@ func open_journal() -> void:
 	if blocked(): return
 	journal = PanelContainer.new()
 	ui_root.add_child(journal)
-	journal.position = Vector2(165,88)
+	journal.position = Vector2(119,79)
+	journal.custom_minimum_size.x = 1042
 	var body := VBoxContainer.new()
 	journal.add_child(body)
-	body.add_child(Astral.heading("I   /   Broken Horizon"))
+	var spread := HBoxContainer.new()
+	spread.add_theme_constant_override("separation",32)
+	body.add_child(spread)
+	var route := VBoxContainer.new()
+	route.custom_minimum_size.x = 455
+	route.add_theme_constant_override("separation",9)
+	spread.add_child(route)
+	route.add_child(Astral.heading("I   /   Broken Horizon"))
 	var chapter := Chapter.stage(progress.state)
 	for i in range(6):
-		var line := Label.new()
-		line.text = "%02d     %s" % [i+1,Chapter.STEPS[i][0] if i <= chapter else "—"]
-		line.modulate = Astral.GOLD if i == chapter else (Astral.MINT if i < chapter else Color("#8d97a8"))
-		body.add_child(line)
+		var line := Astral.label("%02d     %s" % [i+1,Chapter.STEPS[i][0] if i<=chapter else "—"],21)
+		line.modulate = Astral.GOLD if i==chapter else (Astral.MINT if i<chapter else Color("#8d97a8"))
+		route.add_child(line)
+	var company := VBoxContainer.new()
+	company.custom_minimum_size.x = 493
+	spread.add_child(company)
+	company.add_child(Astral.heading("Camp    /    Field notes"))
+	var s := progress.state
+	var names := PackedStringArray()
+	for id in s.party:
+		if Progress.Tales.gate(s,id,Progress.Tales.count(s,id))=="":
+			names.append(Progress.Company.HEROES[id].name if id!="traveler" else "Council")
+	var hints := ["New scenes    /    "+", ".join(names) if not names.is_empty() else ("Visit Camp to replay past conversations." if rescued else "Follow the signal to meet your first ally.")]
+	if s.commission:
+		hints.append("Hollow Choir    /    Floor record %d    ·    %d clear%s" % [s.depths.best,s.depths.clears,"" if s.depths.clears==1 else "s"])
+		if not s.depths.run.is_empty(): hints.append("Saved route    /    "+str(Depths.FLOOR_NAMES[s.depths.run.floor]))
+		if Progress.Tales.verdict(s)>=0:
+			hints.append("Council    /    "+("Broadcast to the village" if Progress.Tales.verdict(s)==0 else "Told the families in secret"))
+		elif not names.has("Council"): hints.append("Council    /    "+Progress.Tales.gate(s,"traveler",0))
+	else:
+		hints.append("The courier in Emberfall can open the ruins.")
+	if s.village: hints.append("Day %d    /    %d credits     ·     Lv %d" % [s.day,s.credits,progress.party_level()])
+	for hint in hints:
+		var line := Astral.label(hint,20,Astral.MINT)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = 489
+		company.add_child(line)
+	body.add_child(Astral.label("Walk to a location",19,Astral.GOLD))
 	var row := HBoxContainer.new()
 	body.add_child(row)
 	for id in hud.active_points:
 		var b := Button.new()
 		b.text = Hud.TAGS[id]
-		b.custom_minimum_size = Vector2(139,62)
+		b.custom_minimum_size = Vector2(134,62)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		Astral.accent(b,Astral.GOLD if id==hud.goal else Astral.MINT)
 		row.add_child(b)
 		b.pressed.connect(func():
 			journal.queue_free()
@@ -407,9 +463,13 @@ func open_journal() -> void:
 	Astral.action(footer,"Save and title",save_and_title,188,58)
 	var close := Button.new()
 	close.text = "Return to field"
+	Astral.wire_button(close)
+	Astral.accent(close,Astral.GOLD)
+	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close.pressed.connect(journal.queue_free)
 	footer.add_child(close)
 	close.grab_focus()
+	journal.position.y = maxf(24,(720-journal.get_combined_minimum_size().y)*0.5)
 	Astral.reveal(journal)
 
 func save_and_title() -> void:
@@ -480,6 +540,9 @@ func change_outfit():
 	visual.apply_cosmetics(progress.state.wardrobe,progress.state.dyes,progress.DYES)
 
 func dismiss() -> bool:
+	if is_instance_valid(story):
+		story.back()
+		return true
 	if is_instance_valid(inventory_panel):
 		if is_instance_valid(inventory_panel.modal): inventory_panel.close_overlay()
 		else: close_pack()

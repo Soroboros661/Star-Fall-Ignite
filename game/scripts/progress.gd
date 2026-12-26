@@ -1,4 +1,5 @@
 extends RefCounted
+const Tales = preload("res://scripts/camp_tales.gd")
 const Depths = preload("res://scripts/depths.gd")
 const Company = preload("res://scripts/company.gd")
 const Armory = preload("res://scripts/armory.gd")
@@ -10,7 +11,7 @@ const DYES := ["#394963","#883d56","#397d78","#c4a66b","#ded8e9"]
 const SLOTS := ["torso","legs","boots","gloves","cloak","weapon"]
 const CROPS := {"sungrain":{"seed":"grain_seed","days":2,"buy":3,"sell":8},"moonroot":{"seed":"moon_seed","days":3,"buy":5,"sell":12}}
 const ITEMS := {"flask":{"name":"Healing Flask","attack":0},"starblade":{"name":"Royal Starblade","attack":9},"moon_seed":{"name":"Moonroot Seed","attack":0},"moonroot":{"name":"Moonroot","attack":0},"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
-const DEFAULTS := {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"lineup":[],"gear":{},"depths":Depths.EMPTY,"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
+const DEFAULTS := {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"lineup":[],"gear":{},"depths":Depths.EMPTY,"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false,"bonds":{},"gifts":{},"relationships":{}}
 var state: Dictionary = DEFAULTS.duplicate(true)
 
 var last_loot := ""
@@ -29,7 +30,7 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 	var clean: Dictionary = DEFAULTS.duplicate(true)
 	for key in DEFAULTS:
 		if not data.has(key):
-			if strict and key not in ["lineup","gear","depths"]: return {}
+			if strict and key not in ["lineup","gear","depths","bonds","gifts","relationships"]: return {}
 			continue
 		var value: Variant = data[key]
 		if DEFAULTS[key] is int:
@@ -69,7 +70,7 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 	for hero in clean.party:
 		if hero != "traveler" and not clean[Company.HEROES[hero].gate]: return {}
 	if not data.has("gear"): clean.gear = Armory.start(clean.weapon)
-	if not Armory.valid(clean) or not Depths.normalize(clean): return {}
+	if not Armory.valid(clean) or not Depths.normalize(clean) or not Tales.valid(clean): return {}
 	return clean
 
 static func parse_save(text: String, strict := false) -> Dictionary:
@@ -142,12 +143,14 @@ func team(first_rescue := false) -> Array[Dictionary]:
 
 func combatant(id: String) -> Dictionary:
 	var worn := Armory.loadout(state,id)
-	var member := Company.member(id,party_level(),Armory.bonuses(state,worn))
+	var stats := Armory.bonuses(state,worn)
+	Tales.bonus(state,id,stats)
+	var member := Company.member(id,party_level(),stats)
 	member.weapon = Armory.weapon(worn,id)
 	member.worn = worn.duplicate()
 	return member
 
-func gear_change(method: Callable, args: Array) -> bool:
+func commit_change(method: Callable, args: Array) -> bool:
 	var before := state.duplicate(true)
 	if not method.callv([state]+args): return false
 	if save_game(): return true
@@ -155,10 +158,10 @@ func gear_change(method: Callable, args: Array) -> bool:
 	return false
 
 func wear(hero: String, slot: String, item: String, transfer := false) -> bool:
-	return gear_change(Armory.equip,[hero,slot,item,transfer])
+	return commit_change(Armory.equip,[hero,slot,item,transfer])
 
 func socket(item: String, at: int, stone: String) -> bool:
-	return gear_change(Armory.inlay,[item,at,stone])
+	return commit_change(Armory.inlay,[item,at,stone])
 
 func enlist(id: String) -> bool:
 	var before := state.duplicate(true)
@@ -256,15 +259,22 @@ func rest() -> void:
 			plot["watered"] = false
 	save_game()
 
+func answer(id: String, episode: int, reply: int) -> bool:
+	return commit_change(Tales.decision,[id,episode,reply,temporary])
+
+func relationship(id: String, date: bool) -> bool:
+	return commit_change(Tales.change_bond,[id,date])
+
+func gift(id: String, crop: String) -> bool:
+	return commit_change(Tales.gift,[id,crop])
+
 func gift_nysera(crop: String) -> String:
 	if not state["rescued"]: return "Nysera has not joined."
 	if state["gift_day"] == state["day"]: return "You have already given Nysera a gift today."
 	if not CROPS.has(crop) or int(state["inventory"].get(crop,0)) < 1: return "You do not own this gift."
-	state["inventory"][crop] -= 1
-	state["affection"] = mini(100,int(state["affection"])+(8 if crop == "moonroot" else 4))
-	state["gift_day"] = state["day"]
-	save_game()
-	return "Nysera: Thank you. I will remember this."
+	if state.affection>=100: return "Nysera’s affinity is full."
+	if not gift("nysera",crop): return "Could not save this gift."
+	return "Nysera   “Thank you. I’ll remember this.”"
 
 func set_cosmetic(slot: String, variant: int) -> bool:
 	if not SLOTS.has(slot) or variant < 0 or variant > 1: return false
@@ -277,12 +287,7 @@ func set_dye(slot: String, index: int) -> bool:
 	save_game()
 	return true
 func relationship_stage() -> String:
-	if not state["rescued"]: return "Stranger"
-	var a := int(state["affection"])
-	if state["romance"]: return "Romantic interest"
-	if a >= 60: return "Close companion"
-	if a >= 25: return "Friend"
-	return "Acquaintance"
+	return Tales.stage(state,"nysera")
 
 func salvage() -> bool:
 	if state.salvaged: return false

@@ -1,0 +1,246 @@
+extends RefCounted
+## Choice 0 and choice 1 are equally rewarding. Only the last personal
+## conversation asks about dating. Earlier flirtation is never a commitment.
+const Company = preload("res://scripts/company.gd")
+const COUNCIL := "traveler"
+const PERKS := {
+	"nysera":["spell",2,"+2 spell damage"],
+	"kaia":["ward",6,"+6 starting barrier"],
+	"selene":["focus",1,"+1 starting Focus"],
+	"liora":["mend",4,"+4 healing"]
+}
+const TALES := {
+	"nysera":[
+		{"title":"Long odds",
+		 "lines":[
+			["nysera","You know what the first hunter said when he saw you get up? ‘Shit. I had ten on the ship.’"],
+			["traveler","Was the other one betting on me?"],
+			["nysera","No. I was. I saw you steer away from the houses. That took a good pair of hands."],
+			["kaia","She still owes the bookie for the roof. Those houses had a pub behind them."]],
+		 "options":["I need those hands for repairs.","Flirt   /   Care to inspect them?"],
+		 "answers":["Give me the wrench. I owe you a roof. And you owe me a rematch with gravity.","Warm. Shaking a bit. Here, keep hold of mine until that stops."]},
+		{"title":"Three short, two long",
+		 "lines":[
+			["nysera","Taren and I used to fight over the top bunk. He’d knock through the boards. Three short, two long."],
+			["traveler","I heard that in the distress signal."],
+			["nysera","It meant ‘I’m scared. Are you awake?’ I used to pretend I wasn’t. I’d give a lot to sleep that badly again."]],
+		 "echo":["We patched the roof together. Think we could patch a transmitter?","Your hands have stopped shaking. Mine just started."],
+		 "options":["I’ll knock the answer on the hull.","I’ll sit with you tonight."],
+		 "answers":["Two long, three short. That’s right. Do it again. I’ll get the receiver.","You take the top bunk. If you snore, I reserve the right to punch through it."]},
+		{"title":"An honest wager",
+		 "lines":[
+			["nysera","I found my betting slip in my pocket. I’ve been carrying the damn thing like a lucky coin."],
+			["traveler","You know the ship lost, right?"],
+			["nysera","I backed the pilot. Still do. I want dinner with you, somewhere without a goddamn distress signal. A date, if you want one."]],
+		 "echo":["Taren’s rhythm is on the receiver now. I can leave it be for one night.","You didn’t snore. I checked. A few times."],
+		 "options":["Friends   /   Best table in the pub.","Date   /   Dinner and a kiss?"],
+		 "answers":["Best table? We’re getting the roof. Come on, I know the way up.","Yes. Kiss first. I’ve seen you eat garlic noodles."]}],
+	"kaia":[
+		{"title":"Decorated service",
+		 "lines":[
+			["kaia","The Queen pinned this medal on me for setting fire to East Bridge. Then she found out her tax collector was still on it."],
+			["traveler","Did he make it?"],
+			["kaia","Swam like a duck. Sent me a bill for the fucking river."],
+			["nysera","She framed it. The bill. The medal opens bottles."]],
+		 "options":["Let’s drink to public service.","Flirt   /   I like a woman with a record."],
+		 "answers":["You get the cork out. I’ll do the speech. To all the bridges we’ve yet to burn.","Lucky for you, the file has a second volume. Pull up a chair."]},
+		{"title":"The cost of a bridge",
+		 "lines":[
+			["kaia","I left a bit out. There was a prisoner wagon on that bridge. Men bound for the relay."],
+			["traveler","The missing villagers?"],
+			["kaia","I cut the traces. Seven ran for the water. Six came up. I’ve told that tax joke a thousand times and I still count to six."],
+			["liora","I signed the ward register, Kaia. Six men alive is six men alive."]],
+		 "echo":["I’m done with speeches. I need somebody to hear the ugly part.","That second volume? Nobody’s ever made it to the end."],
+		 "options":["Tell me the seventh man’s name.","We’ll search the river together."],
+		 "answers":["Orin Vale. He made violins. He had sawdust in his cuffs, even in chains. Thanks for asking.","At first light, then. Bring boots. Bring a spare pair too."]},
+		{"title":"Off duty",
+		 "lines":[
+			["kaia","I got the night off. First one in years. I’ve spent twenty minutes standing guard over my own bloody soup."],
+			["traveler","Permission to relieve you?"],
+			["kaia","Very funny, pilot. I’d like to take you dancing. If I’m reading you wrong, we can sit here and get very drunk instead."]],
+		 "echo":["I told Orin’s wife what happened. She sent me his fiddle.","I can smell river mud from here. Either those boots go, or I do."],
+		 "options":["Friends   /   Two mugs and a song.","Date   /   Dance with me, Captain."],
+		 "answers":["Fine. You’re singing the high part. I’m banned in three parishes for what mine does to glass.","Kaia. Just Kaia tonight. Put your hand here. No, lower. That’s my sword."]}],
+	"selene":[
+		{"title":"A minor correction",
+		 "lines":[
+			["selene","I predicted the crash six weeks ago. The palace asked me to move it to Thursday."],
+			["traveler","And you did?"],
+			["selene","On paper. I’m an astronomer, not a god. Thursday was the only day the Queen’s tailor was free."],
+			["kaia","That dress had better be fucking spectacular."]],
+		 "options":["Show me the original chart.","Flirt   /   Are you free on Thursday?"],
+		 "answers":["Here. The scorch mark is mine. The little ink stars are where your engines cut out.","Until seven. Then I have to explain to a duke why his horoscope calls him a prick."]},
+		{"title":"The missing minute",
+		 "lines":[
+			["selene","Every clock at the palace stopped for sixty seconds. Your recorder kept running."],
+			["traveler","What did it hear?"],
+			["selene","My voice giving the order to sever the fuel line. Perfect pitch. Perfect diction. Except I’ve stuttered on ‘sever’ since I was nine."]],
+		 "echo":["See that blank strip on the chart? A minute of night, simply gone.","I kept Thursday free. Then I heard the recording."],
+		 "options":["Record the difference. I’ll testify.","Who has a copy of your voice?"],
+		 "answers":["I thought you’d ask me to say it to prove myself. Thank you for believing me first.","Every choir in the kingdom. I recorded the bells that used to tell them when to sing."]},
+		{"title":"An eclipse for two",
+		 "lines":[
+			["selene","All my instruments are packed away. We get one evening without a prediction."],
+			["traveler","You’ve still got a sextant in your hair."],
+			["selene","That is a comb. I am trying, with increasingly little dignity, to ask you out under the stars."]],
+		 "echo":["Your testimony is filed. We’ve done what we can tonight.","If we hear a bell, we’ll know who taught it to sing."],
+		 "options":["Friends   /   Teach me the constellations.","Date   /   We can share my blanket."],
+		 "answers":["Of course. That one’s the Crown. Turn your head a little and it’s a very startled chicken.","Deal. I’ll leave the telescope here. Everything I want to see is close enough."]}],
+	"liora":[
+		{"title":"Take with food",
+		 "lines":[
+			["liora","Which bottle did you drink?"],
+			["traveler","The one with the little red heart."],
+			["liora","Good. That’s for shock. The other one’s for a stallion with a very patient mare."],
+			["nysera","That explains the line outside your shop."]],
+		 "options":["Can we label the damn bottles?","Flirt   /   You checking my pulse later?"],
+		 "answers":["That was my plan. Then a customer asked for discretion, and apparently I’m a pushover with nice handwriting.","I can do dinner first. For an accurate resting heart rate, naturally."]},
+		{"title":"A name on the vial",
+		 "lines":[
+			["liora","My sister asked me to brew enough sleeping draught for a ship. Said the passengers were terrified of flying."],
+			["traveler","How many doses?"],
+			["liora","Thirteen. I found a fourteenth vial in my bag this morning. It has my name on it."]],
+		 "echo":["I took your advice. Every bottle bears a name now. That’s how I knew something was wrong.","My pulse is racing. And it’s got nothing to do with dinner."],
+		 "options":["Let’s make an antidote.","I’ll keep watch. Get some sleep."],
+		 "answers":["Get the mortar. And swear at me if I start to cry. Makes me laugh every bloody time.","Wake me if I start to sing. She used to do that in her sleep. I miss it terribly."]},
+		{"title":"House call",
+		 "lines":[
+			["liora","There’s a picnic basket on the step. Bread, pears, wine. No medicines."],
+			["traveler","That last part feels important."],
+			["liora","It is. I want you to know exactly what I mean when I say I’d like to kiss you. Would you like that, too?"]],
+		 "echo":["We have fourteen antidotes. Today I’d like to make something that tastes good.","I slept until noon. You look dreadful. Let me do something nice for you."],
+		 "options":["Friends   /   A picnic sounds perfect.","Date   /   Yes. Come here."],
+		 "answers":["Wonderful. You carry the basket. I’ll bring the crossbow. The geese here are bastards.","That was worth the wait. Hold still a second. There’s a pear rolling down your back."]}],
+	"traveler":[
+		{"title":"The fourteenth seat",
+		 "lines":[
+			["nysera","This brass token fell out of the bell. Taren scratched his initials into the back. They sold him seat fourteen."],
+			["traveler","I walked that aisle before launch. Fourteen was empty."],
+			["selene","Look at the time on the token. He boarded a minute after you crashed."],
+			["liora","Thirteen sleeping men. A seat that stays empty. It’s a return ticket."],
+			["kaia","Then we’re taking the bastard who punched it. Who do we tell first?"]],
+		 "options":["Broadcast a warning to everyone.","Tell the families in secret."],
+		 "answers":["The bells answer in thirteen voices. Then one more, laughing. Taren says, ‘You’re late, sis.’","A mother opens her door with a coat already on. ‘My boy said you’d come. He left his key.’"]}]
+}
+const AFTER := {
+	"nysera":["She saves you a seat on the roof. This time, when the knocking starts, you both answer.","She kisses you under a crooked gutter. Somewhere in the dark a bookie owes her money."],
+	"kaia":["Kaia teaches you the obscenities in the watch anthem. You’re still humming it at breakfast.","The fiddle goes quiet. You keep dancing until the fire is a circle of red ash."],
+	"selene":["You name three new constellations. The duke would be furious about two of them.","She tucks her freezing feet under your legs. Her laugh startles a whole tree of starlings."],
+	"liora":["You come home with a half-eaten loaf and a healthy respect for geese.","On the walk home she takes your hand. Neither of you mentions the road ends a mile back."]
+}
+const ECHOES := {
+	"nysera":["Next time that thing bites you, hit back. I taught you how.","If you die before our next date, I’m hauling you back up here myself."],
+	"kaia":["Dinner’s on me. You’re on washing up.","Thought I’d lost you back there. Come here, you beautiful idiot."],
+	"liora":["Yes, I packed your antidote. No, it isn’t the wine.","Your pulse is up. Mine too. I’ll check again when we get home."],
+	"selene":["You’ve got soot on your nose. Very distinguished.","One more turn under the stars. I owe you a dance."]
+}
+
+static func count(s: Dictionary, id: String) -> int:
+	return s.bonds.get(id,[]).size()
+
+static func affinity(s: Dictionary, id: String) -> int:
+	if id=="nysera": return s.affection
+	return mini(100,20*count(s,id)+int(s.gifts.get(id,[0,0])[0]))
+
+static func dating(s: Dictionary, id: String) -> bool:
+	if id=="nysera": return s.romance
+	if s.relationships.has(id): return s.relationships[id]
+	return count(s,id)==3 and s.bonds[id][2]==1
+
+static func stage(s: Dictionary, id: String) -> String:
+	if id not in s.party: return "Stranger"
+	if dating(s,id): return "Dating"
+	if count(s,id)==3 or affinity(s,id)>=60: return "Close friends"
+	if affinity(s,id)>=25: return "Friend"
+	return "Acquaintance"
+
+static func gate(s: Dictionary, id: String, n: int, practice := false) -> String:
+	if id not in TALES or id not in s.party: return "Recruit at Camp."
+	if n<0 or n>=TALES[id].size(): return "No further scenes."
+	if n>count(s,id): return "Read the previous scene."
+	if practice or n<count(s,id): return ""
+	if id==COUNCIL:
+		if s.party.size()!=Company.ORDER.size(): return "Recruit all four companions."
+		if not s.recorder: return "Recover the flight recorder."
+		if s.depths.clears==0: return "Defeat the Bell Keeper."
+	if n==1 and not s.recorder and s.depths.best<2 and affinity(s,id)<28:
+		return "Reach floor 2, find the recorder or earn 28 affinity."
+	if n==2 and not s.case_closed and s.depths.clears==0:
+		return "Report to the courier or defeat the Bell Keeper."
+	return ""
+
+static func conversation(s: Dictionary, id: String, n: int) -> Array:
+	var tale: Dictionary = TALES[id][n]
+	var lines := []
+	for turn in tale.lines:
+		if turn[0] in s.party: lines.append(turn)
+	if n>0: lines.insert(0,[id,tale.echo[s.bonds[id][n-1]]])
+	return lines
+
+static func decision(s: Dictionary, id: String, n: int, answer: int, practice := false) -> bool:
+	if answer not in [0,1] or n!=count(s,id) or gate(s,id,n,practice)!="": return false
+	if not s.bonds.has(id): s.bonds[id] = []
+	s.bonds[id].append(answer)
+	if id=="nysera":
+		s.affection = mini(100,s.affection+20)
+		if n==2: s.romance = answer==1
+	return true
+
+static func change_bond(s: Dictionary, id: String, date: bool) -> bool:
+	if count(s,id)!=3 or dating(s,id)==date: return false
+	s.relationships[id] = date
+	if id=="nysera": s.romance = date
+	return true
+
+static func gift_day(s: Dictionary, id: String) -> int:
+	return s.gift_day if id=="nysera" else int(s.gifts.get(id,[0,0])[1])
+
+static func gift(s: Dictionary, id: String, crop: String) -> bool:
+	if id not in PERKS or id not in s.party or gift_day(s,id)==s.day: return false
+	if crop not in ["sungrain","moonroot"] or s.inventory.get(crop,0)<1 or affinity(s,id)>=100: return false
+	s.inventory[crop] -= 1
+	var points := 8 if crop=="moonroot" else 4
+	if id=="nysera":
+		s.gift_day = s.day
+		s.affection = mini(100,s.affection+points)
+	else:
+		var total := int(s.gifts.get(id,[0,0])[0])
+		s.gifts[id] = [mini(100,total+points),s.day]
+	return true
+
+static func bonus(s: Dictionary, id: String, stats: Dictionary) -> void:
+	if count(s,id)==3:
+		var perk: Array = PERKS[id]
+		stats[perk[0]] = stats.get(perk[0],0)+perk[1]
+
+static func verdict(s: Dictionary) -> int:
+	return int(s.bonds[COUNCIL][0]) if count(s,COUNCIL) else -1
+
+static func valid(s: Dictionary) -> bool:
+	# Validate choices and recompute their effects from the story data.
+	for id in s.relationships:
+		if id not in PERKS or not s.relationships[id] is bool: return false
+		if not s.bonds.get(id) is Array or s.bonds[id].size()!=3: return false
+	for id in s.gifts:
+		if id not in s.party or id not in ["kaia","selene","liora"]: return false
+		var record: Variant = s.gifts[id]
+		if not record is Array or record.size()!=2: return false
+		for i in 2:
+			if not natural(record[i]): return false
+			record[i] = int(record[i])
+		if record[0]>100 or record[1]>s.day: return false
+	for id in s.bonds:
+		if id not in s.party or id not in TALES: return false
+		var choices: Variant = s.bonds[id]
+		if not choices is Array or choices.is_empty() or choices.size()>TALES[id].size(): return false
+		for i in choices.size():
+			if not natural(choices[i]) or choices[i]>1: return false
+			choices[i] = int(choices[i])
+		if id==COUNCIL and (s.party.size()!=Company.ORDER.size() or not s.recorder or s.depths.clears==0): return false
+		if id=="nysera" and (s.affection<20*choices.size() or (choices.size()==3 and s.romance!=s.relationships.get(id,choices[2]==1))): return false
+		if choices.size()==2 and not s.recorder and s.depths.best<2 and affinity(s,id)<48: return false
+		if choices.size()==3 and not s.case_closed and s.depths.clears==0: return false
+	return true
+
+static func natural(n: Variant) -> bool:
+	return (n is int or n is float) and n>=0 and n<=1000000000 and n==floor(n)

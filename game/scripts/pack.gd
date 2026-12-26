@@ -152,6 +152,8 @@ func refresh() -> void:
 	if item!="": preview[slot] = item
 	var shown := Gear.bonuses(s,preview)
 	var base := Gear.bonuses(s,equipped)
+	Progress.Tales.bonus(s,hero,shown)
+	Progress.Tales.bonus(s,hero,base)
 	var unit := Company.member(hero,data.party_level(),shown)
 	view.show_hero(hero,preview)
 	label.text = "%s    ·    %s" % [unit.name,Company.HEROES[hero].job]

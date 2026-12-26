@@ -134,7 +134,8 @@ func refresh(message: String) -> void:
 	else: affection.create_tween().tween_property(affection,"value",float(s.affection),0.25)
 	gift_button.text = "Gift %s     •     +%d affinity" % [item_name,8 if selected_crop=="moonroot" else 4]
 	if s.gift_day == s.day: gift_button.text = "Gift given today"
-	gift_button.disabled = stock < 1 or s.gift_day == s.day
+	if s.affection>=100: gift_button.text = "Affinity full"
+	gift_button.disabled = stock < 1 or s.gift_day == s.day or s.affection>=100
 	purchase.visible = not s.farm_owned
 	rest_button.disabled = not s.farm_owned
 	for i in range(plot_buttons.size()):
