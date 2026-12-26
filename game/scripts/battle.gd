@@ -181,6 +181,15 @@ func sync_health() -> void:
 			var tween := gauges[i].create_tween()
 			gauge_tweens[i] = tween
 			tween.tween_property(gauges[i],"value",float(units[i]["hp"]),0.25)
+func beat(seconds: float) -> Signal:
+	# A child timer stops with its battle when a trial is paused or replaced.
+	var timer := Timer.new()
+	timer.one_shot = true
+	add_child(timer)
+	timer.timeout.connect(timer.queue_free)
+	timer.start(seconds)
+	return timer.timeout
+
 func take_turn(action: String) -> void:
 	if not active or combo_busy: return
 	var target := live_target()
@@ -212,20 +221,20 @@ func take_turn(action: String) -> void:
 		if str(actor["name"]).to_lower() == "nysera" and action == "Attack":
 			combo_busy = true
 			var portions := Combo.split_damage(damage)
-			if not Astral.reduced_motion: await get_tree().create_timer(Combo.RIGHT_HIT).timeout
+			if not Astral.reduced_motion: await beat(Combo.RIGHT_HIT)
 			apply_jab(actor,target,"Right Jab",portions.x)
 			var next := live_target()
 			arena.follow_up(enemies[next if next >= 0 else target].name)
-			if not Astral.reduced_motion: await get_tree().create_timer(Combo.LEFT_HIT-Combo.RIGHT_HIT).timeout
+			if not Astral.reduced_motion: await beat(Combo.LEFT_HIT-Combo.RIGHT_HIT)
 			target = next
 			if target >= 0: apply_jab(actor,target,"Left Jab",portions.y)
-			if not Astral.reduced_motion: await get_tree().create_timer(Combo.DURATION-Combo.LEFT_HIT).timeout
+			if not Astral.reduced_motion: await beat(Combo.DURATION-Combo.LEFT_HIT)
 			combo_busy = false
 		else:
-			if timed: await get_tree().create_timer(0.23).timeout
+			if timed: await beat(0.23)
 			apply_jab(actor,target,action,damage)
 	if timed:
-		await get_tree().create_timer(0.24).timeout
+		await beat(0.24)
 		combo_busy = false
 	if living(enemies) < 0:
 		end_battle(true)
@@ -242,7 +251,7 @@ func take_turn(action: String) -> void:
 			log_label.text = str(enemy.name)+" prepares to strike"
 			if pulse_due():
 				arena.pulse(enemy.name)
-				if not Astral.reduced_motion: await get_tree().create_timer(0.12).timeout
+				if not Astral.reduced_motion: await beat(0.12)
 				for unit in party:
 					if unit.hp <= 0: continue
 					var hit := mini(unit.hp,4 if unit.get("guard",false) else 23)
@@ -252,13 +261,13 @@ func take_turn(action: String) -> void:
 			var victim := living(party)
 			if victim < 0: break
 			arena.strike(enemy.name,"Attack",party[victim].name)
-			if not Astral.reduced_motion: await get_tree().create_timer(0.23).timeout
+			if not Astral.reduced_motion: await beat(0.23)
 			var damage := int(enemy["attack"])
 			if party[victim].get("guard",false): damage = maxi(1,damage/2)
 			var actual_damage := mini(damage,int(party[victim]["hp"]))
 			party[victim]["hp"] = maxi(0,int(party[victim]["hp"])-damage)
 			combat_event.emit(str(enemy["name"]),"Attack",str(party[victim]["name"]),actual_damage)
-			if not Astral.reduced_motion: await get_tree().create_timer(0.24).timeout
+			if not Astral.reduced_motion: await beat(0.24)
 		combo_busy = false
 		round_number += 1
 		for unit in party: unit["guard"] = false

@@ -2,6 +2,8 @@ extends Node
 const Astral = preload("res://scripts/astral_ui.gd")
 const World = preload("res://main.gd")
 const Progress = preload("res://scripts/progress.gd")
+const Trials = preload("res://scripts/trials.gd")
+var demo: Trials
 const Records = preload("res://scripts/records.gd")
 const Score = preload("res://scripts/score.gd")
 var paths: Array[String] = [Progress.PATH,"user://journey_2.json","user://journey_3.json"]
@@ -70,6 +72,8 @@ func _ready() -> void:
 	play = Astral.action(entries,"Begin Chapter I",play_current,404,73)
 	play.add_theme_font_size_override("font_size",26)
 	Astral.accent(play,Astral.GOLD)
+	var compare := Astral.action(entries,"Play both    /    Combat demos",open_demo,404,66)
+	Astral.accent(compare,Astral.MINT)
 	var row := HBoxContainer.new()
 	entries.add_child(row)
 	Astral.action(row,"Save slots",show_records,198,63)
@@ -203,6 +207,18 @@ func close_panel() -> void:
 	save_preferences()
 	refresh()
 
+func open_demo() -> void:
+	if is_instance_valid(demo) or is_instance_valid(world): return
+	demo = Trials.new()
+	entries.hide()
+	mark.hide()
+	add_child(demo)
+	demo.closed.connect(func():
+		demo = null
+		entries.show()
+		mark.show()
+		refresh(),CONNECT_ONE_SHOT)
+
 func show_records() -> void:
 	if is_instance_valid(panel): return
 	shade.show()
@@ -266,11 +282,15 @@ func show_settings() -> void:
 
 func _unhandled_input(event) -> void:
 	if is_instance_valid(world) or not event.is_action_pressed("ui_cancel"): return
-	if is_instance_valid(panel):
+	if is_instance_valid(demo):
+		demo.back()
+		get_viewport().set_input_as_handled()
+	elif is_instance_valid(panel):
 		close_panel()
 		get_viewport().set_input_as_handled()
 
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_GO_BACK_REQUEST or not is_inside_tree() or is_instance_valid(world): return
-	if is_instance_valid(panel): close_panel()
+	if is_instance_valid(demo): demo.back()
+	elif is_instance_valid(panel): close_panel()
 	else: get_tree().quit()

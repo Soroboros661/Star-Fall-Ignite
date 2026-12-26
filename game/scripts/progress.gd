@@ -1,6 +1,7 @@
 extends RefCounted
 const PATH := "user://progress.json"
 var save_path := PATH
+var temporary := false
 const DYES := ["#394963","#883d56","#397d78","#c4a66b","#ded8e9"]
 const SLOTS := ["torso","legs","boots","gloves","cloak","weapon"]
 const CROPS := {"sungrain":{"seed":"grain_seed","days":2,"buy":3,"sell":8},"moonroot":{"seed":"moon_seed","days":3,"buy":5,"sell":12}}
@@ -71,6 +72,7 @@ func load_game() -> bool:
 	return true
 
 func save_game() -> bool:
+	if temporary: return true
 	# Write and flush beside the destination. A failed write leaves the previous
 	# playable checkpoint untouched, even if the app is suspended mid-save.
 	var temp := save_path+".tmp"

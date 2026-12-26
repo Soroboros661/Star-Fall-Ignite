@@ -62,6 +62,8 @@ func finish_timed_tests() -> void:
 	await test_field_and_flask()
 	await test_wardrobe_and_input()
 	await test_journeys()
+	test_realtime()
+	await test_demos()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -236,7 +238,7 @@ func test_combat_events() -> void:
 	check(events.size() == 3,"Lethal skill emits one event without retaliation")
 	if events.size() == 3:
 		check(events[2] == ["Nysera","Skill","Hunter",10],"Overkill reports actual HP lost")
-	battle.free()
+	battle.queue_free()
 
 func test_combat_reactions() -> void:
 	var portrait := Portrait.new()
@@ -302,7 +304,7 @@ func test_timed_combo() -> void:
 	check(events.size() == 2 and battle.enemies[0]["hp"] == 11,"Left jab resolves independently")
 	await create_timer(1.0).timeout
 	check(not battle.combo_busy and events.size() == 3,"Recovery unlocks turn after retaliation")
-	battle.free()
+	battle.queue_free()
 	astral.reduced_motion = previous
 
 func test_focus() -> void:
@@ -316,7 +318,7 @@ func test_focus() -> void:
 	check(battle.enemies[0].hp == 30 and battle.party[0].hp == 26,"Empty focus blocks skill and retaliation")
 	await battle.take_turn("Guard")
 	check(battle.party[0].focus == 1 and battle.party[0].hp == 24,"Guard restores focus and halves damage")
-	battle.free()
+	battle.queue_free()
 
 func test_patrol() -> void:
 	var astral = preload("res://scripts/astral_ui.gd")
@@ -516,7 +518,7 @@ func test_target_switch() -> void:
 	check(battle.selected == 0,"Defeated enemy cannot be selected")
 	for id in battle.arena.fighters:
 		check(battle.arena.fighters[id].position == battle.arena.positions[id],"Fighters return home")
-	battle.free()
+	battle.queue_free()
 	astral.reduced_motion = previous
 
 func test_field_and_flask() -> void:
@@ -653,7 +655,7 @@ func test_combat_art() -> void:
 	await battle.take_turn("Guard")
 	check(not stage.drawings["Relay Guardian"].charged and stage.drawings.Traveler.frame == "ready","Guard and telegraph clear after pulse")
 	check(stage.nysera.pose == stage.nysera.Pose.READY,"Nysera releases her guard after the enemy move")
-	battle.free()
+	battle.queue_free()
 	astral.reduced_motion = previous
 
 func test_journeys() -> void:
@@ -740,4 +742,103 @@ func test_journeys() -> void:
 	for file in boot.paths+[boot.preferences,boot.score.path]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 	boot.queue_free()
+	await process_frame
+
+func test_realtime() -> void:
+	var rules = preload("res://scripts/skirmish.gd")
+	var p := Progress.new()
+	p.temporary = true
+	p.state.inventory.flask = 2
+	var sim = rules.new()
+	sim.setup(p,false)
+	sim.advance(0.2,Vector2.ZERO,false)
+	check(sim.age == 0 and sim.hp == 55,"Action combat waits for first input")
+	sim.hp = 41
+	check(sim.command("flask") and sim.hp == 55 and not sim.command("flask") and p.state.inventory.flask==1,"Action healing is bounded and respects cooldown")
+	sim.hero = Vector2(252,0)
+	check(sim.command("nova") and not sim.command("nova"),"Nova cannot bypass cooldown")
+	check(sim.foes[0].hp == 70 and sim.foes[1].hp == 48,"Nova hits all enemies in range once")
+	sim.telegraph(0,sim.hero,110,0.11,19,"pulse")
+	check(sim.command("dash",Vector2.UP) and not sim.command("dash"),"Dodge has a recovery window")
+	sim.advance(0.2,Vector2.ZERO,false)
+	check(sim.hp == 55 and sim.evaded == 1,"Dodge avoids marked impact")
+	sim.injure(0,999)
+	sim.injure(1,999)
+	sim.check_end()
+	check(sim.winner and sim.collected==2 and sim.hazards.is_empty(),"Victory collects both drops and clears attacks")
+	var times := []
+	for fps in [30,60,120]:
+		var duel = rules.new()
+		duel.setup(p,true)
+		for frame in range(fps*30):
+			if duel.over: break
+			for hit in duel.hazards:
+				if hit.time<0.22 and duel.hero.distance_to(hit.pos)<hit.radius:
+					duel.command("dash",Vector2.UP if duel.hero.y>0 else Vector2.DOWN)
+			duel.advance(1.0/fps,Vector2.ZERO,true)
+		check(duel.over and duel.winner and duel.evaded>1 and duel.pulse_count>=1,"Guardian is beatable with well-timed dodges")
+		times.append(duel.age)
+	check(absf(times[0]-times[2])<2.0,"Action timing stays comparable at 30 and 120 Hz")
+	var careless = rules.new()
+	careless.setup(p,true)
+	for i in 900: careless.advance(1.0/60,Vector2.ZERO,true)
+	check(careless.over and not careless.winner,"Ignoring the Guardian's telegraphs can lose")
+
+func test_demos() -> void:
+	var title := preload("res://scripts/title.gd").new()
+	var prefix := "user://demo_%d_" % Time.get_ticks_usec()
+	title.paths.assign([prefix+"a",prefix+"b",prefix+"c"])
+	title.preferences = prefix+"title"
+	title.score.path = prefix+"audio"
+	root.add_child(title)
+	await process_frame
+	title.open_demo()
+	var demo := title.demo
+	demo.mode_buttons[0].pressed.emit()
+	await process_frame
+	var first = demo.fight
+	touch(Vector2(159,580),true)
+	touch(Vector2(1155,581),true,1)
+	check(first.hud.stick.x > 0.25 and first.hud.attack_id == 1,"Two fingers steer and attack independently")
+	touch(Vector2(159,580),false)
+	check(first.hud.attack_id == 1,"Releasing movement keeps Strike held")
+	touch(Vector2(1155,581),false,1)
+	touch(Vector2(814,355),true)
+	touch(Vector2(814,355),false)
+	check(first.sim.chasing and first.sim.target == 0,"Tap-to-pursue selects a live Hunter")
+	demo.pause()
+	var before: float = first.sim.age
+	await create_timer(0.1).timeout
+	check(first.sim.age == before and demo.screen=="paused","Action pause freezes simulation")
+	demo.resume()
+	first.sim.hp = 23
+	first.sim.command("flask")
+	check(demo.data.state.inventory.flask==1,"Demo flask is usable")
+	demo.switch_button.pressed.emit()
+	await process_frame
+	check(not is_instance_valid(first) and not demo.realtime and demo.data.state.inventory.flask == 2,"Switch modes with a fresh party and flasks")
+	demo.fight.take_turn("Attack")
+	demo.pause()
+	await create_timer(0.32).timeout
+	check(demo.fight.enemies[0].hp==38,"Tactical pause stops an attack during windup")
+	demo.resume()
+	demo.switch_button.pressed.emit()
+	await process_frame
+	check(demo.realtime and demo.fight.sim.hp==55,"Switching during windup does not carry damage into the next fight")
+	demo.fight.sim.injure(0,999)
+	demo.fight.sim.injure(1,999)
+	demo.fight.sim.check_end()
+	await create_timer(0.75).timeout
+	check(demo.screen=="result" and demo.previous_results.has(1),"Victory records a comparison")
+	demo.picker()
+	demo.tracks[1].pressed.emit()
+	demo.mode_buttons[1].pressed.emit()
+	check(demo.fight.pulse_due()==false and demo.fight.enemies[0].guardian,"Relay Guardian can be tried directly")
+	demo.switch_button.pressed.emit()
+	check(demo.fight.sim.boss and demo.fight.sim.age==0.0,"Mode switch retains the Guardian encounter")
+	demo.leave()
+	await process_frame
+	check(not is_instance_valid(title.demo) and title.entries.visible,"Return to title from demos")
+	for path in title.paths: check(not FileAccess.file_exists(path),"Demos never create or overwrite story saves")
+	title.free()
 	await process_frame
