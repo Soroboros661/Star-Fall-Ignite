@@ -72,6 +72,7 @@ func finish_timed_tests() -> void:
 	await preload("res://tests/tales_test.gd").new().run(self)
 	await preload("res://tests/controls_test.gd").new().run(self)
 	await preload("res://tests/staging_test.gd").new().run(self)
+	await preload("res://tests/wake_test.gd").new().run(self)
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -879,7 +880,7 @@ func test_equipment() -> void:
 	p.temporary = true
 	p.state.beacon = true
 	p.recruit_nysera()
-	check(g.library().size()==87 and g.GEMS.size()==11,"Complete item and gemstone libraries")
+	check(g.library().size()==95 and g.GEMS.size()==11,"Complete item and gemstone libraries")
 	check(p.attack_bonus()==3 and p.combatant("nysera").attack==12,"A legacy start has the original stats")
 	check(not p.wear("traveler","feet","w50") and not p.wear("kaia","main_hand","w50"),"Reject incompatible gear or unrecruited wearer")
 	check(not p.wear("traveler","main_hand","starblade") and not p.wear("traveler","main_hand","ghost"),"Unknown and unearned relics cannot be equipped")

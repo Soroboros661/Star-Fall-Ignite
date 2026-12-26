@@ -8,6 +8,7 @@ const Stance = preload("res://scripts/stance.gd")
 const Armed = preload("res://scripts/armed_actor.gd")
 const Actor = preload("res://scripts/battle_actor.gd")
 const Effect = preload("res://scripts/battle_effect.gd")
+const MERIDIAN = preload("res://art/company/meridian.png")
 const HOLLOW = preload("res://art/company/hollow.png")
 const RELAY = preload("res://art/relay_sky.png")
 const PASS = preload("res://art/ember_sky.png")
@@ -112,6 +113,7 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 		at = Vector2(943,510)
 		sky.texture = RELAY
 	if unit.get("choir",false): sky.texture = HOLLOW
+	if unit.get("tide",false): sky.texture = MERIDIAN
 	if not ally: opponents.append(id)
 	var body := Node2D.new()
 	add_child(body)
@@ -307,9 +309,9 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 		return
 	var lunge := body.create_tween()
 	effects[id] = lunge
-	if id=="Cantor":
+	if id in ["Cantor","Lamplighter","Admiral"]:
 		lunge.tween_interval(0.10)
-		lunge.tween_callback(projectile.bind(origin+Vector2(-102,-212),positions[enemy]+Vector2(0,-124),Color("#77e2ff"),"void",id))
+		lunge.tween_callback(projectile.bind(origin+Vector2(-102,-212),positions[enemy]+Vector2(0,-124),Color("#fe708a" if id=="Admiral" else "#77e2ff"),"void",id))
 		return
 	if Motion.ranged(move):
 		var origin_offset := Vector2(75,-217)*body.scale

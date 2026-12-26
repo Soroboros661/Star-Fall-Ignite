@@ -58,7 +58,7 @@ func sync_targets() -> void:
 
 
 func pulse_due() -> bool:
-	return enemies[0].get("guardian",false) and round_number%2 == 0
+	return enemies[0].get("guardian",false) and round_number%int(enemies[0].get("period",2)) == 0
 func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: Progress = null) -> void:
 	inventory = supplies
 	round_number = 1
@@ -142,7 +142,7 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 		Astral.wire_button(b)
 		if action == "Skill": b.pressed.connect(open_book)
 		else: b.pressed.connect(take_turn.bind(action))
-	if inventory and inventory.state.inventory.get("flask",0) > 0:
+	if inventory and inventory.state.inventory.get("flask",0) > 0 and not enemies[0].get("dry",false):
 		for button in actions.get_children(): button.custom_minimum_size.x = 153
 		flask = Astral.action(actions,"",take_turn.bind("Flask"),153,80)
 		flask.add_theme_font_size_override("font_size",18)
@@ -153,6 +153,10 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 	if encounter=="Practice": greeting = "No rewards or saves in practice."
 	if enemies[0].get("guardian",false): greeting = "The relay awakens."
 	if enemies[0].get("choir",false): greeting = "Wounds carry over. Guard to build Focus."
+	match enemies[0].name:
+		"Lamplighter": greeting = "He hunts the weakest. Pulse every third round."
+		"Diver": greeting = "His shell blocks %d damage from basic hits." % enemies[0].shell
+		"Admiral": greeting = "At half HP, she hunts the weakest for 50% more."
 	refresh(greeting)
 func toggle_auto() -> void:
 	if not active: return
@@ -193,7 +197,8 @@ func refresh(message: String) -> void:
 	if enemies[0].get("guardian",false): arena.drawings[enemies[0].name].charged = danger
 	banner.text = ("RED PULSE    /    Guard your party!" if danger else "%s    /    ROUND %02d" % [encounter.to_upper(),round_number])
 	if danger and enemies[0].get("bell",false): banner.text = "DEATH KNELL    /    Guard your party!"
-	banner.modulate = Color("#ff9980") if danger else Color.WHITE
+	if not danger and active and enraged(enemies[0]): banner.text = "Blood tide    /    Weakest targeted"
+	banner.modulate = Color("#ff9980") if danger or enraged(enemies[0]) else Color.WHITE
 	sync_health()
 	log_label.text = message
 	if active:
@@ -341,18 +346,20 @@ func take_turn(action: String, index := 0) -> void:
 				if not Astral.reduced_motion: await beat(0.12)
 				for unit in party:
 					if unit.hp <= 0: continue
-					var hit := Techniques.incoming(unit,maxi(1,(4 if unit.get("guard",false) else int(enemy.get("pulse",23)))-weakness))
+					var hit := Techniques.incoming(unit,maxi(1,(int(enemy.get("guard_hit",4)) if unit.get("guard",false) else int(enemy.get("pulse",23)))-weakness))
 					combat_event.emit(enemy.name,"Red Pulse",unit.name,hit)
 					reflect(enemy,unit,hit)
 				continue
 			var victim := living(party)
 			if victim < 0: break
-			if enemy.get("sing",false):
+			if enemy.get("sing",false) or enraged(enemy):
 				for i in party.size():
 					if party[i].hp > 0 and party[i].hp < party[victim].hp: victim = i
 			arena.strike(enemy.name,"Attack",party[victim].name)
 			if not Astral.reduced_motion: await beat(Motion.CONTACT)
-			var damage := maxi(1,int(enemy["attack"])-weakness)
+			var power := int(enemy.attack)
+			if enraged(enemy): power += power/2
+			var damage := maxi(1,power-weakness)
 			if party[victim].get("guard",false): damage = maxi(1,damage/2)
 			var actual_damage := Techniques.incoming(party[victim],damage)
 			combat_event.emit(str(enemy["name"]),"Attack",str(party[victim]["name"]),actual_damage)
@@ -372,6 +379,9 @@ func take_turn(action: String, index := 0) -> void:
 			return
 		message += " | Enemy retaliation."
 	refresh(message)
+func enraged(enemy: Dictionary) -> bool:
+	return enemy.name=="Admiral" and enemy.hp>0 and enemy.hp*2<=enemy.max_hp
+
 func end_battle(victory: bool) -> void:
 	if not active: return
 	close_book()
@@ -379,7 +389,7 @@ func end_battle(victory: bool) -> void:
 	auto = false
 	auto_button.hide()
 	if victory: Astral.Score.fx("award")
-	var result := "Route lost. You keep all previous finds." if enemies[0].get("choir",false) else "Defeat. You can retry."
+	var result := "Route lost. You keep all previous finds." if enemies[0].get("choir",false) or enemies[0].get("tide",false) else "Defeat. You can retry."
 	refresh("Victory!" if victory else result)
 	actions.modulate = Color.WHITE
 	for b in actions.get_children(): b.hide()
@@ -407,6 +417,8 @@ func apply_jab(actor: Dictionary, target: int, action: String, damage: int) -> v
 	if enemies[target].get("expose",0) > 0:
 		damage += 5
 		enemies[target].expose -= 1
+	if action!="Skill" and enemies[target].get("shell",0)>0:
+		damage = maxi(1,damage-enemies[target].shell)
 	var actual_damage := mini(maxi(0,damage),int(enemies[target]["hp"]))
 	enemies[target]["hp"] = maxi(0,int(enemies[target]["hp"])-actual_damage)
 	combat_event.emit(str(actor["name"]),action,str(enemies[target]["name"]),actual_damage)

@@ -6,7 +6,11 @@ const BASE = preload("res://art/sentinels.png")
 const SWORD = preload("res://art/traveler_action.png")
 const FOES = preload("res://art/foe_action.png")
 const CHOIR = preload("res://art/company/choir.png")
+const FERRY = preload("res://art/company/ferrymen.png")
 const FRAMES := {
+	"lighter":[FERRY,Vector2(225,873),0.455,[0,217,443,217,443,891,0,891]],
+	"diver":[FERRY,Vector2(724,870),0.476,[445,120,991,120,991,886,445,886]],
+	"admiral":[FERRY,Vector2(1268,873),0.508,[993,91,1536,91,1536,890,993,890]],
 	"hound":[CHOIR,Vector2(283,808),0.43,[0,383,470,383,556,574,561,887,0,887]],
 	"cantor":[CHOIR,Vector2(749,822),0.432,[463,58,970,58,970,891,561,891,556,574,473,380]],
 	"keeper":[CHOIR,Vector2(1242,803),0.498,[972,5,1536,5,1536,890,972,890]],
@@ -20,7 +24,7 @@ const FRAMES := {
 	"hook":[FOES,Vector2(1261,790),0.48,[960,188, 1536,188, 1536,858, 960,858]],
 	"guardian":[BASE,Vector2(1240,904),0.39,[924,0, 1536,0, 1536,1024, 1026,1024, 1026,620, 948,440]]
 }
-const IDLE := {"Bone Hound":"hound","Cantor":"cantor","Bell Keeper":"keeper","Hunter":"hunter","Scout":"scout","Relay Guardian":"guardian"}
+const IDLE := {"Lamplighter":"lighter","Diver":"diver","Admiral":"admiral","Bone Hound":"hound","Cantor":"cantor","Bell Keeper":"keeper","Hunter":"hunter","Scout":"scout","Relay Guardian":"guardian"}
 var id := ""
 var frame := ""
 var art := Polygon2D.new()
@@ -90,5 +94,5 @@ func _process(delta: float) -> void:
 		return
 	time += delta
 	art.position.y = -airborne
-	if id in ["Relay Guardian","Cantor","Bell Keeper"]:
+	if art.texture==FERRY or id in ["Relay Guardian","Cantor","Bell Keeper"]:
 		art.modulate = Color.WHITE.lerp(Color(1.6,0.49,0.39),0.55+0.35*sin(time*9.0)) if charged else Color.WHITE

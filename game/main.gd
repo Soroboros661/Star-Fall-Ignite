@@ -12,6 +12,9 @@ const Battle = preload("res://scripts/battle.gd")
 const Progress = preload("res://scripts/progress.gd")
 const Astral = preload("res://scripts/astral_ui.gd")
 const Emberfall = preload("res://scripts/emberfall.gd")
+const Ferry = preload("res://scripts/ferry.gd")
+const Wake = Progress.Wake
+var ferry: Ferry
 const Camp = preload("res://scripts/camp.gd")
 var camp: Camp
 const Story = preload("res://scripts/camp_story.gd")
@@ -113,7 +116,7 @@ func _ready() -> void:
 	update_objective()
 
 func blocked() -> bool:
-	return is_instance_valid(dungeon) or is_instance_valid(battle) or is_instance_valid(camp) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection) or is_instance_valid(journal)
+	return is_instance_valid(ferry) or is_instance_valid(dungeon) or is_instance_valid(battle) or is_instance_valid(camp) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection) or is_instance_valid(journal)
 
 func place(at: Vector2) -> void:
 	stop_walk()
@@ -151,6 +154,9 @@ func update_objective() -> void:
 	if hud.goal != "":
 		var dist := hero.position.distance_to(field.point(hud.goal))
 		label += "   ·   %d m" % ceili(dist) if dist > REACH else "   ·   Here"
+	if stage==6 and field.zone==Map.Zone.VILLAGE:
+		label = "Night Ferry at Camp   ·   %d / 13 rescued" % progress.state.wake.passengers.size()
+		if progress.state.wake.vow>=0: label = "Night Ferry   ·   Best rank %d" % progress.state.wake.best
 	hud.objective.text = label
 	var nearby := closest()
 	if walking:
@@ -245,7 +251,7 @@ func use_point(id: String) -> void:
 			courier.speak()
 			if Chapter.report(progress):
 				Score.fx("award")
-				status.text = "Chapter I complete. The missing villagers boarded your ship before launch. +50 XP, +30 credits, Royal Starblade."
+				status.text = "Chapter I complete. Find the missing villagers aboard the Night Ferry at Camp. +50 XP, +30 credits, Royal Starblade."
 			elif progress.state.case_closed:
 				match Progress.Tales.verdict(progress.state):
 					0: status.text = "Courier   “Every bell in the capital just shouted the Queen’s business. I’m going to need a new job.”"
@@ -307,8 +313,50 @@ func open_camp(first := "", from_map := false) -> void:
 	camp.spar.connect(spar)
 	camp.talk_requested.connect(open_story)
 	camp.descent.connect(open_dungeon)
+	camp.passage.connect(open_ferry)
 	camp.begin(progress,first,from_map)
 	Astral.reveal(camp)
+
+func open_ferry() -> void:
+	if is_instance_valid(ferry) or not is_instance_valid(camp) or not camp.visible or is_instance_valid(dungeon): return
+	camp.hide()
+	ferry = Ferry.new()
+	ui_root.add_child(ferry)
+	ferry.closed.connect(close_ferry)
+	ferry.encounter.connect(ferry_battle)
+	ferry.begin(progress,camp.selected)
+	Astral.reveal(ferry)
+
+func close_ferry() -> void:
+	if is_instance_valid(battle) or not is_instance_valid(ferry): return
+	ferry.queue_free()
+	ferry = null
+	camp.show()
+	camp.update_team()
+	camp.ferry_button.grab_focus()
+
+func ferry_battle(port: String) -> void:
+	if is_instance_valid(battle) or not is_instance_valid(ferry): return
+	var opponent := Wake.enemy(progress.state,port)
+	var team := Wake.team(progress)
+	if opponent.is_empty() or not team.any(func(unit): return unit.hp>0): return
+	ferry.hide()
+	Score.combat(true)
+	battle = Battle.new()
+	ui_root.add_child(battle)
+	battle.encounter = "Night Ferry   ·   R%d" % progress.state.wake.voyage.rank
+	battle.finished.connect(ferry_result.bind(port),CONNECT_ONE_SHOT)
+	var opponents: Array[Dictionary] = [opponent]
+	battle.begin(team,opponents,progress)
+	Astral.reveal(battle)
+
+func ferry_result(won: bool, port: String) -> void:
+	Score.combat(false)
+	var report := {}
+	if not progress.commit_change(Wake.resolve,[port,won,battle.party,report]): report.clear()
+	battle = null
+	ferry.show()
+	ferry.landed(report,won and port=="throne")
 
 func open_story(id: String) -> void:
 	if is_instance_valid(story) or not is_instance_valid(camp) or id not in progress.state.party: return
@@ -437,7 +485,9 @@ func open_journal() -> void:
 		elif not names.has("Council"): hints.append("Council    /    "+Progress.Tales.gate(s,"traveler",0))
 	else:
 		hints.append("The courier in Emberfall can open the ruins.")
-	if s.village: hints.append("Day %d    /    %d credits     ·     Lv %d" % [s.day,s.credits,progress.party_level()])
+	if s.case_closed:
+		hints.append("Ferry    /    Rank %d    ·    %d rescued    ·    %d shards" % [s.wake.best,s.wake.passengers.size(),s.wake.shards])
+	if s.village: hints.append("Day %d    /    %d credits     ·     Party Lv %d" % [s.day,s.credits,progress.party_level()])
 	for hint in hints:
 		var line := Astral.label(hint,20,Astral.MINT)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -555,7 +605,10 @@ func dismiss() -> bool:
 		if is_instance_valid(inventory_panel.modal): inventory_panel.close_overlay()
 		else: close_pack()
 		return true
-	if is_instance_valid(camp):
+	if is_instance_valid(ferry) and ferry.visible:
+		close_ferry()
+		return true
+	if is_instance_valid(camp) and camp.visible:
 		close_camp()
 		return true
 	for panel in [journal,inspection,village_panel]:
@@ -584,7 +637,7 @@ func controller_scope() -> Control:
 	if is_instance_valid(inventory_panel):
 		return inventory_panel.modal if is_instance_valid(inventory_panel.modal) else inventory_panel
 	if is_instance_valid(battle): return battle.book if is_instance_valid(battle.book) else battle
-	for node in [camp,village_panel,inspection,journal,dungeon]:
+	for node in [ferry,camp,village_panel,inspection,journal,dungeon]:
 		if is_instance_valid(node) and node.visible: return node
 	return null
 
@@ -612,7 +665,10 @@ func controller_action(key: String) -> bool:
 	elif is_instance_valid(inventory_panel) and not is_instance_valid(inventory_panel.modal):
 		var i: int = progress.state.party.find(inventory_panel.hero)
 		if key in ["guide","wardrobe"]: inventory_panel.select_hero(progress.state.party[posmod(i+(1 if key=="guide" else -1),progress.state.party.size())])
-	elif is_instance_valid(camp) and not is_instance_valid(story):
+	elif is_instance_valid(ferry) and ferry.visible:
+		if key in ["guide","wardrobe"]:
+			ferry.show_tab(posmod(ferry.tab+(1 if key=="guide" else -1),Ferry.TABS.size()))
+	elif is_instance_valid(camp) and camp.visible and not is_instance_valid(story):
 		if key=="pack" and camp.selected in progress.state.party: open_pack(camp.selected)
 		if key=="dungeon" and not is_instance_valid(dungeon): open_dungeon()
 	elif is_instance_valid(dungeon) and dungeon.visible and not dungeon.walking:

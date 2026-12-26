@@ -1,6 +1,7 @@
 extends RefCounted
 ## The Hollow Choir. Store only a seed and progress, never a serialized room
 ## graph. Reachability and encounter types are reconstructed on load.
+const Wake = preload("res://scripts/wake.gd")
 const Tales = preload("res://scripts/camp_tales.gd")
 const Company = preload("res://scripts/company.gd")
 const Gear = preload("res://scripts/armory.gd")
@@ -244,7 +245,10 @@ static func finish(progress, cell: int, won: bool, members: Array[Dictionary]) -
 	var coins := 35 if kind=="bell" else 6+4*extra
 	s.xp += xp
 	s.credits += coins
-	var message := "%s. +%d XP, +%d credits." % [Gear.reward_text(prize),xp,coins]
+	var shards := 3 if kind=="bell" else 1
+	s.wake.shards += shards
+	var raised := Wake.gain(s,xp,Company.active(s))
+	var message := "%s. +%d XP, +%d credits, +%d shards.%s" % [Gear.reward_text(prize),xp,coins,shards,raised]
 	if kind=="bell":
 		s.depths.clears += 1
 		s.depths.run = {}

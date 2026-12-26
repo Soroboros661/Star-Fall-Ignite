@@ -1,4 +1,5 @@
 extends RefCounted
+const Wake = preload("res://scripts/wake.gd")
 const Tales = preload("res://scripts/camp_tales.gd")
 const Depths = preload("res://scripts/depths.gd")
 const Company = preload("res://scripts/company.gd")
@@ -11,7 +12,7 @@ const DYES := ["#394963","#883d56","#397d78","#c4a66b","#ded8e9"]
 const SLOTS := ["torso","legs","boots","gloves","cloak","weapon"]
 const CROPS := {"sungrain":{"seed":"grain_seed","days":2,"buy":3,"sell":8},"moonroot":{"seed":"moon_seed","days":3,"buy":5,"sell":12}}
 const ITEMS := {"flask":{"name":"Healing Flask","attack":0},"starblade":{"name":"Royal Starblade","attack":9},"moon_seed":{"name":"Moonroot Seed","attack":0},"moonroot":{"name":"Moonroot","attack":0},"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
-const DEFAULTS := {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"lineup":[],"gear":{},"depths":Depths.EMPTY,"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false,"bonds":{},"gifts":{},"relationships":{}}
+const DEFAULTS := {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"lineup":[],"gear":{},"depths":Depths.EMPTY,"wake":Wake.EMPTY,"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false,"bonds":{},"gifts":{},"relationships":{}}
 var state: Dictionary = DEFAULTS.duplicate(true)
 
 var last_loot := ""
@@ -30,7 +31,7 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 	var clean: Dictionary = DEFAULTS.duplicate(true)
 	for key in DEFAULTS:
 		if not data.has(key):
-			if strict and key not in ["lineup","gear","depths","bonds","gifts","relationships"]: return {}
+			if strict and key not in ["lineup","gear","depths","wake","bonds","gifts","relationships"]: return {}
 			continue
 		var value: Variant = data[key]
 		if DEFAULTS[key] is int:
@@ -70,7 +71,7 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 	for hero in clean.party:
 		if hero != "traveler" and not clean[Company.HEROES[hero].gate]: return {}
 	if not data.has("gear"): clean.gear = Armory.start(clean.weapon)
-	if not Armory.valid(clean) or not Depths.normalize(clean) or not Tales.valid(clean): return {}
+	if not Armory.valid(clean) or not Depths.normalize(clean) or not Tales.valid(clean) or not Wake.normalize(clean): return {}
 	return clean
 
 static func parse_save(text: String, strict := false) -> Dictionary:
@@ -134,6 +135,7 @@ func recruit_nysera() -> void:
 	state["inventory"]["hunter_blade"] = 1
 	state["credits"] += 40
 	state["xp"] += 25
+	Wake.gain(state,25,Company.active(state))
 	save_game()
 func team(first_rescue := false) -> Array[Dictionary]:
 	var members: Array[Dictionary] = []
@@ -145,7 +147,9 @@ func combatant(id: String) -> Dictionary:
 	var worn := Armory.loadout(state,id)
 	var stats := Armory.bonuses(state,worn)
 	Tales.bonus(state,id,stats)
+	Wake.bonus(state,id,stats)
 	var member := Company.member(id,party_level(),stats)
+	member.level = Wake.level(state,id)
 	member.weapon = Armory.weapon(worn,id)
 	member.worn = worn.duplicate()
 	return member
@@ -187,6 +191,7 @@ func party_level() -> int:
 
 func patrol_reward() -> void:
 	state["xp"] += 25
+	Wake.gain(state,25,Company.active(state))
 	state["credits"] += 5
 	last_loot = Armory.reward_text(Armory.award(state,randi(),1))
 	save_game()
@@ -203,7 +208,7 @@ func primary(id: String) -> Dictionary:
 	var worn := Armory.loadout(state,id)
 	if not worn.has("main_hand"): return {"name":Company.HEROES[id].weapon.capitalize(),"attack":0}
 	var item: Dictionary = Armory.library()[worn.main_hand]
-	return {"name":item.name,"attack":Armory.attributes(state,item.id).get("attack",0)}
+	return {"name":Armory.display(state,item.id),"attack":Armory.attributes(state,item.id).get("attack",0)}
 
 func buy_farm() -> bool:
 	if state["farm_owned"] or not state["village"] or state["credits"] < 20: return false

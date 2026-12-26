@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Wake = preload("res://scripts/wake.gd")
 const STEPS := [
 	["Recover the distress beacon","beacon"],
 	["Find the survivor","stranger"],
@@ -20,9 +21,13 @@ static func stage(state: Dictionary) -> int:
 
 static func report(progress) -> bool:
 	if stage(progress.state) != 5: return false
-	progress.state.case_closed = true
-	progress.state.xp += 50
-	progress.state.credits += 30
-	progress.state.inventory.starblade = 1
-	progress.save_game()
+	return progress.commit_change(close_case,[])
+
+static func close_case(state: Dictionary) -> bool:
+	if stage(state)!=5: return false
+	state.case_closed = true
+	state.xp += 50
+	Wake.gain(state,50,Wake.Company.active(state))
+	state.credits += 30
+	state.inventory.starblade = 1
 	return true

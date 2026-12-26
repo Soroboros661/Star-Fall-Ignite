@@ -158,17 +158,19 @@ func refresh() -> void:
 	var base := Gear.bonuses(s,equipped)
 	Progress.Tales.bonus(s,hero,shown)
 	Progress.Tales.bonus(s,hero,base)
+	Progress.Wake.bonus(s,hero,shown)
+	Progress.Wake.bonus(s,hero,base)
 	var unit := Company.member(hero,data.party_level(),shown)
 	view.show_hero(hero,preview)
 	label.text = "%s    ·    %s" % [unit.name,Company.HEROES[hero].job]
 	if preview != equipped: label.text += "    /    Preview"
-	stats.text = "%d HP     ·     %d ATK     ·     %d%% armor" % [unit.hp,unit.attack,mini(60,shown.get("armor",0))]
+	stats.text = "Lv %d    ·    %d HP    ·    %d ATK    ·    %d%% armor" % [Progress.Wake.level(s,hero),unit.hp,unit.attack,mini(60,shown.get("armor",0))]
 	for key in Gear.SLOTS:
 		var worn: String = equipped.get(key,"")
 		var row: Button = slots[key]
 		row.get_child(0).texture = Art.glyph(key,worn)
 		row.get_child(0).modulate.a = 0.4 if worn=="" else 1.0
-		row.get_child(2).text = Gear.catalog[worn].name if worn!="" else ("Class default" if key=="main_hand" else "Empty")
+		row.get_child(2).text = Gear.display(s,worn) if worn!="" else ("Class default" if key=="main_hand" else "Empty")
 		row.get_child(2).modulate = Color(Gear.COLORS[Gear.catalog[worn].tier]) if worn!="" else Color("#94a3b7")
 		Astral.accent(row,Astral.GOLD if key == slot else Color("#697e93"))
 	page_title.text = "%s    /    %d" % [Gear.LABELS[Gear.SLOTS.find(slot)],choices.size()]
@@ -185,7 +187,7 @@ func refresh() -> void:
 		var tint := Color(Gear.COLORS[spec.tier])
 		row.get_child(0).texture = Art.glyph(slot,id)
 		row.get_child(0).modulate = Color.WHITE.lerp(Art.shade(id),0.26)
-		row.get_child(1).text = ("◆   " if item==id else "")+spec.name
+		row.get_child(1).text = ("◆   " if item==id else "")+Gear.display(s,id)
 		row.get_child(1).modulate = tint
 		var owner := Gear.holder(s,id)
 		var tag := "  ·  "+str(Company.HEROES[owner].name) if owner!="" else ""
@@ -204,10 +206,10 @@ func refresh() -> void:
 		return
 	var info: Dictionary = Gear.catalog[item]
 	var color := Color(Gear.COLORS[info.tier])
-	detail.text = info.name+"    /    "+Gear.RARITY[info.tier]
+	detail.text = Gear.display(s,item)+"    /    "+Gear.RARITY[info.tier]
 	detail.modulate = color
 	var extra := Gear.affixes(s,item)
-	var lines := PackedStringArray([Gear.summary(info.base)])
+	var lines := PackedStringArray([Gear.summary(Gear.base_stats(s,item))])
 	if not extra.is_empty(): lines.append("Roll    "+Gear.summary(extra))
 	if slot in ["main_hand","off_hand"]: lines.append(Loadout.best_for(info.type))
 	if info.set!="":

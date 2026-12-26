@@ -7,6 +7,7 @@ const HeroView = preload("res://scripts/hero_view.gd")
 const CAMP = preload("res://art/company/camp.png")
 signal gear_requested(hero: String)
 signal talk_requested(hero: String)
+signal passage
 signal descent
 signal spar
 signal closed
@@ -20,6 +21,7 @@ var role := Astral.label("",21)
 var story := Astral.label("",20)
 var join: Button
 var lead: Button
+var ferry_button: Button
 var back: Button
 var talk: Button
 var skills := VBoxContainer.new()
@@ -114,6 +116,9 @@ func begin(progress: Progress, first := "", expedition := false) -> void:
 	add_child(bar)
 	squad.position = Vector2(17,14)
 	bar.add_child(squad)
+	if not expedition:
+		ferry_button = button(self,"",passage.emit,Vector2(171,22),177,54,Astral.GOLD)
+		ferry_button.add_theme_font_size_override("font_size",17)
 	if data.temporary and not expedition:
 		button(bar,"Spar",spar.emit,Vector2(512,0),124,52)
 	if data.state.commission and not expedition:
@@ -149,6 +154,9 @@ func change(front: bool) -> void:
 
 func update_team() -> void:
 	var active := Company.active(data.state)
+	if ferry_button:
+		var count := Progress.Wake.ready(data.state)
+		ferry_button.text = ("Night Ferry" if data.state.case_closed or data.temporary else "Achievements")+("   ◆ %d" % count if count>0 else "")
 	var can_join := Company.available(data.state,selected)
 	var recruited: bool = selected in data.state.party
 	var hero: Dictionary = Company.HEROES[selected]
@@ -165,7 +173,8 @@ func update_team() -> void:
 	squad.add_theme_font_size_override("font_size",16 if active.size()>=4 else 18)
 	head.text = hero.name
 	var member := data.combatant(selected)
-	role.text = "%s      /      %d HP     ·     %d ATK" % [hero.job,member.max_hp,member.attack]
+	role.text = "%s   /   %d HP   ·   %d ATK   /   %s" % [hero.job,member.max_hp,member.attack,Progress.Wake.progress_line(data.state,selected)]
+	role.add_theme_font_size_override("font_size",18)
 	role.modulate = Company.tint(selected)
 	story.text = hero.bio
 	talk.disabled = not recruited

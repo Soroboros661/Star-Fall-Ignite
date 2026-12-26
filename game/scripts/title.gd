@@ -182,6 +182,7 @@ func practice() -> void:
 	progress.state.inventory.moonroot = 4
 	progress.state.inventory.flask = 3
 	Progress.Armory.practice(progress.state)
+	progress.state.wake.shards = 60
 	progress.state.beacon = true
 	progress.state.rescued = true
 	progress.state.village = true

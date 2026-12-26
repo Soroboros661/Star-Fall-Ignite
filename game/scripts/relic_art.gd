@@ -4,6 +4,7 @@ const Gear = preload("res://scripts/armory.gd")
 const BLADES = preload("res://art/company/weapons.png")
 const RADIANT = preload("res://art/company/radiant.png")
 const VERDANT = preload("res://art/company/verdant.png")
+const HEIRLOOMS = preload("res://art/company/heirlooms.png")
 const IMPLEMENTS = preload("res://art/company/implements.png")
 const RELICS = preload("res://art/company/relics.png")
 const LOOKS := {
@@ -28,7 +29,7 @@ static func palm(id: String, outfit: int, main: bool) -> Vector2:
 	return Vector2(pair.x,pair.y) if main else Vector2(pair.z,pair.w)
 
 static func cell(sheet: Texture2D, i: int) -> AtlasTexture:
-	var grid := Vector2(4,2 if sheet == BLADES else 4)
+	var grid := Vector2(4,2 if sheet in [BLADES,HEIRLOOMS] else 4)
 	var unit := sheet.get_size()/grid
 	if sheet in [RADIANT,VERDANT,IMPLEMENTS]:
 		var ys := [0,314,625,939,1254]
@@ -44,6 +45,7 @@ static func glyph(slot: String, key := "") -> AtlasTexture:
 	match slot:
 		"main_hand":
 			var kind := maxi(0,Gear.WEAPONS.find(spec.get("type","sword")))
+			if key in Gear.HEIRLOOMS: return cell(HEIRLOOMS,kind)
 			if key=="" or key in Gear.LEGACY: return cell(BLADES,kind)
 			var tier: int = spec.tier
 			return cell(VERDANT if tier in [1,3] else RADIANT,kind+(8 if tier>=3 else 0))
@@ -110,6 +112,8 @@ static func position_hand(node: Sprite2D, key: String, id: String, size: Vector2
 		elif kind=="axe": pivot.y = 0.77
 		elif kind=="dagger": node.rotation = -2.6
 		if item.tier==1 and kind=="sword": pivot.x = 0.55
+		if key in Gear.HEIRLOOMS and kind=="sword": pivot.x = 0.535
+		if key in Gear.HEIRLOOMS and kind=="bow": pivot.x = 0.323
 	else:
 		match kind:
 			"shield":

@@ -55,6 +55,20 @@ const WEAPON_NAMES := [
 	["Gate Pike","Jade Lance","Undertow","Sky Piercer"],
 	["Iron Wraps","Storm Grips","Aether Knell","Godhand"]
 ]
+# One recoverable heirloom per weapon family. The admiral cannot drop
+# duplicates until all eight have been found.
+const HEIRLOOMS := {
+	"f0":["Siren’s Oath",{"attack":11,"hp":20}],
+	"f1":["Tidebreaker",{"attack":15,"armor":7}],
+	"f2":["Kingfisher",{"attack":11,"crit":19}],
+	"f3":["Witching Hour",{"attack":13,"thorns":7}],
+	"f4":["Day of Judgment",{"attack":11,"spell":7}],
+	"f5":["Saltwind",{"attack":11,"mend":9}],
+	"f6":["Dead Reckoning",{"attack":11,"ward":14}],
+	"f7":["Last Rites",{"attack":11,"leech":5}]
+}
+const TEMPER := {"main_hand":["attack",1],"off_hand":["spell",1],"chest":["hp",3],
+	"leggings":["hp",3],"feet":["ward",2],"accessory":["spell",1]}
 const OFF_NAMES := [
 	["Watch Shield","Reef Guard","Iron Bulwark","Sanctuary"],
 	["Pocket Hexes","Star Atlas","Hush Grimoire","Book of Teeth"],
@@ -81,6 +95,9 @@ static func library() -> Dictionary:
 			var mod: Array = [["hp",4],["attack",1],["crit",9],["thorns",2],["spell",2],["mend",3],["ward",5],["leech",1]][w]
 			spec[mod[0]] = spec.get(mod[0],0)+mod[1]
 			add("w%d%d" % [w,level],WEAPON_NAMES[w][level],"main_hand",WEAPONS[w],level+1,spec)
+	for id in HEIRLOOMS:
+		var relic: Array = HEIRLOOMS[id]
+		add(id,relic[0],"main_hand",WEAPONS[HEIRLOOMS.keys().find(id)],4,relic[1])
 	for side in range(SIDE.size()):
 		for level in 4:
 			var bonus: Dictionary = [{"armor":7+level*3},{"spell":level+2},{"crit":7+level*4},{"ward":6+level*3}][side]
@@ -170,8 +187,26 @@ static func affixes(state: Dictionary, key: String) -> Dictionary:
 static func accumulate(stats: Dictionary, mod: Dictionary) -> void:
 	for key in mod: stats[key] = int(stats.get(key,0))+int(mod[key])
 
-static func attributes(state: Dictionary, key: String) -> Dictionary:
+static func rank(state: Dictionary, key: String) -> int:
+	return state.get("wake",{}).get("forge",{}).get(key,0)
+
+static func display(state: Dictionary, key: String) -> String:
+	var n := rank(state,key)
+	return library()[key].name+(" +%d" % n if n>0 else "")
+
+static func temper_bonus(key: String, steps: int) -> Dictionary:
+	var slot: String = library()[key].slot
+	if steps<=0 or slot not in TEMPER: return {}
+	var mod: Array = TEMPER[slot]
+	return {mod[0]:steps*mod[1]}
+
+static func base_stats(state: Dictionary, key: String) -> Dictionary:
 	var result: Dictionary = library()[key].base.duplicate()
+	accumulate(result,temper_bonus(key,rank(state,key)))
+	return result
+
+static func attributes(state: Dictionary, key: String) -> Dictionary:
+	var result := base_stats(state,key)
 	accumulate(result,affixes(state,key))
 	for stone in stones(state,key):
 		if stone == "": continue
@@ -207,15 +242,20 @@ static func summary(stats: Dictionary, delta := false) -> String:
 	if words.is_empty(): return "No stat change" if delta else "Appearance only"
 	return "   ·   ".join(words)
 
-static func award(state: Dictionary, seed_value: int, quality := 1) -> Dictionary:
+static func award(state: Dictionary, seed_value: int, quality := 1, ferry := false) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var pool := []
 	var fallback := []
+	var exclusive := []
 	for key in library():
 		if has(state,key) or key in LEGACY or key in COSTUMES: continue
+		if key in HEIRLOOMS:
+			if ferry: exclusive.append(key)
+			continue
 		fallback.append(key)
 		if catalog[key].tier >= quality: pool.append(key)
+	if not exclusive.is_empty(): pool = exclusive
 	if pool.is_empty(): pool = fallback
 	var item := ""
 	if not pool.is_empty():
