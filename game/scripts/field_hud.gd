@@ -17,6 +17,7 @@ signal tapped(where: Vector2)
 signal requested
 signal guide
 signal bag
+signal camp
 signal dress
 signal options
 var beacon := Astral.supply("beacon")
@@ -63,11 +64,11 @@ func _ready() -> void:
 	rose.mouse_filter = MOUSE_FILTER_IGNORE
 	rose.draw.connect(func(): draw_rose(rose))
 	var menu := HBoxContainer.new()
-	menu.position = Vector2(846,24)
-	menu.size = Vector2(410,64)
+	menu.position = Vector2(702,24)
+	menu.size = Vector2(554,64)
 	menu.alignment = BoxContainer.ALIGNMENT_END
 	add_child(menu)
-	for pair in [["Pack",bag],["Wardrobe",dress],["Journal",options]]:
+	for pair in [["Camp",camp],["Pack",bag],["Wardrobe",dress],["Journal",options]]:
 		var b := Button.new()
 		b.text = pair[0]
 		b.focus_mode = FOCUS_NONE

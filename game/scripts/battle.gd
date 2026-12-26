@@ -8,7 +8,12 @@ signal finished(victory: bool)
 signal action_performed(actor_name: String, action: String)
 signal combat_event(actor_name: String, action: String, target_name: String, damage: int)
 const Combo = preload("res://scripts/nysera_combo.gd")
-const MAX_PARTY := 5
+const Company = preload("res://scripts/company.gd")
+const Techniques = preload("res://scripts/techniques.gd")
+const SkillPanel = preload("res://scripts/skill_panel.gd")
+const MAX_PARTY := Company.CAPACITY
+var book: SkillPanel
+var encounter := "Broken Horizon"
 var combo_busy := false
 const Astral = preload("res://scripts/astral_ui.gd")
 var gauges: Array[ProgressBar] = []
@@ -59,6 +64,7 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 	active = true
 	size = Vector2(1280,720)
 	arena = Arena.new()
+	arena.formation_size = party.size()
 	add_child(arena)
 	arena.enemy_selected.connect(choose_target)
 	combat_event.connect(arena.impact)
@@ -108,6 +114,7 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 	info.add_child(turn_title)
 	log_label = Label.new()
 	log_label.custom_minimum_size = Vector2(500,28)
+	log_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	log_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	log_label.add_theme_font_size_override("font_size",19)
 	info.add_child(log_label)
@@ -122,7 +129,8 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 		b.custom_minimum_size = Vector2(209,80)
 		actions.add_child(b)
 		Astral.wire_button(b)
-		b.pressed.connect(take_turn.bind(action))
+		if action == "Skill": b.pressed.connect(open_book)
+		else: b.pressed.connect(take_turn.bind(action))
 	if inventory and inventory.state.inventory.get("flask",0) > 0:
 		for button in actions.get_children(): button.custom_minimum_size.x = 153
 		flask = Astral.action(actions,"",take_turn.bind("Flask"),153,80)
@@ -130,7 +138,7 @@ func begin(members: Array[Dictionary], opponents: Array[Dictionary], supplies: P
 		Astral.accent(flask,Color("#ffac93"))
 	actions.get_child(0).grab_focus()
 	Astral.reveal(panel)
-	refresh("The relay awakens." if enemies[0].get("guardian",false) else "The hunters block your escape.")
+	refresh("No rewards or saves in practice." if encounter == "Practice" else ("The relay awakens." if enemies[0].get("guardian",false) else "The hunters block your escape."))
 func show_hit(_actor: String, action: String, _target: String, _damage: int) -> void:
 	if combo_busy and cursor >= party.size():
 		sync_health()
@@ -146,7 +154,7 @@ func refresh(message: String) -> void:
 	sync_targets()
 	var danger := active and pulse_due()
 	if arena.drawings.has("Relay Guardian"): arena.drawings["Relay Guardian"].charged = danger
-	banner.text = ("RELAY  /  RED PULSE    •    Guard both heroes!" if danger else "BROKEN HORIZON    /    ROUND %02d" % round_number)
+	banner.text = ("RED PULSE    /    Guard your party!" if danger else "%s    /    ROUND %02d" % [encounter.to_upper(),round_number])
 	banner.modulate = Color("#ff9980") if danger else Color.WHITE
 	sync_health()
 	log_label.text = message
@@ -159,7 +167,7 @@ func refresh(message: String) -> void:
 			flask.disabled = inventory.state.inventory.flask <= 0 or party[cursor].hp >= party[cursor].max_hp
 		var power := int(party[cursor].attack)
 		actions.get_child(0).text = "ATTACK   %d\n+1 Focus" % power
-		actions.get_child(1).text = "SKILL   %d\n−1 Focus" % (power+5)
+		actions.get_child(1).text = "SPELLS\n1–2 Focus"
 		turn_title.text = "%s     /     %s   FOCUS" % [str(party[cursor].name).to_upper(),["◇ ◇","◆ ◇","◆ ◆"][focus]]
 		if cursor != last_cursor:
 			last_cursor = cursor
@@ -190,7 +198,28 @@ func beat(seconds: float) -> Signal:
 	timer.start(seconds)
 	return timer.timeout
 
-func take_turn(action: String) -> void:
+func open_book() -> void:
+	if not active or combo_busy or is_instance_valid(book) or party[cursor].focus < 1: return
+	var actor := party[cursor]
+	var id := str(actor.name).to_lower()
+	book = SkillPanel.new()
+	add_child(book)
+	book.begin(id if Company.HEROES.has(id) else "traveler",actor.focus)
+	book.cancelled.connect(close_book)
+	book.selected.connect(cast)
+
+func close_book() -> void:
+	if not is_instance_valid(book): return
+	book.hide()
+	book.queue_free()
+	book = null
+	actions.get_child(1).grab_focus()
+
+func cast(index: int) -> void:
+	if not active or combo_busy or index not in range(4): return
+	take_turn("Skill",index)
+
+func take_turn(action: String, index := 0) -> void:
 	if not active or combo_busy: return
 	var target := live_target()
 	if target < 0: return
@@ -198,14 +227,18 @@ func take_turn(action: String) -> void:
 	if action not in ["Attack","Skill","Guard","Flask"]: return
 	if action == "Flask":
 		if not flask or actor.hp >= actor.max_hp or not inventory.spend_flask(): return
-	if action == "Skill" and actor["focus"] == 0: return
+	if index < 0 or index >= 4: return
+	var spell: Array = Techniques.known(actor)[index]
+	var kind: String = spell[2] if action == "Skill" else ""
+	if action == "Skill" and actor.focus < spell[1]: return
+	close_book()
 	var timed: bool = not Astral.reduced_motion and not (actor.name == "Nysera" and action == "Attack")
 	combo_busy = not Astral.reduced_motion
-	if action != "Flask": actor["focus"] = mini(2,int(actor["focus"]) + (-1 if action == "Skill" else 1))
-	var message := str(actor["name"]) + " uses " + action
+	if action != "Flask": actor["focus"] = mini(2,int(actor["focus"]) + (-int(spell[1]) if action == "Skill" else 1))
+	var message := str(actor["name"]) + " uses " + (str(spell[0]) if action == "Skill" else action)
 	current_action = message
 	if combo_busy: refresh(message)
-	if action != "Flask": arena.strike(actor.name,action,enemies[target].name)
+	if action != "Flask": arena.strike(actor.name,action,enemies[target].name,kind)
 	action_performed.emit(str(actor["name"]),action)
 	if action == "Flask":
 		var restored := mini(20,actor.max_hp-actor.hp)
@@ -217,7 +250,7 @@ func take_turn(action: String) -> void:
 		actor["guard"] = true
 		combat_event.emit(str(actor["name"]),action,str(actor["name"]),0)
 	else:
-		var damage := int(actor["attack"]) + (5 if action == "Skill" else 0)
+		var damage := int(actor["attack"])
 		if str(actor["name"]).to_lower() == "nysera" and action == "Attack":
 			combo_busy = true
 			var portions := Combo.split_damage(damage)
@@ -232,7 +265,16 @@ func take_turn(action: String) -> void:
 			combo_busy = false
 		else:
 			if timed: await beat(0.23)
-			apply_jab(actor,target,action,damage)
+			if kind == "flurry":
+				for i in 3:
+					target = live_target()
+					if target < 0: break
+					if i > 0 and timed: await beat(0.115)
+					Techniques.apply(self,actor,kind,target)
+			elif kind != "":
+				Techniques.apply(self,actor,kind,target)
+			else:
+				apply_jab(actor,target,action,damage)
 	if timed:
 		await beat(0.24)
 		combo_busy = false
@@ -248,27 +290,32 @@ func take_turn(action: String) -> void:
 		turn_title.text = "ENEMY TURN"
 		for enemy in enemies:
 			if int(enemy["hp"]) <= 0: continue
+			Techniques.afflictions(self,enemy)
+			if enemy.hp <= 0: continue
+			var weakness := int(enemy.get("weak",0))
+			enemy.weak = 0
 			log_label.text = str(enemy.name)+" prepares to strike"
 			if pulse_due():
 				arena.pulse(enemy.name)
 				if not Astral.reduced_motion: await beat(0.12)
 				for unit in party:
 					if unit.hp <= 0: continue
-					var hit := mini(unit.hp,4 if unit.get("guard",false) else 23)
-					unit.hp -= hit
+					var hit := Techniques.incoming(unit,maxi(1,(4 if unit.get("guard",false) else 23)-weakness))
 					combat_event.emit(enemy.name,"Red Pulse",unit.name,hit)
 				continue
 			var victim := living(party)
 			if victim < 0: break
 			arena.strike(enemy.name,"Attack",party[victim].name)
 			if not Astral.reduced_motion: await beat(0.23)
-			var damage := int(enemy["attack"])
+			var damage := maxi(1,int(enemy["attack"])-weakness)
 			if party[victim].get("guard",false): damage = maxi(1,damage/2)
-			var actual_damage := mini(damage,int(party[victim]["hp"]))
-			party[victim]["hp"] = maxi(0,int(party[victim]["hp"])-damage)
+			var actual_damage := Techniques.incoming(party[victim],damage)
 			combat_event.emit(str(enemy["name"]),"Attack",str(party[victim]["name"]),actual_damage)
 			if not Astral.reduced_motion: await beat(0.24)
 		combo_busy = false
+		if living(enemies) < 0:
+			end_battle(true)
+			return
 		round_number += 1
 		for unit in party: unit["guard"] = false
 		cursor = living(party)
@@ -278,6 +325,8 @@ func take_turn(action: String) -> void:
 		message += " | Enemy retaliation."
 	refresh(message)
 func end_battle(victory: bool) -> void:
+	if not active: return
+	close_book()
 	active = false
 	if victory: Astral.Score.fx("award")
 	refresh("Victory!" if victory else "Defeat. You can retry.")
@@ -293,6 +342,9 @@ func end_battle(victory: bool) -> void:
 	close.grab_focus()
 
 func apply_jab(actor: Dictionary, target: int, action: String, damage: int) -> void:
+	if enemies[target].get("expose",0) > 0:
+		damage += 5
+		enemies[target].expose -= 1
 	var actual_damage := mini(maxi(0,damage),int(enemies[target]["hp"]))
 	enemies[target]["hp"] = maxi(0,int(enemies[target]["hp"])-actual_damage)
 	combat_event.emit(str(actor["name"]),action,str(enemies[target]["name"]),actual_damage)

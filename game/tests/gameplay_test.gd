@@ -62,8 +62,8 @@ func finish_timed_tests() -> void:
 	await test_field_and_flask()
 	await test_wardrobe_and_input()
 	await test_journeys()
-	test_realtime()
-	await test_demos()
+	await test_company()
+	await test_class_actions()
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -744,101 +744,122 @@ func test_journeys() -> void:
 	boot.queue_free()
 	await process_frame
 
-func test_realtime() -> void:
-	var rules = preload("res://scripts/skirmish.gd")
+func test_company() -> void:
 	var p := Progress.new()
 	p.temporary = true
-	p.state.inventory.flask = 2
-	var sim = rules.new()
-	sim.setup(p,false)
-	sim.advance(0.2,Vector2.ZERO,false)
-	check(sim.age == 0 and sim.hp == 55,"Action combat waits for first input")
-	sim.hp = 41
-	check(sim.command("flask") and sim.hp == 55 and not sim.command("flask") and p.state.inventory.flask==1,"Action healing is bounded and respects cooldown")
-	sim.hero = Vector2(252,0)
-	check(sim.command("nova") and not sim.command("nova"),"Nova cannot bypass cooldown")
-	check(sim.foes[0].hp == 70 and sim.foes[1].hp == 48,"Nova hits all enemies in range once")
-	sim.telegraph(0,sim.hero,110,0.11,19,"pulse")
-	check(sim.command("dash",Vector2.UP) and not sim.command("dash"),"Dodge has a recovery window")
-	sim.advance(0.2,Vector2.ZERO,false)
-	check(sim.hp == 55 and sim.evaded == 1,"Dodge avoids marked impact")
-	sim.injure(0,999)
-	sim.injure(1,999)
-	sim.check_end()
-	check(sim.winner and sim.collected==2 and sim.hazards.is_empty(),"Victory collects both drops and clears attacks")
-	var times := []
-	for fps in [30,60,120]:
-		var duel = rules.new()
-		duel.setup(p,true)
-		for frame in range(fps*30):
-			if duel.over: break
-			for hit in duel.hazards:
-				if hit.time<0.22 and duel.hero.distance_to(hit.pos)<hit.radius:
-					duel.command("dash",Vector2.UP if duel.hero.y>0 else Vector2.DOWN)
-			duel.advance(1.0/fps,Vector2.ZERO,true)
-		check(duel.over and duel.winner and duel.evaded>1 and duel.pulse_count>=1,"Guardian is beatable with well-timed dodges")
-		times.append(duel.age)
-	check(absf(times[0]-times[2])<2.0,"Action timing stays comparable at 30 and 120 Hz")
-	var careless = rules.new()
-	careless.setup(p,true)
-	for i in 900: careless.advance(1.0/60,Vector2.ZERO,true)
-	check(careless.over and not careless.winner,"Ignoring the Guardian's telegraphs can lose")
+	check(not p.enlist("kaia") and not p.enlist("stranger"),"Contracts require their story gates")
+	p.recruit_nysera()
+	p.state.beacon = true
+	p.state.village = true
+	check(p.enlist("kaia") and not p.enlist("kaia"),"Recruit Kaia once in Emberfall")
+	p.state.commission = true
+	check(p.enlist("liora") and not p.enlist("selene"),"Liora joins at commission")
+	p.state.recorder = true
+	check(p.enlist("selene") and p.state.party.size() == 5,"Five distinct recruits")
+	check(p.switch("selene",true) and p.team()[0].id == "selene","Promote reserve to front")
+	check(p.team().size()==3 and p.switch("nysera") and p.switch("traveler") and not p.switch("selene"),"Keep at least one active fighter")
+	check(Progress.read_code(p.transfer_code()) == p.state,"Save the roster and formation")
+	p.state.lineup = ["nysera","nysera"]
+	check(Progress.read_code(p.transfer_code()).is_empty(),"Reject duplicate deployed members")
+	p.state.lineup = []
+	p.state.village = false
+	p.state.commission = false
+	p.state.recorder = false
+	check(Progress.read_code(p.transfer_code()).is_empty(),"Reject unearned contract")
+	var old := Progress.DEFAULTS.duplicate(true)
+	old.erase("lineup")
+	check(not Progress.normalize(old,true).is_empty(),"Pre-company transfers remain readable")
 
-func test_demos() -> void:
-	var title := preload("res://scripts/title.gd").new()
-	var prefix := "user://demo_%d_" % Time.get_ticks_usec()
-	title.paths.assign([prefix+"a",prefix+"b",prefix+"c"])
-	title.preferences = prefix+"title"
-	title.score.path = prefix+"audio"
-	root.add_child(title)
+	var boot = preload("res://scripts/title.gd").new()
+	var prefix := "user://practice_%d" % Time.get_ticks_usec()
+	boot.paths.assign([prefix+"1",prefix+"2",prefix+"3"])
+	boot.preferences = prefix+".cfg"
+	boot.score.path = prefix+".audio"
+	root.add_child(boot)
+	boot.practice()
 	await process_frame
-	title.open_demo()
-	var demo := title.demo
-	demo.mode_buttons[0].pressed.emit()
+	var w = boot.world
+	var camp = w.camp
+	check(w.progress.temporary and camp.selected == "kaia","Practice opens the live company with a disposable save")
+	camp.faces.nysera.pressed.emit()
+	camp.lead.pressed.emit()
+	check(w.progress.team()[0].id == "nysera" and camp.portrait.figure.texture == preload("res://art/nysera/0_neutral_full.png"),"Camp preserves Nysera’s approved art")
+	check(camp.faces.liora.get_global_rect().end.y <= camp.squad.global_position.y,"All five portraits fit")
+	camp.spar.emit()
 	await process_frame
-	var first = demo.fight
-	touch(Vector2(159,580),true)
-	touch(Vector2(1155,581),true,1)
-	check(first.hud.stick.x > 0.25 and first.hud.attack_id == 1,"Two fingers steer and attack independently")
-	touch(Vector2(159,580),false)
-	check(first.hud.attack_id == 1,"Releasing movement keeps Strike held")
-	touch(Vector2(1155,581),false,1)
-	touch(Vector2(814,355),true)
-	touch(Vector2(814,355),false)
-	check(first.sim.chasing and first.sim.target == 0,"Tap-to-pursue selects a live Hunter")
-	demo.pause()
-	var before: float = first.sim.age
-	await create_timer(0.1).timeout
-	check(first.sim.age == before and demo.screen=="paused","Action pause freezes simulation")
-	demo.resume()
-	first.sim.hp = 23
-	first.sim.command("flask")
-	check(demo.data.state.inventory.flask==1,"Demo flask is usable")
-	demo.switch_button.pressed.emit()
+	var fight: Battle = w.battle
+	check(fight.party.size()==3 and fight.party[0].name=="Nysera" and not is_instance_valid(w.camp),"Selected team enters practice")
+	fight.actions.get_child(1).pressed.emit()
 	await process_frame
-	check(not is_instance_valid(first) and not demo.realtime and demo.data.state.inventory.flask == 2,"Switch modes with a fresh party and flasks")
-	demo.fight.take_turn("Attack")
-	demo.pause()
-	await create_timer(0.32).timeout
-	check(demo.fight.enemies[0].hp==38,"Tactical pause stops an attack during windup")
-	demo.resume()
-	demo.switch_button.pressed.emit()
+	check(is_instance_valid(fight.book) and fight.book.choices[3].disabled,"Two-Focus spell requires charging")
+	w.dismiss()
+	check(not is_instance_valid(fight.book) and fight.active and fight.cursor==0,"Back dismisses spells without spending a turn")
+	fight.end_battle(false)
+	w.dismiss()
 	await process_frame
-	check(demo.realtime and demo.fight.sim.hp==55,"Switching during windup does not carry damage into the next fight")
-	demo.fight.sim.injure(0,999)
-	demo.fight.sim.injure(1,999)
-	demo.fight.sim.check_end()
-	await create_timer(0.75).timeout
-	check(demo.screen=="result" and demo.previous_results.has(1),"Victory records a comparison")
-	demo.picker()
-	demo.tracks[1].pressed.emit()
-	demo.mode_buttons[1].pressed.emit()
-	check(demo.fight.pulse_due()==false and demo.fight.enemies[0].guardian,"Relay Guardian can be tried directly")
-	demo.switch_button.pressed.emit()
-	check(demo.fight.sim.boss and demo.fight.sim.age==0.0,"Mode switch retains the Guardian encounter")
-	demo.leave()
+	check(is_instance_valid(w.camp) and w.camp.selected == "nysera","Practice returns to the same character")
+	w.dismiss()
 	await process_frame
-	check(not is_instance_valid(title.demo) and title.entries.visible,"Return to title from demos")
-	for path in title.paths: check(not FileAccess.file_exists(path),"Demos never create or overwrite story saves")
-	title.free()
+	check(boot.menu.visible and not is_instance_valid(boot.world) and not FileAccess.file_exists(boot.paths[0]),"Practice cannot overwrite the campaign")
+	boot.queue_free()
 	await process_frame
+
+func test_class_actions() -> void:
+	var astral = preload("res://scripts/astral_ui.gd")
+	var company = Progress.Company
+	var previous: bool = astral.reduced_motion
+	astral.reduced_motion = true
+	var techniques = {}
+	for id in company.ORDER:
+		for index in 4:
+			var battle := Battle.new()
+			root.add_child(battle)
+			var party: Array[Dictionary] = [company.member(id,1),company.member("nysera" if id != "nysera" else "traveler",1)]
+			var opponents: Array[Dictionary] = [{"name":"Hunter","hp":150,"max_hp":150,"attack":12},{"name":"Scout","hp":65,"max_hp":65,"attack":4}]
+			battle.begin(party,opponents)
+			var spell: Array = company.SPELLS[id][index]
+			var kind: String = spell[2]
+			var actor := battle.party[0]
+			var ally := battle.party[1]
+			var foe := battle.enemies[0]
+			actor.focus = 2
+			actor.hp -= 10
+			ally.hp -= 24
+			if kind=="spring":
+				ally.hp = 0
+				battle.sync_health()
+			if kind=="execute": foe.burn = 2
+			if kind=="flurry": foe.hp = 1
+			battle.open_book()
+			battle.book.choices[index].pressed.emit()
+			check(battle.cursor == 1 and actor.focus == 2-spell[1] and not is_instance_valid(battle.book),spell[0]+" spends its cost once")
+			techniques[kind] = true
+			match kind:
+				"cut": check(foe.hp==150-actor.attack-5,"Signature strike power")
+				"sweep","chain","rain": check(battle.enemies[1].hp < 65,"Area spell hits second target")
+				"aegis": check(ally.barrier==7 and actor.barrier==7,"Barrier covers the whole team")
+				"crash": check(foe.hp==150-actor.attack*2-6,"Orbital strike doubles ATK")
+				"charge": check(ally.focus==2 and actor.hp==actor.max_hp,"Share Focus and recover")
+				"flurry": check(foe.hp==0 and battle.enemies[1].hp==47,"Tempest transfers remaining hits")
+				"burn": check(foe.burn==2 and foe.heat==4,"Two ticks of strong burn")
+				"firestorm": check(foe.burn==2 and battle.enemies[1].heat==3,"Mass burn")
+				"fortify": check(actor.barrier==14 and actor.guard,"Fortify holds guard and barrier")
+				"execute": check(foe.hp==150-actor.attack*2-12,"Exploit a burning target")
+				"chill": check(foe.weak==6,"Winter moon applies weakness")
+				"expose": check(foe.expose==3,"Parallax enables follow-up strikes")
+				"void": check(foe.weak==4 and battle.enemies[1].weak==4,"Eclipse affects both foes")
+				"venom": check(foe.venom==3,"Nightshade applies poison")
+				"leaves": check(ally.hp==ally.max_hp-20 and battle.enemies[1].hp<65,"Volley heals as it strikes")
+				"mend": check(ally.hp==ally.max_hp-2,"Mend selects most wounded")
+				"spring": check(ally.hp==16 and not battle.arena.fallen.has(ally.name) and battle.arena.fighters[ally.name].visible,"Revived actor visibly returns")
+			var hp: int = actor.hp
+			if kind in ["burn","venom"]: foe.hp = 1
+			battle.take_turn("Guard")
+			if kind in ["burn","venom"]: check(foe.hp==0 and actor.hp==hp-4,"Delayed damage prevents retaliation from a fallen enemy")
+			if kind=="chill": check(actor.hp==hp-10 and foe.weak==0,"Weakness expires after the reduced blow")
+			if kind=="aegis": check(actor.hp==hp-9 and actor.barrier==0,"Barrier absorbs only its capacity")
+			if kind=="fortify": check(actor.hp==hp and actor.barrier==6,"Guard reduces harm before barrier")
+			battle.queue_free()
+			await process_frame
+	check(techniques.size()==19,"20 class spells use 19 resolution patterns")
+	astral.reduced_motion = previous

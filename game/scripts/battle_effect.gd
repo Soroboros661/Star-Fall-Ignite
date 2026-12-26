@@ -1,6 +1,7 @@
 extends Node2D
 ## Short-lived drawn effects. Local (0,0) is the point of contact.
-enum Kind { CUT, UPPERCUT, JAB, BARRIER, HEAL, PULSE }
+enum Kind { CUT, UPPERCUT, JAB, BARRIER, HEAL, PULSE, BOLT }
+var variation := ""
 var kind := Kind.CUT
 var hue := Color.WHITE
 var time := 0.0
@@ -28,6 +29,28 @@ func _draw() -> void:
 	var alpha := 1.0-smoothstep(0.12,1.0,time)
 	var accent := Color(hue,alpha)
 	var hot := Color(hue.lerp(Color.WHITE,0.74),alpha)
+	if kind == Kind.BOLT:
+		var end := endpoint*minf(1,time*3.2)
+		var tail := endpoint*maxf(0,time*3.2-0.57)
+		if time > 0.49: return
+		if variation in ["chain","void"]:
+			for j in range(2):
+				var last := tail
+				for i in range(1,11):
+					var next := tail.lerp(end,i*0.1)+Vector2(0,sin(i*3.7+time*7+j*2)*14)
+					draw_line(last,next,accent,3,true)
+					last = next
+		else:
+			draw_line(tail,end,Color(hue,0.4),16.0,true)
+			draw_line(tail,end,hot,3.0,true)
+			if variation in ["Liora","venom","leaves"]:
+				var normal := endpoint.normalized()
+				for side in [-1,1]: draw_line(end,end-normal*27+normal.orthogonal()*side*8,hot,4,true)
+			else:
+				draw_circle(end,18,accent)
+				draw_circle(end,11,hot)
+				draw_arc(end,28,0,TAU,32,hue,2,true)
+		return
 	if kind == Kind.PULSE:
 		var finish := endpoint*minf(1.0,time*4)
 		var brightness := sin(time*PI)

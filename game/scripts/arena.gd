@@ -1,4 +1,7 @@
 extends Control
+const Company = preload("res://scripts/company.gd")
+const Companion = preload("res://scripts/companion_actor.gd")
+const Techniques = preload("res://scripts/techniques.gd")
 const Astral = preload("res://scripts/astral_ui.gd")
 const Stance = preload("res://scripts/stance.gd")
 const Actor = preload("res://scripts/battle_actor.gd")
@@ -11,6 +14,10 @@ var nysera: Stance
 var fighters := {}
 var drawings := {}
 var captions := {}
+var conditions := {}
+var formation_size := 2
+var falls := {}
+var styles := {}
 var positions := {}
 var shadows := {}
 var effects := {}
@@ -90,6 +97,7 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 	var id: String = unit.name
 	var boss := bool(unit.get("guardian",false))
 	var at := Vector2(360-205*slot if ally else 905+204*slot,514-48*slot)
+	if ally and formation_size >= 3: at = Vector2(490-slot*183,510-31*slot)
 	if boss:
 		at = Vector2(933,500)
 		sky.texture = RELAY
@@ -107,7 +115,12 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 	shadow.color = Color(0.02,0.03,0.09,0.6)
 	body.add_child(shadow)
 	shadows[id] = shadow
-	if id == "Nysera":
+	if unit.get("id","") in Companion.SHEETS:
+		var companion := Companion.new()
+		body.add_child(companion)
+		companion.setup(unit.id)
+		drawings[id] = companion
+	elif id == "Nysera":
 		nysera = Stance.new()
 		body.add_child(nysera)
 		drawings[id] = nysera
@@ -116,6 +129,7 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 		body.add_child(actor)
 		actor.setup(id)
 		drawings[id] = actor
+	if ally: styles[id] = unit.get("weapon","")
 	var label := Label.new()
 	label.position = at+Vector2(-98,5)
 	label.size.x = 196
@@ -126,6 +140,13 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 	label.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(label)
 	captions[id] = label
+	var status := label.duplicate() as Label
+	status.position = at+Vector2(-125,42)
+	status.size.x = 250
+	status.add_theme_font_size_override("font_size",15)
+	status.modulate = Astral.MINT if ally else Color("#ffc28d")
+	conditions[id] = status
+	add_child(status)
 	bar.position = at+Vector2(-86,32)
 	bar.custom_minimum_size = Vector2(172,9)
 	bar.mouse_filter = MOUSE_FILTER_IGNORE
@@ -137,6 +158,13 @@ func sync(unit: Dictionary, selected: bool) -> void:
 	captions[id].text = ("◆ " if selected else "")+id+"  "+str(unit.hp)
 	captions[id].modulate = Astral.MINT if guard else (Astral.GOLD if selected else Color.WHITE)
 	drawings[id].guard(guard)
+	conditions[id].text = Techniques.condition(unit)
+	if unit.hp > 0 and fallen.has(id):
+		if falls.has(id) and falls[id].is_valid(): falls[id].kill()
+		fallen.erase(id)
+		fighters[id].show()
+		drawings[id].modulate.a = 1.0
+		shadows[id].self_modulate.a = 1.0
 	if unit.hp <= 0 and not fallen.has(id):
 		fallen[id] = true
 		var body: Node2D = fighters[id]
@@ -144,6 +172,7 @@ func sync(unit: Dictionary, selected: bool) -> void:
 			body.hide()
 		else:
 			var fall := body.create_tween()
+			falls[id] = fall
 			fall.tween_interval(0.08)
 			fall.tween_property(drawings[id],"modulate:a",0.0,0.27)
 			fall.parallel().tween_property(shadows[id],"self_modulate:a",0.0,0.27)
@@ -193,7 +222,9 @@ func impact(actor: String, action: String, victim: String, damage: int) -> void:
 	elif action.ends_with("Jab") or action == "Red Pulse": hit = Effect.Kind.JAB
 	elif actor == "Nysera": hit = Effect.Kind.UPPERCUT
 	var shade := Color("#ff845f") if at.x < 640 else Color("#73e7ff")
-	if actor == "Nysera": shade = Color("#c9a7ff")
+	if Company.HEROES.has(actor.to_lower()): shade = Company.tint(actor.to_lower())
+	if action == "Burn": shade = Color("#ff723b")
+	if action == "Venom": shade = Color("#96eb66")
 	if guarded: shade = Astral.MINT
 	var flash := effect(hit,at+impact_offset(actor,action),shade,power)
 	if at.x < 640: flash.scale.x = -1
@@ -220,7 +251,7 @@ func contact(id: String, enemy: String, action := "Attack") -> Vector2:
 	if id == "Nysera" and action == "Skill": reach = 62.0
 	return positions[enemy]-Vector2(direction*reach,0)
 
-func strike(id: String, action: String, enemy: String) -> void:
+func strike(id: String, action: String, enemy: String, kind := "") -> void:
 	drawings[id].act(action)
 	if Astral.reduced_motion or action == "Guard": return
 	var body: Node2D = fighters[id]
@@ -229,6 +260,17 @@ func strike(id: String, action: String, enemy: String) -> void:
 	var origin: Vector2 = positions[id]
 	var lunge := body.create_tween()
 	effects[id] = lunge
+	if kind in Techniques.SUPPORT:
+		effect(Effect.Kind.HEAL,origin+Vector2(0,-165),Company.tint(id.to_lower()))
+		return
+	if id in ["Liora","Selene"] or kind in ["chain","sweep","crash","firestorm"]:
+		var tint := Company.tint(id.to_lower())
+		var start := origin+Vector2(75,-217)
+		var finish: Vector2 = positions[enemy]+Vector2(-7,-145)
+		if kind in ["crash","rain","void"]: start = finish+Vector2(-105,-385)
+		lunge.tween_interval(0.108)
+		lunge.tween_callback(projectile.bind(start,finish,tint,kind,id))
+		return
 	var jab := id == "Nysera" and action == "Attack"
 	var direction := signf(positions[enemy].x-origin.x)
 	body.z_index = 1
@@ -238,7 +280,7 @@ func strike(id: String, action: String, enemy: String) -> void:
 	lunge.tween_property(body,"position",contact(id,enemy,action),sprint).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not jab:
 		if id != "Nysera":
-			var height := 47.0 if action == "Skill" else 24.0
+			var height := (13.0 if id == "Kaia" else (47.0 if action == "Skill" else 24.0))
 			lunge.parallel().tween_method(func(t: float): drawings[id].airborne = height*sin(PI*t),0.0,1.0,sprint)
 		lunge.tween_interval(0.04)
 		lunge.tween_property(body,"position",origin,0.19).set_trans(Tween.TRANS_SINE)
@@ -269,3 +311,16 @@ func recover(id: String, amount: int) -> void:
 	Astral.Score.fx("award",1.26)
 	show_number("+%d HP" % amount,positions[id]+Vector2(-48,-248),Astral.MINT)
 	if not Astral.reduced_motion: effect(Effect.Kind.HEAL,positions[id]+Vector2(0,-125),Astral.MINT)
+
+func projectile(start: Vector2, finish: Vector2, hue: Color, kind: String, id: String) -> void:
+	var bolt := effect(Effect.Kind.BOLT,start,hue,true)
+	bolt.endpoint = finish-start
+	bolt.variation = kind if kind != "" else id
+	Astral.Score.fx("pulse",1.62 if id == "Liora" else 1.24)
+
+func protect(id: String, points: int) -> void:
+	show_number("+%d Barrier" % points,positions[id]+Vector2(-62,-260),Astral.MINT)
+	if not Astral.reduced_motion: effect(Effect.Kind.BARRIER,positions[id]+Vector2(0,-136),Astral.MINT)
+
+func bless(id: String) -> void:
+	show_number("+1 Focus",positions[id]+Vector2(-52,-210),Astral.GOLD)

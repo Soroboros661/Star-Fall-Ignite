@@ -1,0 +1,185 @@
+extends Control
+const Astral = preload("res://scripts/astral_ui.gd")
+const Skills = preload("res://scripts/skill_panel.gd")
+const Company = preload("res://scripts/company.gd")
+const Progress = preload("res://scripts/progress.gd")
+const HeroView = preload("res://scripts/hero_view.gd")
+const CAMP = preload("res://art/company/camp.png")
+signal spar
+signal closed
+var data: Progress
+var selected := ""
+var faces := {}
+var portrait := HeroView.new()
+var card := Control.new()
+var head := Astral.heading("")
+var role := Astral.label("",21)
+var story := Astral.label("",20)
+var join: Button
+var lead: Button
+var back: Button
+var skills := VBoxContainer.new()
+var squad := Astral.label("",19,Astral.GOLD)
+var hint := Astral.label("",20,Astral.MINT)
+var sparks := Node2D.new()
+var elapsed := 0.0
+var motes: Array[Vector3] = []
+
+func button(parent: Control, text: String, callback: Callable, where: Vector2, width: int, height: int, tint := Astral.MINT) -> Button:
+	var b := Astral.action(parent,text,callback,width,height)
+	b.add_theme_font_size_override("font_size",20)
+	b.position = where
+	Astral.accent(b,tint)
+	return b
+
+func begin(progress: Progress, first := "") -> void:
+	size = Vector2(1280,720)
+	data = progress
+	var sky := TextureRect.new()
+	sky.texture = CAMP
+	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sky.size = size
+	sky.modulate = Color(0.8,0.80,0.87)
+	add_child(sky)
+	add_child(sparks)
+	sparks.draw.connect(embers)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8622
+	for i in 64: motes.append(Vector3(rng.randf_range(72,686),rng.randf_range(0,463),rng.randf_range(0,TAU)))
+	add_child(portrait)
+	portrait.position = Vector2(177,13)
+	portrait.size = Vector2(496,637)
+	var column := VBoxContainer.new()
+	add_child(column)
+	column.position = Vector2(25,23)
+	column.add_theme_constant_override("separation",8)
+	for id in Company.ORDER:
+		var choice := button(column,"",select.bind(id),Vector2.ZERO,136,116)
+		choice.clip_contents = true
+		var face := TextureRect.new()
+		choice.add_child(face)
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.texture = Astral.region(HeroView.ART[id],HeroView.FACES[id])
+		face.size = Vector2(95,95)
+		face.position = Vector2(21,1)
+		face.mouse_filter = MOUSE_FILTER_IGNORE
+		var name_tag := Astral.label("",18)
+		name_tag.size = Vector2(134,26)
+		name_tag.position = Vector2(2,86)
+		name_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_tag.mouse_filter = MOUSE_FILTER_IGNORE
+		name_tag.add_theme_constant_override("outline_size",6)
+		name_tag.add_theme_color_override("font_outline_color",Color("#0a1025"))
+		choice.add_child(name_tag)
+		faces[id] = choice
+	Astral.stagger(column)
+	var ink := Panel.new()
+	ink.add_theme_stylebox_override("panel",Astral.frame(Color("#081424f4"),Astral.LINE,2))
+	ink.size = Vector2(581,675)
+	ink.position = Vector2(676,22)
+	add_child(ink)
+	ink.add_child(card)
+	card.size = ink.size
+	head.position = Vector2(24,18)
+	head.add_theme_font_size_override("font_size",31)
+	card.add_child(head)
+	role.position = Vector2(25,62)
+	card.add_child(role)
+	back = button(card,"Title" if data.temporary else "Return",closed.emit,Vector2(433,20),125,55,Astral.GOLD)
+	story.position = Vector2(25,103)
+	story.size = Vector2(528,82)
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(story)
+	skills.position = Vector2(23,188)
+	skills.add_theme_constant_override("separation",6)
+	card.add_child(skills)
+	hint.position = Vector2(23,551)
+	hint.size = Vector2(535,45)
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(hint)
+	join = button(card,"",change.bind(false),Vector2(22,599),265,56,Astral.GOLD)
+	lead = button(card,"Move to front",change.bind(true),Vector2(296,599),263,56)
+	var bar := Panel.new()
+	bar.add_theme_stylebox_override("panel",Astral.frame(Astral.INK,Astral.LINE))
+	bar.position = Vector2(24,646)
+	bar.size = Vector2(636,52)
+	add_child(bar)
+	squad.position = Vector2(17,14)
+	bar.add_child(squad)
+	if data.temporary:
+		button(bar,"Spar",spar.emit,Vector2(494,0),142,52)
+	select(first if Company.HEROES.has(first) else Company.active(data.state)[0])
+	faces[selected].grab_focus()
+
+func select(id: String) -> void:
+	if id == selected: return
+	selected = id
+	portrait.show_hero(id)
+	for child in skills.get_children():
+		skills.remove_child(child)
+		child.queue_free()
+	for i in range(4):
+		var b := Skills.row(skills,id,i,demonstrate.bind(i),534,true)
+		b.focus_mode = FOCUS_NONE
+	Astral.stagger(skills)
+	update_team()
+
+func demonstrate(index: int) -> void:
+	hint.text = "%s   ·   Costs %d Focus in combat." % [Company.SPELLS[selected][index][0],Company.SPELLS[selected][index][1]]
+	portrait.impulse = -0.24
+	Astral.Score.fx("pulse",1.25+index*0.12)
+
+func change(front: bool) -> void:
+	if selected in data.state.party:
+		data.switch(selected,front)
+	elif data.enlist(selected):
+		Astral.Score.fx("award")
+	update_team()
+	faces[selected].grab_focus()
+
+func update_team() -> void:
+	var active := Company.active(data.state)
+	var can_join := Company.available(data.state,selected)
+	var recruited: bool = selected in data.state.party
+	var hero: Dictionary = Company.HEROES[selected]
+	var names := PackedStringArray()
+	for id in Company.ORDER:
+		var present := active.find(id)
+		var available := Company.available(data.state,id)
+		var tag := "%d   " % (present+1) if present >= 0 else ("+   " if available else "")
+		faces[id].get_child(0).modulate = Color.WHITE if (id in data.state.party or available) else Color("#87899b")
+		faces[id].get_child(1).text = tag+Company.HEROES[id].name
+		Astral.accent(faces[id],Astral.GOLD if selected == id else (Company.tint(id) if present>=0 else Color("#69758c")))
+	for id in active: names.append(Company.HEROES[id].name)
+	squad.text = ("Practice   /   " if data.temporary else "Front to back    /    ")+"   ·   ".join(names)
+	head.text = hero.name
+	role.text = "%s      /      %d HP     ·     %d ATK" % [hero.job,hero.hp,hero.attack+data.party_level()-1+(data.attack_bonus() if selected=="traveler" else 0)]
+	role.modulate = Company.tint(selected)
+	story.text = hero.bio
+	join.text = "Recruit" if can_join else "Awaiting contract"
+	join.disabled = not can_join
+	lead.disabled = not recruited or active[0] == selected
+	hint.text = hero.contract
+	if can_join: hint.text = "Ready to join you in Emberfall."
+	if recruited:
+		hint.text = "Front fighter takes strikes. Guard to reduce damage."
+		if selected in active:
+			join.text = "Bench" if active.size() > 1 else "Last fighter"
+			join.disabled = active.size() == 1
+		else:
+			join.text = ("Replace "+Company.HEROES[active[-1]].name) if active.size() == Company.CAPACITY else "Deploy"
+			join.disabled = false
+
+func _process(delta: float) -> void:
+	if Astral.reduced_motion: return
+	elapsed += delta
+	sparks.queue_redraw()
+
+func embers() -> void:
+	for v in motes:
+		var height := fposmod(v.y+elapsed*(24+v.z*6.1),535)
+		var p := Vector2(v.x+18*cos(v.z+height*0.052),641-height)
+		var alpha := (0.51+sin(elapsed*3+v.z)*0.42)*sin(height*PI/535.)
+		sparks.draw_circle(p,5.0,Color("#ff7517",alpha*0.33))
+		sparks.draw_circle(p,1+v.z*0.3,Color("#ffd675",alpha))

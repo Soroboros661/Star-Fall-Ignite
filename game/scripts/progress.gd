@@ -1,4 +1,6 @@
 extends RefCounted
+const Company = preload("res://scripts/company.gd")
+const LIMIT := 65536
 const PATH := "user://progress.json"
 var save_path := PATH
 var temporary := false
@@ -6,7 +8,7 @@ const DYES := ["#394963","#883d56","#397d78","#c4a66b","#ded8e9"]
 const SLOTS := ["torso","legs","boots","gloves","cloak","weapon"]
 const CROPS := {"sungrain":{"seed":"grain_seed","days":2,"buy":3,"sell":8},"moonroot":{"seed":"moon_seed","days":3,"buy":5,"sell":12}}
 const ITEMS := {"flask":{"name":"Healing Flask","attack":0},"starblade":{"name":"Royal Starblade","attack":9},"moon_seed":{"name":"Moonroot Seed","attack":0},"moonroot":{"name":"Moonroot","attack":0},"grain_seed":{"name":"Sungrain Seed","attack":0},"sungrain":{"name":"Sungrain","attack":0},"survival_blade":{"name":"Survival Blade","attack":3},"field_coat":{"name":"Field Coat","attack":0},"hunter_blade":{"name":"Hunter Blade","attack":6}}
-const DEFAULTS := {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
+const DEFAULTS := {"salvaged":false,"reduced_motion":false,"commission":false,"recorder":false,"case_closed":false,"xp":0,"version":1,"beacon":false,"rescued":false,"party":["traveler"],"lineup":[],"inventory":{"survival_blade":1,"field_coat":1},"weapon":"survival_blade","credits":0,"village":false,"farm_owned":false,"day":1,"plots":[{}, {}, {}, {}],"affection":0,"gift_day":0,"wardrobe":{},"dyes":{},"romance":false}
 var state: Dictionary = DEFAULTS.duplicate(true)
 
 static func whole(value: Variant, maximum := 1000000000) -> bool:
@@ -20,7 +22,7 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 	var clean: Dictionary = DEFAULTS.duplicate(true)
 	for key in DEFAULTS:
 		if not data.has(key):
-			if strict: return {}
+			if strict and key != "lineup": return {}
 			continue
 		var value: Variant = data[key]
 		if DEFAULTS[key] is int:
@@ -38,7 +40,7 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 			table[key] = int(table[key])
 	if not ITEMS.has(clean.weapon) or ITEMS[clean.weapon].attack <= 0 or clean.inventory.get(clean.weapon,0) < 1: return {}
 	if clean.day < 1 or clean.gift_day > clean.day or clean.affection > 100: return {}
-	if clean.party != ["traveler"] and clean.party != ["traveler","nysera"]: return {}
+	if not Company.valid(clean.party,clean.lineup): return {}
 	if clean.plots.size() != 4: return {}
 	for plot in clean.plots:
 		if not plot is Dictionary: return {}
@@ -56,7 +58,9 @@ static func normalize(data: Variant, strict := false) -> Dictionary:
 	if clean.village: clean.rescued = true
 	if clean.rescued:
 		clean.beacon = true
-		clean.party = ["traveler","nysera"]
+		if not clean.party.has("nysera"): clean.party.insert(1,"nysera")
+	for hero in clean.party:
+		if hero != "traveler" and not clean[Company.HEROES[hero].gate]: return {}
 	return clean
 
 static func parse_save(text: String, strict := false) -> Dictionary:
@@ -65,7 +69,7 @@ static func parse_save(text: String, strict := false) -> Dictionary:
 	return normalize(decoder.data,strict)
 
 func load_game() -> bool:
-	if not FileAccess.file_exists(save_path): return false
+	if temporary or not FileAccess.file_exists(save_path): return false
 	var clean := parse_save(FileAccess.get_file_as_string(save_path))
 	if clean.is_empty(): return false
 	state = clean
@@ -95,7 +99,7 @@ func transfer_code() -> String:
 	return "SFI1."+encoded+"."+encoded.sha256_text().left(12)
 
 static func read_code(raw: String) -> Dictionary:
-	if raw.length() > 5000: return {}
+	if raw.length() > LIMIT: return {}
 	var code := raw.strip_edges().replace("\n","").replace("\r","")
 	var chunks := code.split(".")
 	if chunks.size() != 3 or chunks[0] != "SFI1": return {}
@@ -121,6 +125,27 @@ func recruit_nysera() -> void:
 	state["credits"] += 40
 	state["xp"] += 25
 	save_game()
+func team(first_rescue := false) -> Array[Dictionary]:
+	var members: Array[Dictionary] = []
+	for id in (["traveler","nysera"] if first_rescue else Company.active(state)):
+		var stats := {"attack":attack_bonus()} if id == "traveler" else {}
+		members.append(Company.member(id,party_level(),stats))
+	return members
+
+func enlist(id: String) -> bool:
+	var before := state.duplicate(true)
+	if not Company.enlist(state,id): return false
+	if save_game(): return true
+	state = before
+	return false
+
+func switch(id: String, lead := false) -> bool:
+	var before: Array = state.lineup
+	if not Company.switch(state,id,lead): return false
+	if save_game(): return true
+	state.lineup = before
+	return false
+
 func equip_weapon(id: String) -> bool:
 	if not ITEMS.has(id) or int(state["inventory"].get(id,0)) < 1: return false
 	if int(ITEMS[id]["attack"]) <= 0: return false

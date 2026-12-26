@@ -126,7 +126,7 @@ func copy_code() -> void:
 func paste_code() -> void:
 	if not code.editable: return
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
-		code.text = DisplayServer.clipboard_get().left(5001)
+		code.text = DisplayServer.clipboard_get().left(Progress.LIMIT+1)
 	else: code.grab_focus()
 	validate()
 

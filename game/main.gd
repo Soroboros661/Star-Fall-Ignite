@@ -11,6 +11,8 @@ const Battle = preload("res://scripts/battle.gd")
 const Progress = preload("res://scripts/progress.gd")
 const Astral = preload("res://scripts/astral_ui.gd")
 const Emberfall = preload("res://scripts/emberfall.gd")
+const Camp = preload("res://scripts/camp.gd")
+var camp: Camp
 const Inspection = preload("res://scripts/inspection.gd")
 
 const SPEED := 4.25
@@ -70,6 +72,7 @@ func _ready() -> void:
 	hud.requested.connect(interaction)
 	hud.guide.connect(follow_goal)
 	hud.bag.connect(toggle_inventory)
+	hud.camp.connect(open_camp)
 	hud.dress.connect(open_inspection)
 	hud.options.connect(open_journal)
 	status = hud.status
@@ -100,7 +103,7 @@ func _ready() -> void:
 	update_objective()
 
 func blocked() -> bool:
-	return is_instance_valid(battle) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection) or is_instance_valid(journal)
+	return is_instance_valid(battle) or is_instance_valid(camp) or is_instance_valid(inventory_panel) or is_instance_valid(village_panel) or is_instance_valid(inspection) or is_instance_valid(journal)
 
 func place(at: Vector2) -> void:
 	stop_walk()
@@ -232,7 +235,7 @@ func use_point(id: String) -> void:
 			else:
 				progress.state.commission = true
 				progress.save_game()
-				status.text = "Courier: Someone cut your engines. The guardian took your recorder. Guard both heroes when its core turns red."
+				status.text = "Courier: Someone cut your engines. Liora can help. Find her at Camp. Guard when the relay goes red."
 		"gate": start_encounter(false,true)
 		"cottage":
 			if progress.state.farm_owned: enter_home()
@@ -264,16 +267,42 @@ func enter_village() -> void:
 		progress.save_game()
 	field.set_zone(Map.Zone.VILLAGE)
 	place(Map.SPAWN[Map.Zone.VILLAGE])
-	status.text = "The Queen’s courier has been asking about the crash."
+	status.text = "Kaia is recruiting at Camp. The Queen’s courier wants to talk about your crash."
 	if progress.state.case_closed: status.text = "Emberfall is safe. The patrol board, market and homestead are open."
 	elif progress.state.recorder: status.text = "The flight recorder is intact. Deliver it to the courier."
-	elif progress.state.commission: status.text = "The guardian waits by the north gate. Guard both heroes during Red Pulse."
+	elif progress.state.commission: status.text = "The guardian waits by the north gate. Guard the party during Red Pulse."
 
 func enter_home() -> void:
 	if not progress.state.farm_owned: return
 	field.set_zone(Map.Zone.HOME)
 	place(Map.SPAWN[Map.Zone.HOME])
 	status.text = "Rest at the bed or brew a flask at the hearth with two Sungrain."
+
+func open_camp(first := "") -> void:
+	if blocked(): return
+	camp = Camp.new()
+	ui_root.add_child(camp)
+	camp.closed.connect(close_camp)
+	camp.spar.connect(spar)
+	camp.begin(progress,first)
+	Astral.reveal(camp)
+
+func close_camp() -> void:
+	if progress.temporary:
+		title_requested.emit()
+	else:
+		camp.queue_free()
+		camp = null
+		update_objective()
+
+func spar() -> void:
+	if not progress.temporary or is_instance_valid(battle): return
+	var first := camp.selected
+	camp.queue_free()
+	camp = null
+	progress.state.inventory.flask = 2
+	start_encounter(true)
+	battle.finished.connect(func(_won): open_camp(first),CONNECT_ONE_SHOT)
 
 func open_journal() -> void:
 	if blocked(): return
@@ -417,6 +446,9 @@ func change_outfit():
 	visual.apply_cosmetics(progress.state.wardrobe,progress.state.dyes,progress.DYES)
 
 func dismiss() -> bool:
+	if is_instance_valid(camp):
+		close_camp()
+		return true
 	for panel in [journal,inventory_panel,inspection,village_panel]:
 		if is_instance_valid(panel):
 			panel.queue_free()
@@ -426,7 +458,8 @@ func dismiss() -> bool:
 		return true
 	if is_instance_valid(battle):
 		# Back must never discard an active fight or bypass the result screen.
-		if not battle.active: battle.actions.get_child(-1).pressed.emit()
+		if is_instance_valid(battle.book): battle.close_book()
+		elif not battle.active: battle.actions.get_child(-1).pressed.emit()
 		return true
 	return false
 
@@ -445,6 +478,7 @@ func _unhandled_input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_J: open_journal()
+			KEY_P: open_camp()
 			KEY_I: toggle_inventory()
 			KEY_C: open_inspection()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
@@ -464,13 +498,19 @@ func start_encounter(patrol: bool, boss := false) -> void:
 	ui_root.add_child(battle)
 	battle.position = Vector2.ZERO
 	var bonus: int = progress.party_level()-1
-	var members: Array[Dictionary] = [{"name":"Traveler","hp":55,"max_hp":55,"attack":6 + progress.attack_bonus() + bonus},{"name":"Nysera","hp":45,"max_hp":45,"attack":12 + bonus}]
+	var members := progress.team(not patrol and not boss and not progress.state.rescued)
 	var opponents: Array[Dictionary] = [{"name":"Hunter","hp":38,"max_hp":38,"attack":8},{"name":"Scout","hp":26,"max_hp":26,"attack":6}]
 	if patrol:
 		for enemy in opponents:
 			enemy.hp += 4*bonus
 			enemy.max_hp = enemy.hp
 			enemy.attack += bonus/3
+	if progress.temporary:
+		battle.encounter = "Practice"
+		for enemy in opponents:
+			enemy.hp += 56
+			enemy.max_hp = enemy.hp
+			enemy.attack += 3
 	if boss:
 		opponents = [{"name":"Relay Guardian","hp":124,"max_hp":124,"attack":9,"guardian":true}]
 	battle.finished.connect(encounter_result.bind(patrol,boss))
@@ -495,11 +535,12 @@ func encounter_result(victory: bool, patrol: bool, boss := false) -> void:
 	portrait.hide()
 	battle = null
 	interaction_held = true
+	if progress.temporary: return
 	if boss:
 		if victory:
 			progress.state.recorder = true
 			progress.save_game()
-		status.text = "Nysera: That is my brother’s name on the passenger list. Take this to the courier." if victory else "Regroup. Guard the red pulse and use Skills between pulses."
+		status.text = "Nysera: That’s my brother on the list. Selene’s at Camp. I need a word with the courier." if victory else "Regroup. Guard the red pulse and use Skills between pulses."
 		return
 	if patrol:
 		if victory: progress.patrol_reward()
