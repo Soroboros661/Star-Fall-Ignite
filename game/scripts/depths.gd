@@ -24,13 +24,13 @@ const KINDS := {
 }
 const EMPTY := {"runs":0,"clears":0,"best":0,"run":{}}
 const LINES := {
-	"pack":["Kaia   “No collar. I checked. With my arse.”","Nysera   “He’s still wagging his tail. I hate this place.”"],
-	"singer":["Selene   “That was the Queen’s anthem. In a key reserved for dental work.”","Liora   “She sang that at my sister’s wedding. She died the week before it.”"],
-	"watch":["Kaia   “Fuck. Even the ghosts have a buddy system.”","Nysera   “That’s my brother’s unit badge on its collar.”"],
+	"pack":["Veyra   “I can hear the poor sod dreaming. It’s chasing something with a pension.”","Kaia   “No collar. I checked. With my arse.”","Nysera   “He’s still wagging his tail. I hate this place.”"],
+	"singer":["Oriel   “In the other verse it was my voice. Keep walking.”","Selene   “That was the Queen’s anthem. In a key reserved for dental work.”","Liora   “She sang that at my sister’s wedding. She died the week before it.”"],
+	"watch":["Oriel   “I saw the ambush twice. I still hate the teeth.”","Kaia   “Fuck. Even the ghosts have a buddy system.”","Nysera   “That’s my brother’s unit badge on its collar.”"],
 	"cache":["Liora   “Go on. If it bites you, I’ve got a jar for the finger.”","Selene   “A royal seal on a pauper’s grave. Charming.”"],
 	"fire":["Kaia   “I can cook or I can be sober. Pick one.”","Liora   “He asked me to save his face. I kept it in a sketchbook.”"],
 	"well":["Nysera   “He used to dare me to jump in. Always jumped first.”","Selene   “Tastes of copper. And, somehow, regret.”"],
-	"shrine":["Selene   “They signed for a flight. Someone added the word ‘forever’.”","Liora   “This ink is blood. I know whose.”"],
+	"shrine":["Veyra   “My mother sealed that page. Try warming it in your hands.”","Selene   “They signed for a flight. Someone added the word ‘forever’.”","Liora   “This ink is blood. I know whose.”"],
 	"gate":["Nysera   “Hold on, Taren. I know that knock.”","Kaia   “Down another floor. If there’s a pub, I’m moving in.”"],
 	"bell":["Nysera   “That’s Taren’s voice in the bell. Please. Make it stop.”"]
 }

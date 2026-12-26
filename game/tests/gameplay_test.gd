@@ -73,6 +73,7 @@ func finish_timed_tests() -> void:
 	await preload("res://tests/controls_test.gd").new().run(self)
 	await preload("res://tests/staging_test.gd").new().run(self)
 	await preload("res://tests/wake_test.gd").new().run(self)
+	await preload("res://tests/company_expansion_test.gd").new().run(self)
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 
@@ -794,7 +795,7 @@ func test_company() -> void:
 	camp.faces.nysera.pressed.emit()
 	camp.lead.pressed.emit()
 	check(w.progress.team()[0].id == "nysera" and camp.portrait.figure.texture == preload("res://art/nysera/0_neutral_full.png"),"Camp preserves Nysera’s approved art")
-	check(camp.faces.liora.get_global_rect().end.y <= camp.squad.global_position.y,"All five portraits fit")
+	check(camp.faces.oriel.get_global_rect().end.y <= camp.squad.global_position.y,"All seven portraits fit")
 	camp.spar.emit()
 	await process_frame
 	var fight: Battle = w.battle
@@ -839,12 +840,22 @@ func test_class_actions() -> void:
 				ally.hp = 0
 				battle.sync_health()
 			if kind=="execute": foe.burn = 2
-			if kind=="flurry": foe.hp = 1
+			if kind in ["flurry","orbit"]: foe.hp = 1
+			if kind=="foxfire": foe.expose = 1
+			if kind=="nova": actor.barrier = 8
 			battle.open_book()
 			battle.book.choices[index].pressed.emit()
 			check(battle.cursor == 1 and actor.focus == 2-spell[1] and not is_instance_valid(battle.book),spell[0]+" spends its cost once")
 			techniques[kind] = true
 			match kind:
+				"hook": check(foe.hp==150-actor.attack-3 and foe.expose==2,"Hook exposes after damage")
+				"coins": check(foe.hp<150 and battle.enemies[1].hp<65 and actor.hp==actor.max_hp-2,"Coins drain both targets")
+				"bluff": check(actor.guard and foe.weak==8 and battle.enemies[1].weak==8,"Bluff guards and weakens all")
+				"foxfire": check(foe.hp==150-actor.attack*2-20 and foe.burn==2 and foe.expose==0,"Foxfire consumes a mark and burns")
+				"lance": check(foe.hp==150-actor.attack-2 and actor.barrier==9,"Prism lance shields on hit")
+				"dome": check(ally.barrier==10 and actor.barrier==10 and ally.hp==ally.max_hp-19,"Dome protects and heals")
+				"orbit": check(foe.hp==0 and battle.enemies[1].hp==65-ceili(0.75*actor.attack),"Second comet finds a living target")
+				"nova": check(foe.hp==150-actor.attack-14 and battle.enemies[1].hp==65-actor.attack-14 and actor.barrier==8,"Nova channels barrier")
 				"cut": check(foe.hp==150-actor.attack-5,"Signature strike power")
 				"sweep","chain","rain": check(battle.enemies[1].hp < 65,"Area spell hits second target")
 				"aegis": check(ally.barrier==7 and actor.barrier==7,"Barrier covers the whole team")
@@ -871,7 +882,7 @@ func test_class_actions() -> void:
 			if kind=="fortify": check(actor.hp==hp and actor.barrier==6,"Guard reduces harm before barrier")
 			battle.queue_free()
 			await process_frame
-	check(techniques.size()==19,"20 class spells use 19 resolution patterns")
+	check(techniques.size()==27,"28 class spells use 27 resolution patterns")
 	astral.reduced_motion = previous
 
 func test_equipment() -> void:

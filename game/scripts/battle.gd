@@ -310,11 +310,13 @@ func take_turn(action: String, index := 0) -> void:
 			combo_busy = false
 		else:
 			if timed: await beat(Motion.CONTACT)
-			if kind == "flurry":
-				for i in 3:
+			if kind in ["flurry","orbit"]:
+				for i in (3 if kind=="flurry" else 2):
 					target = live_target()
 					if target < 0: break
-					if i > 0 and timed: await beat(0.115)
+					if i>0 and timed:
+						if kind=="orbit": arena.orbit_follow(actor.name,enemies[target].name)
+						await beat(0.115)
 					Techniques.apply(self,actor,kind,target)
 			elif kind != "":
 				Techniques.apply(self,actor,kind,target)

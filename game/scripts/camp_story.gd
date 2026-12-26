@@ -6,10 +6,14 @@ const Company = preload("res://scripts/company.gd")
 const Progress = preload("res://scripts/progress.gd")
 const Tales = preload("res://scripts/camp_tales.gd")
 const Portrait = preload("res://scripts/hero_view.gd")
+const Balcony = preload("res://scripts/balcony.gd")
+const TERRACE = preload("res://art/company/balcony.png")
 const CAMP = preload("res://art/company/camp.png")
 const COUNCIL = preload("res://art/company/watchfire.png")
 const ROSE := Color("#ffb6bf")
 const GIFTS := {
+	"veyra":"I can hear you trying not to laugh. Yes, my tail wags. No, you can’t tell the captain.",
+	"oriel":"I saw two futures. I ate it in both. Thank you.",
 	"nysera":"Taren used to steal these before supper. I’ll put one aside for him.",
 	"kaia":"I’ll trade you my secret recipe. Take the food off the fire before it turns black.",
 	"selene":"A thing I love about roots. They know which way is down. Half the academy doesn’t.",
@@ -34,6 +38,7 @@ var bar := ProgressBar.new()
 var note: Label
 var menu: Array[Button] = []
 var gifts: Array[Button] = []
+var visit: Button
 var bond: Button
 var to_camp: Button
 var heading: Label
@@ -119,7 +124,8 @@ func build_notebook() -> void:
 	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	gifts.append(button(frame,"",Vector2(27,481),301,61,give.bind("sungrain")))
 	gifts.append(button(frame,"",Vector2(343,481),304,61,give.bind("moonroot")))
-	bond = button(frame,"",Vector2(27,558),620,57,ask,ROSE)
+	bond = button(frame,"",Vector2(27,558),301,57,ask,ROSE)
+	visit = button(frame,"",Vector2(343,558),304,57,evening,Astral.GOLD)
 	var bottom := text(frame,Vector2(27,631),628,17,Astral.MINT)
 	bottom.text = "Practice     /     Choices last until you return to the title." if data.temporary else "Chapter I     /     Choices save when you answer."
 	if hero==Tales.COUNCIL:
@@ -204,7 +210,13 @@ func overview(message := "") -> void:
 		gifts[i].text = "%s ×%d     /     +%d" % [crop.capitalize(),stock,8 if i else 4]
 		gifts[i].disabled = stock<1 or points>=100 or Tales.gift_day(s,hero)==s.day
 	bond.visible = not council and count==3
-	bond.text = "Talk about staying friends" if Tales.dating(s,hero) else "Ask about dating"
+	bond.text = "Discuss friendship" if Tales.dating(s,hero) else "Ask about dating"
+	visit.visible = bond.visible
+	visit.disabled = not Balcony.unlocked(s,hero,data.temporary)
+	visit.text = "Visit at 100 affinity" if visit.disabled else ("Private date" if Tales.dating(s,hero) else "Terrace with a friend")
+	if visit.visible and not visit.disabled:
+		if message=="": note.text = "Bond earned    /    "+str(Tales.PERKS[hero][2])+".\nAn evening on the terrace is available."
+		focus = visit
 	if focus: focus.grab_focus()
 	else: to_camp.grab_focus()
 	Astral.reveal(notebook)
@@ -226,6 +238,15 @@ func read(index: int) -> void:
 	turns = Tales.conversation(data.state,hero,episode)
 	launch(Tales.TALES[hero][episode].title)
 
+func evening() -> void:
+	if mode!="index": return
+	var scene := Balcony.read(data.state,hero,data.temporary)
+	if scene.is_empty(): return
+	episode = -2
+	replay = false
+	turns = scene.lines
+	launch(scene.title)
+
 func ask() -> void:
 	if mode!="index" or Tales.count(data.state,hero)!=3: return
 	episode = -1
@@ -238,13 +259,13 @@ func launch(caption: String) -> void:
 	notebook.hide()
 	dialogue.show()
 	heading.text = caption
-	sky.texture = COUNCIL if hero==Tales.COUNCIL else CAMP
-	sky.modulate = Color.WHITE if hero==Tales.COUNCIL else Color("#bbb6c9")
+	sky.texture = COUNCIL if hero==Tales.COUNCIL else (TERRACE if episode==-2 else CAMP)
+	sky.modulate = Color.WHITE if hero==Tales.COUNCIL or episode==-2 else Color("#bbb6c9")
 	for i in 2:
 		var view := portraits[i]
 		view.visible = hero!=Tales.COUNCIL
 		view.shared_stage = true
-		view.position = Vector2(8+i*618,6)
+		view.position = Vector2((96+i*441) if episode==-2 else (8+i*618),6)
 		view.size = Vector2(647,1044)
 		view.id = ""
 	page = 0
@@ -260,13 +281,18 @@ func paint_line() -> void:
 		var view := portraits[i]
 		if hero==Tales.COUNCIL: continue
 		var name_ := hero if i==1 else (id if actor==0 and id!="" else "traveler")
-		if view.id!=name_: view.show_hero(name_,Progress.Armory.loadout(data.state,name_))
+		if view.id!=name_:
+			var worn := Progress.Armory.loadout(data.state,name_).duplicate()
+			if episode==-2:
+				worn.erase("main_hand")
+				worn.erase("off_hand")
+			view.show_hero(name_,worn)
 		var tint := Color.WHITE if i==actor or id=="" else Color("#9893a6")
 		if Astral.reduced_motion: view.modulate = tint
 		else:
 			view.create_tween().tween_property(view,"modulate",tint,0.18)
 			if i==actor: view.speak()
-	speaker.text = Company.HEROES[id].name if id!="" else "By the fire"
+	speaker.text = Company.HEROES[id].name if id!="" else ("On the terrace" if episode==-2 else "By the fire")
 	speaker.add_theme_color_override("font_color",Company.tint(id) if id!="" else Astral.GOLD)
 	line.text = turns[page][1]
 	if reveal: reveal.kill()

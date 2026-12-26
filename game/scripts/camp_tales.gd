@@ -3,11 +3,15 @@ extends RefCounted
 ## conversation asks about dating. Earlier flirtation is never a commitment.
 const Company = preload("res://scripts/company.gd")
 const COUNCIL := "traveler"
+# Additional recruits must never change who attended an existing save's council.
+const WITNESSES := ["nysera","kaia","selene","liora"]
 const PERKS := {
 	"nysera":["spell",2,"+2 spell damage"],
 	"kaia":["ward",6,"+6 starting barrier"],
 	"selene":["focus",1,"+1 starting Focus"],
-	"liora":["mend",4,"+4 healing"]
+	"liora":["mend",4,"+4 healing"],
+	"veyra":["crit",8,"+8% critical chance"],
+	"oriel":["ward",8,"+8 starting barrier"]
 }
 const TALES := {
 	"nysera":[
@@ -111,24 +115,80 @@ const TALES := {
 		 "echo":["We have fourteen antidotes. Today I’d like to make something that tastes good.","I slept until noon. You look dreadful. Let me do something nice for you."],
 		 "options":["Friends   /   A picnic sounds perfect.","Date   /   Yes. Come here."],
 		 "answers":["Wonderful. You carry the basket. I’ll bring the crossbow. The geese here are bastards.","That was worth the wait. Hold still a second. There’s a pear rolling down your back."]}],
+	"veyra":[
+		{"title":"Postage due",
+		 "lines":[
+			["veyra","If anyone asks, you saw me deliver this sack to the palace. In person. With a very convincing little bow."],
+			["traveler","It says ‘Royal Mail’. Why is there a price tag on it?"],
+			["veyra","I bought the unsent letters by the pound. Real bargain. Last one’s a warrant for my arrest."],
+			["kaia","I can get that stamped for you."]],
+		 "options":["Read me the charge.","Flirt   /   Let’s see that bow."],
+		 "answers":["‘Theft of thirteen names.’ Joke’s on them. I stole fourteen.","I heard that extra heartbeat. Fox ears, darling. They’re not just for holding up hats."]},
+		{"title":"Return address",
+		 "lines":[
+			["veyra","Hear the wax ticking? My mother stitched little brass hearts into the seals. You can feel them through a pocket."],
+			["traveler","This one’s gone still."],
+			["veyra","She sent it from the ferry, to herself. Every birthday I’d heat the seal and pretend there was new mail."],
+			["liora","Warm it slowly, love. Here, take my gloves."]],
+		 "echo":["That last stolen name? Sia. My mother’s.","You know the worst part about these ears? When a sound stops."],
+		 "options":["Hold it against my heart.","I’ll read it aloud with you."],
+		 "answers":["Three fast. One slow. I was going to make a joke. Will you just stay there a minute?","Start where she calls me a little shit. I can still hear how proud she was."]},
+		{"title":"Nothing to declare",
+		 "lines":[
+			["veyra","I took a paying job. Legal. Absolutely filthy feeling."],
+			["traveler","New postmaster?"],
+			["veyra","Deputy. First delivery’s an invitation to dinner, from me. Tell me if you want this to be a date. I’d rather hear you say it than guess."]],
+		 "echo":["The brass heart’s ticking on its own. I still prefer the original.","I wrote back. First honest thing I’ve ever put a stamp on."],
+		 "options":["Friends   /   Let’s split the loot.","Date   /   Yes. You pick the wine."],
+		 "answers":["Fair. I’ll take the wine, you take the hangover. Look at that, we’re already good at this.","I’ll pick the wine if you pick the lock. The post office closes at six and I left my keys inside."]}],
+	"oriel":[
+		{"title":"A very late arrival",
+		 "lines":[
+			["oriel","When the door opens, duck."],
+			["traveler","What door?"],
+			["oriel","Excellent. In the other future you wore that bucket for nearly an hour."],
+			["selene","A visitor from the rings of Ione and the first thing she does is spoil my best prank."]],
+		 "options":["What do you see now?","Flirt   /   Do I get that drink?"],
+		 "answers":["A sky full of rescue flares. And this pot of soup boiling over. I can do something about one of those.","You do. In one version, you get most of it down my collar. Let’s order water."]},
+		{"title":"The half that stayed",
+		 "lines":[
+			["oriel","My left eye saw you turn away from the village. My right eye saw your ship hit the bell tower."],
+			["traveler","Which one did you put in the accident report?"],
+			["oriel","Both. The Queen cut out the page where you saved them. My signature’s on the one where you didn’t."],
+			["nysera","I’ve got a spare fist if we’re going to file an appeal."]],
+		 "echo":["I counted those flares. Thirteen. Then a light where your cockpit should be.","Keep the glass. Reflections make my two skies line up."],
+		 "options":["We’ll testify together.","Show me how you see it."],
+		 "answers":["All right. If I start to shake, tell me something perfectly ordinary. How you take your tea.","Put your forehead against mine. There. Two moons, two ships, one small hand on the brake."]},
+		{"title":"The blind side",
+		 "lines":[
+			["oriel","I’ve had the next six minutes all my life. Every surprise party, every bad joke. Both endings."],
+			["traveler","And now?"],
+			["oriel","I can’t see what you’ll say. It’s terrifying. Will you have dinner with me? I’d like it to be a date, if you would."]],
+		 "echo":["Milk, two sugars. I said it at the hearing. They must think it’s a pilot’s oath.","I tried standing that close to the mirror. Nothing. I think it has to be you."],
+		 "options":["Friends   /   I’ll surprise you.","Date   /   I’d like that very much."],
+		 "answers":["A surprise among friends. How spectacular. Is it soup? Don’t tell me. Is it?","Wait. Just a second. I want to remember exactly how it felt to hear that for the first time."]}],
 	"traveler":[
 		{"title":"The fourteenth seat",
 		 "lines":[
 			["nysera","This brass token fell out of the bell. Taren scratched his initials into the back. They sold him seat fourteen."],
 			["traveler","I walked that aisle before launch. Fourteen was empty."],
 			["selene","Look at the time on the token. He boarded a minute after you crashed."],
-			["liora","Thirteen sleeping men. A seat that stays empty. It’s a return ticket."],
+			["liora","Thirteen sleeping passengers. A seat that stays empty. It’s a return ticket."],
 			["kaia","Then we’re taking the bastard who punched it. Who do we tell first?"]],
 		 "options":["Broadcast a warning to everyone.","Tell the families in secret."],
 		 "answers":["The bells answer in thirteen voices. Then one more, laughing. Taren says, ‘You’re late, sis.’","A mother opens her door with a coat already on. ‘My boy said you’d come. He left his key.’"]}]
 }
 const AFTER := {
+	"veyra":["By midnight you’ve delivered six letters and acquired a remarkably tipsy pigeon.","She kisses you in a room full of undelivered love letters. One less, she says."],
+	"oriel":["The soup is terrible. Oriel asks for the recipe. She wants to see who else will fall for it.","You miss the last ferry. She swears she didn’t see that coming."],
 	"nysera":["She saves you a seat on the roof. This time, when the knocking starts, you both answer.","She kisses you under a crooked gutter. Somewhere in the dark a bookie owes her money."],
 	"kaia":["Kaia teaches you the obscenities in the watch anthem. You’re still humming it at breakfast.","The fiddle goes quiet. You keep dancing until the fire is a circle of red ash."],
 	"selene":["You name three new constellations. The duke would be furious about two of them.","She tucks her freezing feet under your legs. Her laugh startles a whole tree of starlings."],
 	"liora":["You come home with a half-eaten loaf and a healthy respect for geese.","On the walk home she takes your hand. Neither of you mentions the road ends a mile back."]
 }
 const ECHOES := {
+	"veyra":["The toll’s paid. Don’t ask whose pocket it came out of.","You keep a very steady pulse when you’re holding my hand."],
+	"oriel":["Both skies are quiet here. I could stay awhile.","In one future we kiss by this fire. I’m rather fond of that one."],
 	"nysera":["Next time that thing bites you, hit back. I taught you how.","If you die before our next date, I’m hauling you back up here myself."],
 	"kaia":["Dinner’s on me. You’re on washing up.","Thought I’d lost you back there. Come here, you beautiful idiot."],
 	"liora":["Yes, I packed your antidote. No, it isn’t the wine.","Your pulse is up. Mine too. I’ll check again when we get home."],
@@ -160,7 +220,7 @@ static func gate(s: Dictionary, id: String, n: int, practice := false) -> String
 	if n>count(s,id): return "Read the previous scene."
 	if practice or n<count(s,id): return ""
 	if id==COUNCIL:
-		if s.party.size()!=Company.ORDER.size(): return "Recruit all four companions."
+		if not WITNESSES.all(func(who): return who in s.party): return "Recruit Nysera, Kaia, Selene and Liora."
 		if not s.recorder: return "Recover the flight recorder."
 		if s.depths.clears==0: return "Defeat the Bell Keeper."
 	if n==1 and not s.recorder and s.depths.best<2 and affinity(s,id)<28:
@@ -222,7 +282,7 @@ static func valid(s: Dictionary) -> bool:
 		if id not in PERKS or not s.relationships[id] is bool: return false
 		if not s.bonds.get(id) is Array or s.bonds[id].size()!=3: return false
 	for id in s.gifts:
-		if id not in s.party or id not in ["kaia","selene","liora"]: return false
+		if id not in s.party or id not in PERKS or id=="nysera": return false
 		var record: Variant = s.gifts[id]
 		if not record is Array or record.size()!=2: return false
 		for i in 2:
@@ -236,7 +296,7 @@ static func valid(s: Dictionary) -> bool:
 		for i in choices.size():
 			if not natural(choices[i]) or choices[i]>1: return false
 			choices[i] = int(choices[i])
-		if id==COUNCIL and (s.party.size()!=Company.ORDER.size() or not s.recorder or s.depths.clears==0): return false
+		if id==COUNCIL and (not WITNESSES.all(func(who): return who in s.party) or not s.recorder or s.depths.clears==0): return false
 		if id=="nysera" and (s.affection<20*choices.size() or (choices.size()==3 and s.romance!=s.relationships.get(id,choices[2]==1))): return false
 		if choices.size()==2 and not s.recorder and s.depths.best<2 and affinity(s,id)<48: return false
 		if choices.size()==3 and not s.case_closed and s.depths.clears==0: return false

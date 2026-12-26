@@ -3,7 +3,7 @@ extends RefCounted
 ## HP actually removed, including lethal hits, so visuals and healing agree.
 const Company = preload("res://scripts/company.gd")
 const SUPPORT = preload("res://scripts/combat_motion.gd").SUPPORT
-const AREA := ["sweep","chain","firestorm","rain","void","leaves"]
+const AREA := ["sweep","chain","firestorm","rain","void","leaves","coins","nova"]
 
 static func stat(unit: Dictionary, key: String) -> int:
 	return int(unit.get("bonuses",{}).get(key,0))
@@ -26,6 +26,11 @@ static func shield(fight, unit: Dictionary, power: int) -> void:
 static func damage(actor: Dictionary, enemy: Dictionary, kind: String, primary: bool) -> int:
 	var power := int(actor.attack)
 	match kind:
+		"hook": return power+3
+		"lance": return power+2
+		"orbit","coins": return ceili(power*0.75)
+		"foxfire": return power*2+(15 if enemy.get("expose",0)>0 else 0)
+		"nova": return power+10+int(actor.get("barrier",0))/2
 		"cut": return power+5
 		"crash": return power*2+6
 		"chain": return power+2 if primary else ceili(power*0.5)
@@ -41,6 +46,14 @@ static func damage(actor: Dictionary, enemy: Dictionary, kind: String, primary: 
 static func apply(fight, actor: Dictionary, kind: String, primary: int) -> void:
 	var bonus := stat(actor,"mend")
 	match kind:
+		"bluff":
+			actor.guard = true
+			for enemy in fight.enemies:
+				if enemy.hp>0: enemy.weak = maxi(8,enemy.get("weak",0))
+		"dome":
+			for unit in fight.party:
+				shield(fight,unit,10)
+				heal(fight,unit,5+bonus)
 		"aegis":
 			for unit in fight.party: shield(fight,unit,7)
 		"fortify":
@@ -66,9 +79,12 @@ static func apply(fight, actor: Dictionary, kind: String, primary: int) -> void:
 				var amount := damage(actor,enemy,kind,i == primary)
 				fight.apply_jab(actor,i,"Skill",amount)
 				match kind:
-					"firestorm","burn":
+					"hook": enemy.expose = maxi(2,enemy.get("expose",0))
+					"coins": heal(fight,actor,4)
+					"lance": shield(fight,actor,9)
+					"firestorm","burn","foxfire":
 						enemy.burn = 2
-						enemy.heat = 4 if kind == "burn" else 3
+						enemy.heat = 4 if kind in ["burn","foxfire"] else 3
 					"venom": enemy.venom = 3
 					"chill","void": enemy.weak = maxi(enemy.get("weak",0),6 if kind == "chill" else 4)
 					"expose": enemy.expose = 3

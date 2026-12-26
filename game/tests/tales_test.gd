@@ -23,7 +23,7 @@ func setup() -> Progress:
 	p.state.depths.runs = 1
 	p.state.depths.best = 3
 	p.state.depths.clears = 1
-	p.state.inventory.moonroot = 6
+	p.state.inventory.moonroot = Tales.PERKS.size()
 	p.state.inventory.sungrain = 8
 	return p
 
@@ -104,7 +104,7 @@ func routes() -> void:
 			check(Depths.abandon(p),"Close the test route")
 		p.rest()
 		check(p.gift("kaia","sungrain") and Tales.affinity(s,"kaia")==72,"Sleeping resets gift limits")
-		check(p.load_game() and p.state==s,"All four relationships survive disk reload")
+		check(p.load_game() and p.state==s,"Every relationship survives disk reload")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p.save_path))
 
 func consequences() -> void:

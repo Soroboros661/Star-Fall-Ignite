@@ -54,6 +54,13 @@ func button(parent: Control, value: String, callback: Callable, x: int, y: int, 
 	b.add_theme_font_size_override("font_size",19)
 	b.position = Vector2(x,y)
 	Astral.accent(b,color)
+	if w<150:
+		for state in ["normal","hover","pressed","focus","disabled"]:
+			var style := b.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			style.content_margin_left = 8
+			style.content_margin_right = 8
+			b.add_theme_stylebox_override(state,style)
+		b.size = Vector2(w,h)
 	return b
 
 func cell(parent: Control, callback: Callable, x: int, y: int, width: int, height: int) -> Button:
@@ -77,9 +84,16 @@ func begin(p: Progress, id := "") -> void:
 	title.position = Vector2(0,1)
 	title.add_theme_font_size_override("font_size",31)
 	sheet.add_child(title)
+	var step := mini(143,725/data.state.party.size())
 	for i in range(data.state.party.size()):
 		var key: String = data.state.party[i]
-		selector[key] = button(sheet,Company.HEROES[key].name,select_hero.bind(key),169+i*143,0,136,51)
+		selector[key] = button(sheet,Company.HEROES[key].name,select_hero.bind(key),165+i*step,0,step-6,51)
+		if step<120: selector[key].add_theme_font_size_override("font_size",16)
+		var tab: Button = selector[key]
+		tab.clip_text = true
+		# Reset the minimum inherited from the full-size default theme before
+		# the tab is laid out. Leave touch gaps between adjacent names.
+		tab.size = Vector2(step-6,51)
 	button(sheet,"Supplies",show_supplies,903,0,149,51)
 	button(sheet,"Return",closed.emit,1061,0,146,51,Astral.GOLD)
 	var stage := Stage.new()

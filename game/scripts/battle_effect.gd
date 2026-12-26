@@ -32,7 +32,7 @@ func _draw() -> void:
 	if kind == Kind.SEAL:
 		draw_set_transform(Vector2.ZERO,0,Vector2(1.0,0.20))
 		var radius := 58.0+ease*49.0
-		var points := 4 if variation in ["aegis","fortify"] else (5 if variation in ["mend","spring","leaves"] else 7)
+		var points := 4 if variation in ["aegis","fortify","bluff","dome"] else (5 if variation in ["mend","spring","leaves"] else 7)
 		draw_circle(Vector2.ZERO,radius,Color(hue,alpha*0.19))
 		draw_arc(Vector2.ZERO,radius,0,TAU,64,hot,4,true)
 		draw_arc(Vector2.ZERO,radius-14,0,TAU,64,accent,7,true)
@@ -57,7 +57,29 @@ func _draw() -> void:
 		var end := endpoint*minf(1,time*3.2)
 		var tail := endpoint*maxf(0,time*3.2-0.57)
 		if time > 0.49: return
-		if variation in ["chain","void"]:
+		if variation in ["coins","foxfire","nova","orbit","orbit_return"]:
+			# The paired comets follow opposing arcs and meet their target on the damage frame.
+			var progress := minf(1.,time*3.2)
+			var span := 5 if variation=="coins" else (7 if variation=="foxfire" else 1)
+			for j in span:
+				var arc := 70.0 if variation=="orbit_return" else -70.0
+				if span>1: arc = (j-float(span-1)*0.5)*32.0
+				var color := Color("#ffd365") if variation=="coins" else hue
+				var previous := Vector2.ZERO
+				for i in 10:
+					var u := clampf(progress-(9-i)*0.036,0.,1.)
+					var pt := endpoint*u+Vector2(0,sin(PI*u)*arc)
+					if i>0: draw_line(previous,pt,Color(color,0.067*i),i*1.33,true)
+					previous = pt
+				var radius := 29.0 if variation=="nova" else (8.0 if variation=="coins" else 14.)
+				draw_circle(previous,radius,Color(color,alpha))
+				draw_circle(previous,radius*0.61,hot)
+				draw_arc(previous,radius*1.38,0,TAU,30,Color(color,alpha),2.3,true)
+				if variation=="nova":
+					for i in 8:
+						var v := Vector2.from_angle(TAU*i/8+time*4.)
+						draw_line(previous+v*10,previous+v*(106 if i%2==0 else 64),hot,3.,true)
+		elif variation in ["chain","void"]:
 			for j in range(2):
 				var last := tail
 				for i in range(1,11):

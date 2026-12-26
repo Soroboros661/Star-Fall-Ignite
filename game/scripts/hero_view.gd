@@ -16,6 +16,8 @@ const RESIDENTS = preload("res://art/fields/residents.png")
 const TOWNSFOLK := {"mira":Rect2(737,0,517,1254),"courier":Rect2(0,0,502,1254)}
 var shared_stage := false
 const ART := {
+	"veyra":preload("res://art/company/veyra.png"),
+	"oriel":preload("res://art/company/oriel.png"),
 	"nysera":preload("res://art/nysera/0_neutral_full.png"),
 	"traveler":preload("res://art/company/traveler.png"),
 	"kaia":preload("res://art/company/kaia.png"),
@@ -23,15 +25,25 @@ const ART := {
 	"selene":preload("res://art/company/selene.png")
 }
 const FACES := {
+	"veyra":Rect2(349,7,326,326),"oriel":Rect2(339,0,323,323),
 	"traveler":Rect2(375,6,293,293),"nysera":Rect2(345,16,315,315),
 	"kaia":Rect2(360,0,300,300),"selene":Rect2(347,6,310,310),"liora":Rect2(356,4,306,306)
 }
 # Two local centers per drawing. The same spring drives both.
 const CENTERS := {
+	"veyra":[Vector2(0.582,0.236),Vector2(0.643,0.274),Vector2(0.585,0.272),Vector2(0.56,0.277)],
+	"oriel":[Vector2(0.566,0.213),Vector2(0.637,0.264),Vector2(0.587,0.26),Vector2(0.572,0.269)],
 	"kaia":[Vector2(0.57,0.249),Vector2(0.646,0.271),Vector2(0.59,0.285),Vector2(0.477,0.276)],
 	"nysera":[Vector2(0.55,0.235),Vector2(0.58,0.273),Vector2(0.532,0.285),Vector2(0.524,0.285)],
 	"liora":[Vector2(0.528,0.233),Vector2(0.615,0.269),Vector2(0.555,0.28),Vector2(0.485,0.277)],
 	"selene":[Vector2(0.543,0.244),Vector2(0.617,0.269),Vector2(0.57,0.277),Vector2(0.52,0.28)]
+}
+# Feet measured on each source image, including the transparent bottom margin.
+const SOLES := {
+	"traveler":[1512,985,984,983],"nysera":[1526,1002,1002,1000],
+	"kaia":[1525,1005,1004,1003],"liora":[1524,1003,1002,1000],
+	"selene":[1526,993,993,992],"veyra":[1525,1005,1002,1001],
+	"oriel":[1473,1002,1002,1001]
 }
 var id := ""
 var figure := Sprite2D.new()
@@ -102,9 +114,14 @@ func place() -> void:
 	if id == "": return
 	var source := figure.region_rect.size if figure.region_enabled else figure.texture.get_size()
 	factor = minf(size.x/source.x,(size.y-10)/source.y)
-	if shared_stage: factor *= Company.STATURE.get(id,1.0)
-	ground = Vector2(size.x/2.0,size.y-4.0)
-	shadow.position = ground-Vector2(0,9)
+	var sole: float = SOLES[id][look+1] if SOLES.has(id) else source.y
+	if shared_stage:
+		# Account for different headroom and heel padding in signature and
+		# costume art. Keep the tallest horns inside the dialogue viewport.
+		factor = minf(factor*Company.STATURE.get(id,1.0),(size.y-18.0)/sole)
+	ground = Vector2(size.x/2.0,size.y-12.0)
+	shadow.position = ground
+	ground.y += (source.y-sole)*factor
 	shadow.scale = Vector2.ONE*(size.y/570.0)
 	figure.position = ground
 	figure.offset = -source*Vector2(0.5,1.0)
@@ -119,6 +136,9 @@ func place() -> void:
 	Relic.position_hand(right,weapon,id,source,look,true)
 	Relic.position_hand(left,gear.get("off_hand",""),id,source,look,false,paired)
 	Relic.position_hand(glove,weapon if paired else "",id,source,look,false)
+	if shared_stage and kind in ["spear","staff","bow"]:
+		# Keep long weapons at the speaker’s side, clear of both faces.
+		right.rotation = -0.56
 	fingers.visible = weapon!="" and not paired
 	if fingers.visible:
 		var patch := Vector2(35,43) if look<0 else Vector2(21,26)

@@ -16,6 +16,15 @@ static func choose(fight) -> Array:
 	var victim: Dictionary = fight.enemies[next]
 	if focus<1 or victim.hp<=actor.attack: return ["Attack",0]
 	match actor.get("id",""):
+		"veyra":
+			if focus==2: return ["Skill",3]
+			if count>1 and actor.hp<actor.max_hp: return ["Skill",1]
+			if victim.get("expose",0)>0: return ["Attack",0]
+		"oriel":
+			if focus==2 and (count>1 or actor.get("barrier",0)>actor.attack): return ["Skill",3]
+			if fight.party.any(func(ally): return ally.hp>0 and ally.hp<ally.max_hp*0.35 and ally.barrier<8) and fight.round_number%3==1:
+				return ["Skill",1]
+			if actor.get("barrier",0)>=9 or victim.hp<=actor.attack*1.5: return ["Skill",2]
 		"liora":
 			var fallen := false
 			var wounded := 0

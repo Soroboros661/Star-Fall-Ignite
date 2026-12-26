@@ -8,6 +8,8 @@ const HEIRLOOMS = preload("res://art/company/heirlooms.png")
 const IMPLEMENTS = preload("res://art/company/implements.png")
 const RELICS = preload("res://art/company/relics.png")
 const LOOKS := {
+	"veyra":preload("res://art/company/veyra_looks.png"),
+	"oriel":preload("res://art/company/oriel_looks.png"),
 	"nysera":preload("res://art/company/nysera_looks.png"),
 	"traveler":preload("res://art/company/traveler_looks.png"),
 	"kaia":preload("res://art/company/kaia_looks.png"),
@@ -17,6 +19,8 @@ const LOOKS := {
 # Palm centers in source pixels, ordered as signature, hare, plate and jester.
 # Costume coordinates are local to their 512x1024 column.
 const GRIPS := {
+	"veyra":[Vector4(320,754,769,753),Vector4(160,517,432,512),Vector4(148,515,423,514),Vector4(124,518,413,519)],
+	"oriel":[Vector4(346,728,730,722),Vector4(159,510,416,511),Vector4(171,514,422,511),Vector4(133,511,413,511)],
 	"traveler":[Vector4(340,744,765,737),Vector4(175,508,444,511),Vector4(120,512,409,510),Vector4(102,505,367,505)],
 	"nysera":[Vector4(338,741,748,733),Vector4(157,516,420,514),Vector4(133,515,404,515),Vector4(115,516,388,516)],
 	"kaia":[Vector4(322,750,769,748),Vector4(170,522,454,520),Vector4(143,520,435,520),Vector4(109,518,411,519)],
@@ -113,6 +117,9 @@ static func position_hand(node: Sprite2D, key: String, id: String, size: Vector2
 		elif kind=="dagger": node.rotation = -2.6
 		if item.tier==1 and kind=="sword": pivot.x = 0.55
 		if key in Gear.HEIRLOOMS and kind=="sword": pivot.x = 0.535
+		if key=="f6":
+			length = 0.73
+			pivot.y = 0.54
 		if key in Gear.HEIRLOOMS and kind=="bow": pivot.x = 0.323
 	else:
 		match kind:
@@ -142,4 +149,5 @@ static func position_hand(node: Sprite2D, key: String, id: String, size: Vector2
 				length = 0.28
 	node.offset = (Vector2(0.5,0.5)-pivot)*node.texture.get_size()
 	node.scale = Vector2.ONE*size.y*length/node.texture.get_height()
+	if key=="f6": node.scale.x *= 0.57
 	node.modulate = Color.WHITE

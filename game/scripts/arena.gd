@@ -244,7 +244,7 @@ func impact(actor: String, action: String, victim: String, damage: int) -> void:
 	var hit := Effect.Kind.CUT
 	if guarded: hit = Effect.Kind.BARRIER
 	elif action.ends_with("Jab") or action == "Red Pulse": hit = Effect.Kind.JAB
-	elif last_forms.get(actor) in ["spear","dagger"]: hit = Effect.Kind.THRUST
+	elif last_forms.get(actor) in ["spear","dagger","snare","prism"]: hit = Effect.Kind.THRUST
 	elif last_forms.get(actor) in ["fists","rush"]: hit = Effect.Kind.JAB
 	elif actor == "Nysera": hit = Effect.Kind.UPPERCUT
 	var shade := Color("#ff845f") if victim not in opponents else Color("#73e7ff")
@@ -305,7 +305,7 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 		ring.variation = kind
 		ring.scale = body.scale
 	if kind in Techniques.SUPPORT:
-		effect(Effect.Kind.BARRIER if kind in ["fortify","aegis"] else Effect.Kind.HEAL,origin+Vector2(0,-165),color)
+		effect(Effect.Kind.BARRIER if kind in ["fortify","aegis","bluff","dome"] else Effect.Kind.HEAL,origin+Vector2(0,-165),color)
 		return
 	var lunge := body.create_tween()
 	effects[id] = lunge
@@ -346,6 +346,9 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 		if height>0:
 			lunge.parallel().tween_method(func(t: float): drawings[id].airborne = minf(20,height)*sin(PI*t),0.0,1.0,retreat)
 		lunge.tween_callback(body.set.bind("z_index",0))
+
+func orbit_follow(id: String, foe: String) -> void:
+	projectile(positions[id]+Vector2(66,-221),positions[foe]+Vector2(0,-145),Color("#82dcff"),"orbit_return",id)
 
 func follow_up(enemy: String) -> void:
 	if Astral.reduced_motion: return

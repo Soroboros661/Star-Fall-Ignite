@@ -58,20 +58,20 @@ func begin(progress: Progress, first := "", expedition := false) -> void:
 	var column := VBoxContainer.new()
 	add_child(column)
 	column.position = Vector2(25,23)
-	column.add_theme_constant_override("separation",8)
+	column.add_theme_constant_override("separation",6)
 	for id in Company.ORDER:
-		var choice := button(column,"",select.bind(id),Vector2.ZERO,136,116)
+		var choice := button(column,"",select.bind(id),Vector2.ZERO,136,82)
 		choice.clip_contents = true
 		var face := TextureRect.new()
 		choice.add_child(face)
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		face.texture = Astral.region(HeroView.ART[id],HeroView.FACES[id])
-		face.size = Vector2(95,95)
-		face.position = Vector2(21,1)
+		face.size = Vector2(78,78)
+		face.position = Vector2(29,0)
 		face.mouse_filter = MOUSE_FILTER_IGNORE
 		var name_tag := Astral.label("",18)
 		name_tag.size = Vector2(134,26)
-		name_tag.position = Vector2(2,86)
+		name_tag.position = Vector2(2,55)
 		name_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_tag.mouse_filter = MOUSE_FILTER_IGNORE
 		name_tag.add_theme_constant_override("outline_size",6)
@@ -169,7 +169,7 @@ func update_team() -> void:
 		faces[id].get_child(1).text = tag+Company.HEROES[id].name
 		Astral.accent(faces[id],Astral.GOLD if selected == id else (Company.tint(id) if present>=0 else Color("#69758c")))
 	for id in active: names.append(Company.HEROES[id].name)
-	squad.text = "%d/%d    %s" % [active.size(),Company.CAPACITY,"  ·  ".join(names)]
+	squad.text = "%d/%d    %s" % [active.size(),Company.CAPACITY," · ".join(names)]
 	squad.add_theme_font_size_override("font_size",16 if active.size()>=4 else 18)
 	head.text = hero.name
 	var member := data.combatant(selected)
@@ -190,7 +190,10 @@ func update_team() -> void:
 	if recruited:
 		hint.text = "Front fighter takes strikes. Guard to reduce damage."
 		if ready: hint.text = "New at the fire    /    "+Progress.Tales.TALES[selected][n].title
-		elif n==3: hint.text = Progress.Tales.stage(data.state,selected)+"    /    "+Progress.Tales.PERKS[selected][2]
+		elif n==3:
+			var affinity := Progress.Tales.affinity(data.state,selected)
+			hint.text = "%s    ·    %d / 100    ·    %s" % [Progress.Tales.stage(data.state,selected),affinity,Progress.Tales.PERKS[selected][2]]
+			if affinity==100 or data.temporary: talk.text = "Talk   ◆"
 		if selected in active:
 			join.text = "Bench" if active.size() > 1 else "Last fighter"
 			join.disabled = active.size() == 1

@@ -9,7 +9,9 @@ const FAVOR := {
 	"nysera":["fists","dagger","orb"],
 	"kaia":["greatsword","axe","shield"],
 	"selene":["staff","orb","tome"],
-	"liora":["bow","dagger","quiver"]
+	"liora":["bow","dagger","quiver"],
+	"veyra":["dagger","sword","quiver"],
+	"oriel":["spear","tome","orb"]
 }
 const BASE := {"attack":11,"hp":1,"armor":2,"spell":6,"crit":2,"mend":1,"ward":1,"leech":6,"thorns":3,"focus":28,"regen":4}
 const WEIGHTS := {
@@ -17,7 +19,9 @@ const WEIGHTS := {
 	"kaia":{"attack":12,"armor":3,"leech":8,"thorns":5},
 	"nysera":{"attack":12,"crit":4,"spell":10,"focus":40},
 	"selene":{"spell":13,"focus":44,"ward":2},
-	"liora":{"mend":11,"focus":42,"regen":8}
+	"liora":{"mend":11,"focus":42,"regen":8},
+	"veyra":{"attack":12,"crit":5,"leech":9,"focus":38},
+	"oriel":{"ward":5,"spell":9,"focus":35,"mend":6}
 }
 
 static func best_for(kind: String) -> String:

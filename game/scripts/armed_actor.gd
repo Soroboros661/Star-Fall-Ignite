@@ -8,6 +8,8 @@ const Company = preload("res://scripts/company.gd")
 const Motion = preload("res://scripts/combat_motion.gd")
 const Stance = preload("res://scripts/stance.gd")
 const ORIGINAL := {
+	"veyra":preload("res://art/company/veyra_plain.png"),
+	"oriel":preload("res://art/company/oriel_plain.png"),
 	"traveler":preload("res://art/company/traveler_plain.png"),
 	"nysera":preload("res://art/nysera_stances.png"),
 	"kaia":preload("res://art/company/kaia_plain.png"),
@@ -15,6 +17,8 @@ const ORIGINAL := {
 	"selene":preload("res://art/company/selene_plain.png")
 }
 const ATLAS := {
+	"veyra":preload("res://art/company/veyra_combat.png"),
+	"oriel":preload("res://art/company/oriel_combat.png"),
 	"traveler":preload("res://art/company/traveler_combat.png"),
 	"nysera":preload("res://art/company/nysera_combat.png"),
 	"kaia":preload("res://art/company/kaia_combat.png"),
@@ -23,6 +27,8 @@ const ATLAS := {
 }
 # Normal and costume frames have different hand anchors and gutters.
 const GRIPS := {
+	"veyra":[Vector2(340,217),Vector2(1014,205),Vector2(1384,179)],
+	"oriel":[Vector2(341,198),Vector2(1006,208),Vector2(1372,171)],
 	"traveler":[Vector2(346,208),Vector2(1030,205),Vector2(1389,168)],
 	"nysera":[Vector2(364,244),Vector2(1018,235),Vector2(1400,221)],
 	"kaia":[Vector2(359,228),Vector2(1048,218),Vector2(1398,190)],
@@ -30,6 +36,8 @@ const GRIPS := {
 	"liora":[Vector2(345,209),Vector2(1035,201),Vector2(1385,174)]
 }
 const SUPPORT := {
+	"veyra":[Vector2(210,269),Vector2(644,289),Vector2(1280,210)],
+	"oriel":[Vector2(224,245),Vector2(638,305),Vector2(1267,206)],
 	"traveler":[Vector2(192,288),Vector2(644,290),Vector2(1337,248)],
 	"nysera":[Vector2(192,306),Vector2(649,311),Vector2(1334,287)],
 	"kaia":[Vector2(201,284),Vector2(654,290),Vector2(1347,265)],
@@ -38,6 +46,8 @@ const SUPPORT := {
 }
 # Last solid sole pixel, measured independently per pose and outfit.
 const SOLES := {
+	"veyra":[987,987,988,500,499,500,999,996,996,1518,1518,1519],
+	"oriel":[966,967,968,497,496,496,996,995,995,1519,1520,1520],
 	"traveler":[987,986,987,491,490,489,991,991,991,1526,1527,1526],
 	"nysera":[984,987,986,497,496,498,998,996,994,1520,1519,1519],
 	"kaia":[986,985,987,494,493,494,1001,999,1001,1527,1527,1527],
@@ -45,6 +55,8 @@ const SOLES := {
 	"liora":[990,990,990,498,499,499,991,994,995,1527,1527,1528]
 }
 const GUTTERS := {
+	"veyra":[[470,0,470,1024],[1045,0,1045,1024]],
+	"oriel":[[425,0,425,395,431,726,464,906,464,1024],[1050,0,1050,272,986,440,1001,772,1045,954,1045,1024]],
 	"traveler":[[404,0,404,435,432,610,432,806,491,893,491,1024],[1071,0,1071,233,975,351,994,773,1086,972,1086,1024]],
 	"nysera":[[470,0,470,1024],[1070,0,1070,1024]],
 	"kaia":[[459,0,459,805,504,935,504,1024],[1090,0,1090,259,1013,502,1013,777,1084,946,1084,1024]],
@@ -77,6 +89,7 @@ var motion := Vector3.ONE
 
 static func needed(unit: Dictionary) -> bool:
 	if not unit.has("id") or not Company.HEROES.has(unit.id): return false
+	if unit.id in ["veyra","oriel"]: return true
 	var worn_: Dictionary = unit.get("worn",{})
 	if not worn_.is_empty() and (Art.look(worn_)>=0 or worn_.has("off_hand") or worn_.has("leggings") or worn_.has("feet") or worn_.has("chest")): return true
 	if worn_.has("main_hand") and worn_.main_hand not in ["survival_blade","hunter_blade","starblade"]: return true
@@ -85,7 +98,7 @@ static func needed(unit: Dictionary) -> bool:
 func setup(member: Dictionary) -> void:
 	id = member.id
 	weapon = member.weapon
-	worn = member.worn
+	worn = member.get("worn",{})
 	look = Art.look(worn)
 	add_child(art)
 	add_child(side)
@@ -104,6 +117,7 @@ func setup(member: Dictionary) -> void:
 		motion = Vector3(Stance.intensity(cfg,"hair"),Stance.intensity(cfg,"torso"),Stance.intensity(cfg,"cloth"))
 	grip.texture = Art.glyph("main_hand",worn.main_hand) if worn.has("main_hand") else Art.cell(Art.BLADES,Gear.WEAPONS.find(weapon))
 	grip.scale = Vector2.ONE*LENGTH[weapon]/grip.texture.get_height()
+	if worn.get("main_hand","")=="f6": grip.scale.x *= 0.58
 	var anchor := 0.81
 	if weapon in ["staff","bow","spear"]: anchor = 0.51
 	if weapon=="fists": anchor = 0.32
@@ -173,6 +187,11 @@ func set_pose(next: int, impulse := 0.0) -> void:
 		var stowed: bool = Gear.library()[worn.off_hand].type=="quiver" or glove.visible
 		side.show_behind_parent = stowed
 		if stowed: side.position = Vector2(-49,-height*0.668)
+		# The buckler is strapped below the knuckles; a guard brings the
+		# forearm across the chest, leaving the eyes and weapon hand clear.
+		side.offset = Vector2.ZERO
+		if not stowed and Gear.library()[worn.off_hand].type=="shield":
+			side.offset = Vector2(-0.06,0.42 if next==2 else 0.22)*side.texture.get_size()
 	side.rotation = -0.18 if next!=2 else 0.1
 
 func guard(value: bool) -> void:
@@ -185,7 +204,8 @@ func rest() -> void:
 	nock = 0
 	string.hide()
 	form = ""
-	var stance := 2 if (guarded or weapon in ["dagger","greatsword"]) else 0
+	var buckler: bool = side.visible and Gear.library()[worn.off_hand].type=="shield"
+	var stance := 2 if guarded or (not buckler and weapon in ["dagger","greatsword"]) else 0
 	set_pose(stance,0.23)
 	grip.rotation = POISE[weapon]
 	airborne = 0.0

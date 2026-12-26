@@ -1,11 +1,11 @@
 extends RefCounted
 ## A character's class determines techniques. Equipment is independent of class.
-const ORDER := ["traveler","nysera","kaia","selene","liora"]
+const ORDER := ["traveler","nysera","kaia","selene","liora","veyra","oriel"]
 const CAPACITY := 5
 const DEFAULT_SIZE := 3
 # Relative size when sharing the same floor. Individual armory views still fill the frame.
-const STATURE := {"traveler":0.99,"nysera":0.948,"kaia":1.036,"selene":0.983,"liora":0.91}
-const TEMPO := {"traveler":1.08,"nysera":1.0,"kaia":1.18,"selene":0.84,"liora":1.04,"mira":1.21,"courier":0.91}
+const STATURE := {"traveler":0.99,"nysera":0.948,"kaia":1.036,"selene":0.983,"liora":0.91,"veyra":0.866,"oriel":1.082}
+const TEMPO := {"traveler":1.08,"nysera":1.0,"kaia":1.18,"selene":0.84,"liora":1.04,"veyra":1.23,"oriel":0.72,"mira":1.21,"courier":0.91}
 const HEROES := {
 	"traveler":{"name":"Traveler","job":"Vanguard","hp":55,"attack":6,"color":"#91e6ef","weapon":"sword",
 		"bio":"A pilot without a ship. You still know how to hold a line and exactly when to break one.",
@@ -21,7 +21,13 @@ const HEROES := {
 		"contract":"Recover the flight recorder at the relay.","gate":"recorder"},
 	"liora":{"name":"Liora","job":"Briar Ranger","hp":48,"attack":10,"color":"#b9ef9f","weapon":"bow",
 		"bio":"The last village apothecary still making house calls. An expert in antidotes for rather personal reasons.",
-		"contract":"Accept the courier’s commission.","gate":"commission"}
+		"contract":"Accept the courier’s commission.","gate":"commission"},
+	"veyra":{"name":"Veyra","job":"Corsair","hp":46,"attack":13,"color":"#64f4d7","weapon":"dagger",
+		"bio":"A foxkin smuggler who can hear a lie in a heartbeat. She bought the Queen’s mail at auction and found a warrant for her own arrest.",
+		"contract":"Take the courier’s commission in Emberfall.","gate":"commission"},
+	"oriel":{"name":"Oriel","job":"Rift Warden","hp":52,"attack":10,"color":"#ffaff5","weapon":"spear",
+		"bio":"A navigator from the rings of Ione. She sees two possible futures at once. In both of them, you owe her a drink.",
+		"contract":"Return the recorder to the courier after the relay.","gate":"case_closed"}
 }
 const SPELLS := {
 	"traveler":[
@@ -53,6 +59,18 @@ const SPELLS := {
 		["Briar volley",1,"leaves","Hit all for ¾ ATK. Heal allies for 4."],
 		["Field dressing",1,"mend","Heal the most wounded ally for 22."],
 		["Second spring",2,"spring","Heal the party for 16. Revive fallen allies."]
+	],
+	"veyra":[
+		["Hook and line",1,"hook","Deal ATK + 3. Expose for 2 more hits."],
+		["Loose change",1,"coins","Hit all for ¾ ATK. Drain 4 HP per target."],
+		["Fox’s bluff",1,"bluff","Guard. Weaken every foe by 8."],
+		["Nine tails",2,"foxfire","Double ATK. +15 if exposed. Burn twice."]
+	],
+	"oriel":[
+		["Prism lance",1,"lance","Deal ATK + 2. Gain 9 barrier."],
+		["Eventide dome",1,"dome","Give 10 barrier to allies. Heal each for 5."],
+		["Twin orbit",1,"orbit","Hit twice for ¾ ATK. Retarget on kill."],
+		["Supernova",2,"nova","All foes take ATK + 10 plus half your barrier."]
 	]
 }
 
@@ -64,7 +82,7 @@ static func active(state: Dictionary) -> Array:
 	return state.party.slice(0,DEFAULT_SIZE)
 
 static func available(state: Dictionary, id: String) -> bool:
-	return id in ["kaia","selene","liora"] and state[HEROES[id].gate] and not state.party.has(id)
+	return HEROES.has(id) and id not in ["traveler","nysera"] and state[HEROES[id].gate] and not state.party.has(id)
 
 static func enlist(state: Dictionary, id: String) -> bool:
 	if not available(state,id): return false
