@@ -1,7 +1,11 @@
 extends RefCounted
 ## A character's class determines techniques. Equipment is independent of class.
 const ORDER := ["traveler","nysera","kaia","selene","liora"]
-const CAPACITY := 3
+const CAPACITY := 5
+const DEFAULT_SIZE := 3
+# Relative size when sharing the same floor. Individual armory views still fill the frame.
+const STATURE := {"traveler":0.99,"nysera":0.948,"kaia":1.036,"selene":0.983,"liora":0.91}
+const TEMPO := {"traveler":1.08,"nysera":1.0,"kaia":1.18,"selene":0.84,"liora":1.04,"mira":1.21,"courier":0.91}
 const HEROES := {
 	"traveler":{"name":"Traveler","job":"Vanguard","hp":55,"attack":6,"color":"#91e6ef","weapon":"sword",
 		"bio":"A pilot without a ship. You still know how to hold a line and exactly when to break one.",
@@ -57,7 +61,7 @@ static func tint(id: String) -> Color:
 
 static func active(state: Dictionary) -> Array:
 	if not state.lineup.is_empty(): return state.lineup
-	return state.party.slice(0,CAPACITY)
+	return state.party.slice(0,DEFAULT_SIZE)
 
 static func available(state: Dictionary, id: String) -> bool:
 	return id in ["kaia","selene","liora"] and state[HEROES[id].gate] and not state.party.has(id)
@@ -65,7 +69,7 @@ static func available(state: Dictionary, id: String) -> bool:
 static func enlist(state: Dictionary, id: String) -> bool:
 	if not available(state,id): return false
 	state.party.append(id)
-	if not state.lineup.is_empty() and state.lineup.size() < CAPACITY:
+	if not state.lineup.is_empty() and state.lineup.size() < DEFAULT_SIZE:
 		state.lineup.append(id)
 	return true
 
@@ -73,9 +77,11 @@ static func switch(state: Dictionary, id: String, lead := false) -> bool:
 	if id not in state.party: return false
 	var line := active(state).duplicate()
 	if lead:
+		# Leading from reserve exchanges the rear fighter, preserving squad size.
+		var count := line.size()
 		line.erase(id)
 		line.push_front(id)
-		line.resize(mini(CAPACITY,line.size()))
+		line.resize(count)
 	elif id in line:
 		if line.size() < 2: return false
 		line.erase(id)

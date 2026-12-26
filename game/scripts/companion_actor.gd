@@ -2,6 +2,7 @@ extends Node2D
 ## Pose changes share a ground plane. Each polygon cuts through transparent
 ## gutters in the painted atlas, preserving the neighbour's blade or bow.
 const Astral = preload("res://scripts/astral_ui.gd")
+const Company = preload("res://scripts/company.gd")
 const Stance = preload("res://scripts/stance.gd")
 const SHEETS := {
 	"kaia":preload("res://art/company/kaia_poses.png"),
@@ -37,7 +38,7 @@ func setup(hero: String) -> void:
 	art.texture = SHEETS[id]
 	art.material = ShaderMaterial.new()
 	art.material.shader = preload("res://art/stance.gdshader")
-	art.scale = Vector2.ONE*0.321
+	art.scale = Vector2.ONE*(0.311*Company.STATURE[hero])
 	add_child(art)
 	var config := ConfigFile.new()
 	if config.load("user://nysera_motion.cfg") == OK:
@@ -66,7 +67,7 @@ func guard(on: bool) -> void:
 	guarded = on
 	if not Astral.reduced_motion: set_pose(2 if on else 0,485.0)
 
-func act(action: String) -> void:
+func act(action: String, kind := "") -> void:
 	if sequence: sequence.kill()
 	if Astral.reduced_motion: return
 	art.rotation = 0
@@ -74,7 +75,13 @@ func act(action: String) -> void:
 		set_pose(2,560)
 		return
 	sequence = create_tween()
+	if kind in ["mend","spring","fortify"]:
+		set_pose(2,315.0)
+		sequence.tween_interval(0.34)
+		sequence.tween_callback(set_pose.bind(0,310.0))
+		return
 	var recoil := -0.065 if id == "kaia" else -0.032
+	if kind in ["void","rain","execute"]: recoil *= 1.47
 	if id == "kaia":
 		set_pose(2,430)
 	sequence.tween_property(art,"rotation",recoil,0.088).set_trans(Tween.TRANS_SINE)

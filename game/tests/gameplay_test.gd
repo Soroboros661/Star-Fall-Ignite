@@ -71,6 +71,7 @@ func finish_timed_tests() -> void:
 	await preload("res://tests/dungeon_test.gd").new().run(self)
 	await preload("res://tests/tales_test.gd").new().run(self)
 	await preload("res://tests/controls_test.gd").new().run(self)
+	await preload("res://tests/staging_test.gd").new().run(self)
 	print("GAMEPLAY TEST FAILURES: ",failures)
 	quit(1 if failures else 0)
 

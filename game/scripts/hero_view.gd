@@ -12,6 +12,9 @@ var fingers := Sprite2D.new()
 var palms: Array[Sprite2D] = []
 var look := -1
 var gear := {}
+const RESIDENTS = preload("res://art/fields/residents.png")
+const TOWNSFOLK := {"mira":Rect2(737,0,517,1254),"courier":Rect2(0,0,502,1254)}
+var shared_stage := false
 const ART := {
 	"nysera":preload("res://art/nysera/0_neutral_full.png"),
 	"traveler":preload("res://art/company/traveler.png"),
@@ -66,15 +69,22 @@ func show_hero(hero: String, worn := {}) -> void:
 	id = hero
 	gear = worn.duplicate()
 	look = Relic.look(worn)
-	figure.texture = ART[id] if look < 0 else Relic.LOOKS[id]
-	figure.region_enabled = look >= 0
+	var resident := TOWNSFOLK.has(hero)
+	figure.texture = RESIDENTS if resident else (ART[id] if look < 0 else Relic.LOOKS[id])
+	figure.region_enabled = resident or look >= 0
+	figure.region_filter_clip_enabled = true
 	var bounds := Vector4(0,0,1,1)
 	var center: Vector2 = CENTERS[id][look+1] if CENTERS.has(id) else Vector2(0.52,0.27)
-	if look >= 0:
+	if resident:
+		figure.region_rect = TOWNSFOLK[id]
+		bounds = Vector4(figure.region_rect.position.x/1254.,0,figure.region_rect.end.x/1254.,1)
+		center = Vector2(0.649,0.262) if id=="mira" else Vector2(0.592,0.26)
+	elif look >= 0:
 		var cuts := [0,512,1024,1536]
 		figure.region_rect = Rect2(cuts[look],0,cuts[look+1]-cuts[look],1024)
 		bounds = Vector4(cuts[look]/1536.,0,cuts[look+1]/1536.,1)
 	figure.material.set_shader_parameter("lobes",Vector3(0.106,0.141,0.065) if look>=0 else Vector3(0.078,0.109,0.065))
+	if resident: figure.material.set_shader_parameter("lobes",Vector3(0.09,0.128,0.063))
 	figure.material.set_shader_parameter("bounds",bounds)
 	figure.material.set_shader_parameter("center",center)
 	Relic.surface(figure.material,worn,true)
@@ -85,18 +95,24 @@ func show_hero(hero: String, worn := {}) -> void:
 		impulse = 0.16
 		entry = create_tween()
 		entry.tween_property(figure,"modulate:a",1.0,0.24).from(0.12)
-		entry.parallel().tween_property(figure,"position:x",ground.x,0.31).from(ground.x-19).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		# Containers may finish sizing during the reveal. Follow the current floor.
+		entry.parallel().tween_method(func(dx: float): figure.position.x = ground.x+dx,-19.0,0.0,0.31).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func place() -> void:
 	if id == "": return
 	var source := figure.region_rect.size if figure.region_enabled else figure.texture.get_size()
 	factor = minf(size.x/source.x,(size.y-10)/source.y)
+	if shared_stage: factor *= Company.STATURE.get(id,1.0)
 	ground = Vector2(size.x/2.0,size.y-4.0)
 	shadow.position = ground-Vector2(0,9)
 	shadow.scale = Vector2.ONE*(size.y/570.0)
 	figure.position = ground
 	figure.offset = -source*Vector2(0.5,1.0)
 	figure.scale = Vector2.ONE*factor
+	if TOWNSFOLK.has(id):
+		palms.clear()
+		for part in [right,left,glove,fingers]: part.hide()
+		return
 	var weapon: String = gear.get("main_hand","")
 	var kind: String = Relic.Gear.library().get(weapon,{}).get("type","")
 	var paired := kind=="fists"
@@ -117,6 +133,9 @@ func place() -> void:
 			piece.set_meta("anchor",piece.position)
 			palms.append(piece)
 
+func speak() -> void:
+	if not Astral.reduced_motion: impulse = 0.23
+
 func _process(delta: float) -> void:
 	if id == "" or not is_visible_in_tree(): return
 	if Astral.reduced_motion:
@@ -124,7 +143,7 @@ func _process(delta: float) -> void:
 		bounce = 0.0
 		impulse = 0.0
 	else:
-		elapsed += delta*[1.08,1.0,1.18,0.84,1.04][Company.ORDER.find(id)]
+		elapsed += delta*Company.TEMPO.get(id,1.0)
 		var remain := minf(delta,0.1)
 		while remain > 0.000001:
 			var dt := minf(remain,1./120.)
@@ -134,7 +153,7 @@ func _process(delta: float) -> void:
 	var mat := figure.material as ShaderMaterial
 	var lift := 0.0038*sin(2.35*elapsed)
 	mat.set_shader_parameter("lift",lift)
-	var h := 1024.0 if look>=0 else 1536.0
+	var h := figure.region_rect.size.y if figure.region_enabled else float(figure.texture.get_height())
 	for item in palms:
 		var anchor: Vector2 = item.get_meta("anchor")
 		item.position = anchor+Vector2(0.34,1.0)*lift*h*(1.0-smoothstep(0.18,0.72,1.0+anchor.y/h))

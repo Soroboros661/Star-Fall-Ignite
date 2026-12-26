@@ -226,20 +226,20 @@ func show_party() -> void:
 	var members := data.team() if run.is_empty() else Depths.team(data)
 	for i in members.size():
 		var member: Dictionary = members[i]
-		var y := i*58
+		var compact := members.size()>3
+		var y := i*(35 if compact else 58)
 		var art := TextureRect.new()
 		art.position = Vector2(0,y)
 		art.texture = Astral.region(HeroView.ART[member.id],HeroView.FACES[member.id])
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.size = Vector2(50,50)
+		art.size = Vector2(32,32) if compact else Vector2(50,50)
 		art.mouse_filter = MOUSE_FILTER_IGNORE
 		status.add_child(art)
 		label(status,member.name,63,y,144,20,CREAM)
 		var life := label(status,"%d / %d HP" % [member.hp,member.max_hp],191,y+1,136,18,COLOR if member.hp>0 else Color("#fa8e8a"))
 		life.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var bar := ProgressBar.new()
-		bar.position = Vector2(63,y+31)
-		bar.size = Vector2(263,11)
+		bar.position = Vector2(63,y+(25 if compact else 31))
 		bar.show_percentage = false
 		bar.max_value = member.max_hp
 		bar.value = member.hp
@@ -250,6 +250,7 @@ func show_party() -> void:
 			style.shadow_size = 0
 			bar.add_theme_stylebox_override(state,style)
 		status.add_child(bar)
+		bar.size = Vector2(263,6 if compact else 11)
 	body.equipment(Progress.Armory.loadout(data.state,"traveler"),data.state.wardrobe,data.state.dyes,Progress.DYES)
 	if not run.is_empty():
 		bless.text = "%d flasks    ·    +%d ATK    ·    +%d barrier" % [data.state.inventory.get("flask",0),run.oaths.count("fang")*3,run.oaths.count("ward")*9]

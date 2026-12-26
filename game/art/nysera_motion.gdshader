@@ -9,7 +9,12 @@ float region(vec2 uv, vec2 center, vec2 radius) {
 void fragment() {
     vec2 uv = UV;
     float hair = region(uv,vec2(0.25,0.29),vec2(0.22,0.20));
-    float torso = region(uv,vec2(0.59,0.21),vec2(0.12,0.065));
+    bool closeup = TEXTURE_PIXEL_SIZE.x < 0.0009;
+    vec2 midpoint = closeup ? vec2(0.626,0.595) : vec2(0.55,0.235);
+    vec2 reach = closeup ? vec2(0.159,0.119) : vec2(0.109,0.065);
+    float spacing = closeup ? 0.138 : 0.078;
+    vec2 pair = vec2(abs(uv.x-midpoint.x),uv.y-midpoint.y);
+    float torso = region(pair,vec2(spacing,0.0),reach);
     float cloth = region(uv,vec2(0.25,0.72),vec2(0.22,0.20));
     uv.x -= hair_motion*hair + cloth_motion*cloth;
     uv.y -= torso_motion*torso;

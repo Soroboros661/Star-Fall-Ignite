@@ -1,6 +1,6 @@
 extends Node2D
 ## Short-lived drawn effects. Local (0,0) is the point of contact.
-enum Kind { CUT, UPPERCUT, JAB, BARRIER, HEAL, PULSE, BOLT }
+enum Kind { CUT, UPPERCUT, JAB, BARRIER, HEAL, PULSE, BOLT, SEAL, THRUST }
 var variation := ""
 var kind := Kind.CUT
 var hue := Color.WHITE
@@ -29,6 +29,30 @@ func _draw() -> void:
 	var alpha := 1.0-smoothstep(0.12,1.0,time)
 	var accent := Color(hue,alpha)
 	var hot := Color(hue.lerp(Color.WHITE,0.74),alpha)
+	if kind == Kind.SEAL:
+		draw_set_transform(Vector2.ZERO,0,Vector2(1.0,0.20))
+		var radius := 58.0+ease*49.0
+		var points := 4 if variation in ["aegis","fortify"] else (5 if variation in ["mend","spring","leaves"] else 7)
+		draw_circle(Vector2.ZERO,radius,Color(hue,alpha*0.19))
+		draw_arc(Vector2.ZERO,radius,0,TAU,64,hot,4,true)
+		draw_arc(Vector2.ZERO,radius-14,0,TAU,64,accent,7,true)
+		for i in points:
+			var dir := Vector2.from_angle(time*2.46+TAU*i/points)
+			draw_line(dir*radius,dir.rotated(TAU*2/points)*radius,accent,3,true)
+			draw_circle(dir*radius,8.0,hot)
+		draw_set_transform(Vector2.ZERO)
+		for i in points*2:
+			var base := Vector2.from_angle(i*PI/points)*Vector2(radius,0.22*radius)
+			var tip := base-Vector2(0,(0.41+0.2*cos(6.9*i))*ease*289.0)
+			draw_line(base,tip,Color(hue,0.38*alpha),2.5,true)
+			draw_circle(tip,2,hot)
+		return
+	if kind == Kind.THRUST:
+		var point := Vector2(89*ease,-18*ease)
+		draw_line(point-Vector2(244,0),point,Color(hue,0.17*alpha),21,true)
+		draw_line(point-Vector2(211,0),point,accent,7,true)
+		draw_line(point-Vector2(180,0),point,hot,3,true)
+		for s in [-1,1]: draw_line(point-Vector2(56,19*s),point,hot,3,true)
 	if kind == Kind.BOLT:
 		var end := endpoint*minf(1,time*3.2)
 		var tail := endpoint*maxf(0,time*3.2-0.57)

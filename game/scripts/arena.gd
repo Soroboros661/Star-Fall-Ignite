@@ -1,4 +1,5 @@
 extends Control
+const Motion = preload("res://scripts/combat_motion.gd")
 const Company = preload("res://scripts/company.gd")
 const Companion = preload("res://scripts/companion_actor.gd")
 const Techniques = preload("res://scripts/techniques.gd")
@@ -20,6 +21,7 @@ var conditions := {}
 var formation_size := 2
 var falls := {}
 var styles := {}
+var last_forms := {}
 var positions := {}
 var shadows := {}
 var effects := {}
@@ -138,13 +140,16 @@ func add_unit(unit: Dictionary, ally: bool, slot: int, bar: ProgressBar) -> void
 	elif id == "Nysera":
 		nysera = Stance.new()
 		body.add_child(nysera)
+		nysera.scale = Vector2.ONE*0.296
 		drawings[id] = nysera
 	else:
 		var actor := Actor.new()
 		body.add_child(actor)
 		actor.setup(id)
 		drawings[id] = actor
-	if ally: styles[id] = unit.get("weapon","")
+	if ally:
+		var spec: Dictionary = Company.HEROES.get(id.to_lower(),{})
+		styles[id] = unit.get("weapon",spec.get("weapon",""))
 	var label := Label.new()
 	var width := 128 if compact else 181
 	label.position = at+Vector2(-width*0.5,5)
@@ -237,6 +242,8 @@ func impact(actor: String, action: String, victim: String, damage: int) -> void:
 	var hit := Effect.Kind.CUT
 	if guarded: hit = Effect.Kind.BARRIER
 	elif action.ends_with("Jab") or action == "Red Pulse": hit = Effect.Kind.JAB
+	elif last_forms.get(actor) in ["spear","dagger"]: hit = Effect.Kind.THRUST
+	elif last_forms.get(actor) in ["fists","rush"]: hit = Effect.Kind.JAB
 	elif actor == "Nysera": hit = Effect.Kind.UPPERCUT
 	var shade := Color("#ff845f") if victim not in opponents else Color("#73e7ff")
 	if Company.HEROES.has(actor.to_lower()): shade = Company.tint(actor.to_lower())
@@ -255,30 +262,48 @@ func impact(actor: String, action: String, victim: String, damage: int) -> void:
 	recoil.parallel().tween_property(body,"modulate",Color.WHITE,0.22)
 
 func impact_offset(actor: String, action: String) -> Vector2:
+	if actor in styles and not Motion.ranged(last_forms.get(actor,"")) and action in ["Attack","Skill","Right Jab","Left Jab"]:
+		var scale_: Vector2 = fighters[actor].scale
+		if drawings[actor] is Armed:
+			var frame: Armed = drawings[actor]
+			# Flash at the cutting edge. Shafts and fists strike at different heights.
+			var tip := frame.contact_tip()*scale_
+			return Vector2(tip.x-reach_for(actor,action),tip.y)
+		if action.ends_with("Jab"): return Vector2(-15,-223)*scale_
 	if actor == "Nysera":
-		if action.ends_with("Jab"): return Vector2(-15,-227)
 		if action == "Skill": return Vector2(-21,-249)
 	if actor == "Hunter": return Vector2(10,-95)
 	if actor == "Scout": return Vector2(10,-83)
 	return Vector2(0,-139)
 
-func contact(id: String, enemy: String, action := "Attack") -> Vector2:
-	var direction := signf(positions[enemy].x-positions[id].x)
+func reach_for(id: String, action: String) -> float:
 	var reach := 104.0 if id == "Nysera" else 131.0
 	if id == "Nysera" and action == "Skill": reach = 62.0
 	if drawings[id] is Armed:
-		reach = 103.0 if styles.get(id,"")=="fists" else 95.0+float(Armed.LENGTH[styles[id]])*0.60
-	return positions[enemy]-Vector2(direction*reach,0)
+		var actor: Armed = drawings[id]
+		reach = actor.reach()
+	return reach*fighters[id].scale.x
+
+func contact(id: String, enemy: String, action := "Attack") -> Vector2:
+	var direction := signf(positions[enemy].x-positions[id].x)
+	return positions[enemy]-Vector2(direction*reach_for(id,action),0)
 
 func strike(id: String, action: String, enemy: String, kind := "") -> void:
-	drawings[id].act(action)
+	var move := Motion.form(styles.get(id,""),kind)
+	last_forms[id] = move
+	drawings[id].act(action,kind)
 	if Astral.reduced_motion or action == "Guard": return
 	var body: Node2D = fighters[id]
 	if effects.has(id) and effects[id].is_valid(): effects[id].kill()
 	body.modulate = Color.WHITE
 	var origin: Vector2 = positions[id]
+	var color := Company.tint(id.to_lower()) if Company.HEROES.has(id.to_lower()) else Color("#ff8c62")
+	if action=="Skill":
+		var ring := effect(Effect.Kind.SEAL,origin+Vector2(0,-4),color,true)
+		ring.variation = kind
+		ring.scale = body.scale
 	if kind in Techniques.SUPPORT:
-		effect(Effect.Kind.HEAL,origin+Vector2(0,-165),Company.tint(id.to_lower()))
+		effect(Effect.Kind.BARRIER if kind in ["fortify","aegis"] else Effect.Kind.HEAL,origin+Vector2(0,-165),color)
 		return
 	var lunge := body.create_tween()
 	effects[id] = lunge
@@ -286,30 +311,38 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 		lunge.tween_interval(0.10)
 		lunge.tween_callback(projectile.bind(origin+Vector2(-102,-212),positions[enemy]+Vector2(0,-124),Color("#77e2ff"),"void",id))
 		return
-	var ranged: bool = styles.get(id,"") in ["staff","bow"]
-	if ranged or kind in ["chain","sweep","crash","firestorm","rain","void","leaves","venom","chill","expose"]:
-		var tint := Company.tint(id.to_lower())
-		var start := origin+Vector2(75,-217)
-		var finish: Vector2 = positions[enemy]+Vector2(-7,-145)
-		if kind in ["crash","rain","void"]: start = finish+Vector2(-105,-385)
-		lunge.tween_interval(0.108)
-		lunge.tween_callback(projectile.bind(start,finish,tint,kind,"Liora" if styles.get(id)=="bow" else id))
+	if Motion.ranged(move):
+		var origin_offset := Vector2(75,-217)*body.scale
+		if move=="staff": origin_offset += Vector2(6,-55)
+		var start := origin+origin_offset
+		for foe in opponents:
+			if fallen.has(foe) or (foe!=enemy and kind not in Techniques.AREA): continue
+			var finish: Vector2 = positions[foe]+Vector2(-7,-145)
+			var source := finish+Vector2(-105,-385) if move=="meteor" else start
+			lunge.parallel().tween_callback(projectile.bind(source,finish,color,kind,"Liora" if move=="bow" else id)).set_delay(Motion.CONTACT-0.118)
 		return
 	var jab: bool = id == "Nysera" and action == "Attack" and styles.get(id,"") in ["","fists"]
 	var direction := signf(positions[enemy].x-origin.x)
 	body.z_index = 1
-	var prep := 0.15 if jab else 0.06
-	var sprint := 0.30 if jab else 0.17
-	lunge.tween_property(body,"position",origin-Vector2(18*direction,0),prep)
+	var spec: Array = Motion.FORMS[move]
+	var prep: float = 0.15 if jab else spec[0]
+	var sprint := 0.30 if jab else Motion.CONTACT-prep
+	lunge.tween_property(body,"position",origin-Vector2(spec[1]*direction,0),prep)
 	lunge.tween_property(body,"position",contact(id,enemy,action),sprint).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not jab:
-		if id != "Nysera":
-			var height := (13.0 if id == "Kaia" else (47.0 if action == "Skill" else 24.0))
+		var height: float = spec[2]
+		if drawings[id] is Stance: height = 0.0
+		if height>0:
 			lunge.parallel().tween_method(func(t: float): drawings[id].airborne = height*sin(PI*t),0.0,1.0,sprint)
-		lunge.tween_interval(0.04)
-		lunge.tween_property(body,"position",origin,0.19).set_trans(Tween.TRANS_SINE)
-		if id != "Nysera":
-			lunge.parallel().tween_method(func(t: float): drawings[id].airborne = 19*sin(PI*t),0.0,1.0,0.19)
+		if move=="rush":
+			for i in 2:
+				lunge.tween_property(body,"position:x",contact(id,enemy).x-direction*44,0.059)
+				lunge.tween_property(body,"position",contact(id,enemy),0.056)
+		var retreat: float = Motion.RECOVER-spec[5]-0.012
+		lunge.tween_interval(spec[5])
+		lunge.tween_property(body,"position",origin,retreat).set_trans(Tween.TRANS_SINE)
+		if height>0:
+			lunge.parallel().tween_method(func(t: float): drawings[id].airborne = minf(20,height)*sin(PI*t),0.0,1.0,retreat)
 		lunge.tween_callback(body.set.bind("z_index",0))
 
 func follow_up(enemy: String) -> void:

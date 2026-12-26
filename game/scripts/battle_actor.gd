@@ -10,10 +10,10 @@ const FRAMES := {
 	"hound":[CHOIR,Vector2(283,808),0.43,[0,383,470,383,556,574,561,887,0,887]],
 	"cantor":[CHOIR,Vector2(749,822),0.432,[463,58,970,58,970,891,561,891,556,574,473,380]],
 	"keeper":[CHOIR,Vector2(1242,803),0.498,[972,5,1536,5,1536,890,972,890]],
-	"ready":[BASE,Vector2(248,971),0.32,[0,0, 560,0, 560,312, 456,432, 456,600, 476,780, 476,1024, 0,1024]],
-	"windup":[SWORD,Vector2(218,912),0.40,[0,0, 459,0, 459,580, 453,790, 432,936, 0,936]],
-	"slash":[SWORD,Vector2(749,901),0.40,[460,103, 1058,103, 1068,940, 439,940, 454,790, 460,580]],
-	"block":[SWORD,Vector2(1296,909),0.40,[1059,152, 1536,152, 1536,952, 1069,952]],
+	"ready":[BASE,Vector2(248,971),0.306,[0,0, 560,0, 560,312, 456,432, 456,600, 476,780, 476,1024, 0,1024]],
+	"windup":[SWORD,Vector2(218,912),0.386,[0,0, 459,0, 459,580, 453,790, 432,936, 0,936]],
+	"slash":[SWORD,Vector2(749,901),0.386,[460,103, 1058,103, 1068,940, 439,940, 454,790, 460,580]],
+	"block":[SWORD,Vector2(1296,909),0.386,[1059,152, 1536,152, 1536,952, 1069,952]],
 	"hunter":[BASE,Vector2(732,963),0.32,[560,0, 924,0, 948,440, 1026,620, 1026,1024, 476,1024, 476,780, 456,600, 456,432, 560,312]],
 	"rush":[FOES,Vector2(331,788),0.42,[0,212, 561,212, 561,499, 644,535, 620,859, 0,859]],
 	"scout":[FOES,Vector2(769,796),0.48,[562,172, 959,172, 959,875, 620,875, 645,535, 562,498]],
@@ -60,7 +60,7 @@ func guard(value: bool) -> void:
 	guarded = value
 	rest()
 
-func act(action: String) -> void:
+func act(action: String, kind := "") -> void:
 	if sequence: sequence.kill()
 	if Astral.reduced_motion or id in ["Relay Guardian","Bell Keeper","Bone Hound","Cantor"]: return
 	if action == "Guard":
@@ -68,7 +68,10 @@ func act(action: String) -> void:
 		return
 	if id not in ["Hunter","Scout","Traveler"]: return
 	sequence = create_tween()
-	if id == "Traveler":
+	if kind=="aegis":
+		set_frame("block")
+		sequence.tween_interval(0.39)
+	elif id == "Traveler":
 		set_frame("windup")
 		sequence.tween_interval(0.157)
 		sequence.tween_callback(set_frame.bind("slash"))

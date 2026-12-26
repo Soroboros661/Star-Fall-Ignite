@@ -159,6 +159,7 @@ func overview(message := "") -> void:
 	portraits[0].hide()
 	var view := portraits[1]
 	view.show()
+	view.shared_stage = false
 	view.size = Vector2(559,680)
 	view.position = Vector2(12,17)
 	view.modulate = Color.WHITE
@@ -242,7 +243,8 @@ func launch(caption: String) -> void:
 	for i in 2:
 		var view := portraits[i]
 		view.visible = hero!=Tales.COUNCIL
-		view.position = Vector2(8+i*618,46)
+		view.shared_stage = true
+		view.position = Vector2(8+i*618,6)
 		view.size = Vector2(647,1044)
 		view.id = ""
 	page = 0
@@ -263,7 +265,7 @@ func paint_line() -> void:
 		if Astral.reduced_motion: view.modulate = tint
 		else:
 			view.create_tween().tween_property(view,"modulate",tint,0.18)
-			if i==actor: view.impulse = 0.22
+			if i==actor: view.speak()
 	speaker.text = Company.HEROES[id].name if id!="" else "By the fire"
 	speaker.add_theme_color_override("font_color",Company.tint(id) if id!="" else Astral.GOLD)
 	line.text = turns[page][1]

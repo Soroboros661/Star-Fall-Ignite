@@ -17,6 +17,19 @@ const BRONZE := Color("#b06a3c00")
 const HAIR := Color("#3f242400")
 const SUN := Color("#ffaf2d00")
 const shader = preload("res://art/traveler.gdshader")
+# Local X / negative Y window, then source rectangle in the Traveler painting.
+const PAINT := {
+	"face":[Vector4(-0.159,-0.169,0.318,0.347),Vector4(464,34,144,171),1.0,0.0],
+	"hair":[Vector4(-0.243,-0.288,0.486,0.457),Vector4(444,69,80,39),0.76,1.0],
+	"armor":[Vector4(-0.246,-0.25,0.492,0.546),Vector4(471,246,238,372),0.90,0.0],
+	"sleeve":[Vector4(-0.145,-0.093,0.29,0.43),Vector4(351,246,156,238),0.72,0.31],
+	"bracer":[Vector4(-0.108,0.011,0.216,0.35),Vector4(309,482,111,288),0.72,0.18],
+	"trouser":[Vector4(-0.118,-0.035,0.236,0.453),Vector4(398,645,125,316),0.67,0.35],
+	"shin":[Vector4(-0.105,0.0,0.21,0.39),Vector4(286,1034,132,320),0.95,0.0],
+	"shoe":[Vector4(-0.109,-0.06,0.218,0.18),Vector4(280,1338,122,169),0.85,0.05],
+	"mantle":[Vector4(-0.43,-0.061,0.81,1.02),Vector4(101,460,102,123),0.35,1.0],
+	"tabard":[Vector4(-0.425,0.0,0.343,0.57),Vector4(302,792,164,231),0.49,0.41]
+}
 static var cache := {}
 var verts := PackedVector3Array()
 var colors := PackedColorArray()
@@ -31,6 +44,11 @@ static func part(parent: Node3D, kind: String, tint := Color.WHITE, side := 1) -
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("dye",tint)
+	mat.set_shader_parameter("painting",preload("res://art/company/traveler.png"))
+	if PAINT.has(kind):
+		var source: Array = PAINT[kind]
+		for i in 4: mat.set_shader_parameter(["window","region","strength","film"][i],source[i])
+		if side==1 and kind in ["sleeve","bracer","trouser","tabard"]: mat.set_shader_parameter("mirror",-1.0)
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
@@ -95,6 +113,22 @@ func bead(p: Vector3, radius: Vector3, color: Color, count := 8) -> void:
 		ring(p+Vector3.UP*radius.y*sin(angle),Vector3.RIGHT*radius.x*r,Vector3.BACK*radius.z*r,color,count,i==0,Vector3.UP*clampf(tan(angle),-12,12))
 
 func armor(_side: int) -> void:
+	# Gold stitching, fastenings and the diagonal baldric from the painted pilot.
+	for side in [-1,1]:
+		for level in 3:
+			var h := -0.089+0.064*level
+			var depth := 0.143+0.016*level
+			stem(Vector3(0,h,depth),Vector3(0.157*side,h+0.058,depth-0.06),0.01,0.006,GOLD)
+			bead(Vector3(0.112*side,h+0.043,depth-0.023),Vector3.ONE*0.009,TRIM)
+		# Two brass-capped vials attached to the side belt.
+		var x: float = (0.148+0.024*side)*-1.0
+		stem(Vector3(x,-0.196,0.119),Vector3(x,-0.32,0.15),0.021,0.019,TEAL)
+		for h in [-0.208,-0.306]:
+			bead(Vector3(x,h,0.122+absf(h+0.205)*0.24),Vector3(0.022,0.015,0.023),GOLD)
+	stem(Vector3(-0.206,0.159,0.084),Vector3(-0.125,-0.105,0.11),0.034,0.03,BOOT)
+	stem(Vector3(0.163,-0.142,0.106),Vector3(-0.086,-0.254,0.153),0.024,0.021,LEATHER)
+	for i in 6:
+		bead(Vector3(0.155-i*0.04,-0.149-i*0.018,0.129+i*0.008),Vector3.ONE*0.009,TRIM)
 	profile([[-0.31,0.21,0.138],[-0.21,0.188,0.118],[-0.11,0.143,0.105],[0.06,0.186,0.137],[0.185,0.225,0.12],[0.225,0.1,0.075]],LINING)
 	profile([[-0.128,0.162,0.115],[-0.025,0.176,0.146],[0.085,0.23,0.167],[0.15,0.246,0.145],[0.209,0.147,0.109]],FABRIC)
 	for y in [-0.12,-0.065,-0.01]:
@@ -126,14 +160,8 @@ func face(_side: int) -> void:
 	for s in [-1,1]:
 		bead(Vector3(0.147*s,-0.034,0.004),Vector3(0.031,0.05,0.025),SKIN)
 		bead(Vector3(0.163*s,-0.081,0.01),Vector3(0.01,0.02,0.012),GOLD)
-		var eye := Vector3(s*0.066,-0.036,0.143)
-		bead(eye,Vector3(0.04,0.024,0.012),IVORY)
-		bead(eye+Vector3.BACK*0.008,Vector3(0.02,0.025,0.011),TEAL)
-		bead(eye+Vector3.BACK*0.013,Vector3(0.012,0.019,0.009),BLACK)
-		bead(eye+Vector3(0.006,0.01,0.022),Vector3.ONE*0.005,IVORY)
-		stem(Vector3(s*0.025,-0.023,0.162),Vector3(s*0.111,-0.008,0.127),0.005,0.008,BLACK)
-		stem(Vector3(s*0.025,-0.001,0.162),Vector3(s*0.102,0.017,0.131),0.009,0.005,HAIR)
-	bead(Vector3(0,-0.069,0.155),Vector3(0.013,0.019,0.015),SKIN)
+	stem(Vector3(0,-0.011,0.152),Vector3(0,-0.078,0.175),0.011,0.016,SKIN)
+	bead(Vector3(0,-0.079,0.156),Vector3(0.014,0.011,0.011),SKIN)
 	stem(Vector3(-0.031,-0.114,0.14),Vector3(0.031,-0.114,0.14),0.004,0.003,BOOT)
 
 func hair(_side: int) -> void:
@@ -148,13 +176,25 @@ func hair(_side: int) -> void:
 		var base := Vector3(0,0.135,-0.01)+radial*0.089
 		var mid := radial*(0.152+0.016*cos(2.4*i))+Vector3.UP*(0.062+0.028*sin(4.0*i))
 		var end := radial*(0.211+0.034*sin(2.1*i)-0.05*front)+sweep*0.076
-		end.y = -0.107+0.133*front+0.042*sin(i*2.7)
-		stem(base,mid,0.076,0.056,strand_colors[i%4])
-		stem(mid,end,0.056,0.001,strand_colors[i%4])
+		end.y = -0.107+0.18*front+0.028*sin(i*2.7)
+		# Tapered curls instead of straight spikes.
+		var curl := mid.lerp(end,0.72)+sweep*0.018
+		var tip := end+radial*(0.035+0.012*sin(3.1*i))+Vector3.UP*0.024
+		stem(base,mid,0.064,0.055,strand_colors[i%4])
+		stem(mid,curl,0.055,0.023,strand_colors[i%4])
+		stem(curl,tip,0.023,0.0001,strand_colors[i%4])
 	for i in range(11):
 		var base := Vector3(0.06*cos(i*1.93),0.173,0.062*sin(i*2.3))
-		var end := base+Vector3(-0.152+0.041*sin(i*3.7),0.058+0.043*cos(i*4.2),-0.074+0.064*sin(i*2.4))
-		stem(base,end,0.074,0.001,strand_colors[i%4])
+		var end := base+Vector3(-0.152+0.041*sin(i*3.7),0.034+0.034*cos(i*4.2),-0.074+0.064*sin(i*2.4))
+		var mid := base.lerp(end,0.65)+Vector3(0,0.035,0.026*sin(i))
+		stem(base,mid,0.059,0.032,strand_colors[i%4])
+		stem(mid,end,0.032,0.001,strand_colors[i%4])
+	for i in range(6):
+		var p := Vector3(0.106-i*0.026,0.14,0.109)
+		var q := p+Vector3(-0.077,-0.094,0.056)
+		var r := q+Vector3(-0.065,-0.043+0.047*sin(i*1.19),-0.012)
+		stem(p,q,0.044,0.025,strand_colors[i%4])
+		stem(q,r,0.026,0.001,strand_colors[i%4])
 
 func sleeve(side: int) -> void:
 	profile([[-0.33,0.07,0.07],[-0.19,0.083,0.084],[0.012,0.095,0.11]],LINING)
@@ -171,7 +211,11 @@ func bracer(side: int) -> void:
 	profile([[-0.23,0.066,0.066],[-0.202,0.071,0.07]],GOLD)
 	profile([[-0.083,0.09,0.096],[-0.048,0.094,0.1]],GOLD)
 	stem(Vector3(0.084*side,-0.047,0),Vector3(0.066*side,-0.221,0),0.031,0.018,IVORY)
-	bead(Vector3(0,-0.282,0.01),Vector3(0.067,0.092,0.071),BOOT)
+	bead(Vector3(0,-0.282,0.01),Vector3(0.067,0.079,0.066),BLACK)
+	for i in 4:
+		var tip := Vector3(side*0.044,-0.285-0.017*i,0.036-i*0.021)
+		stem(tip,tip+Vector3(-side*0.028,-0.054,0.011),0.021,0.016,BOOT)
+		bead(tip,Vector3(0.019,0.014,0.016),GOLD)
 	bead(Vector3(-side*0.047,-0.267,0.055),Vector3(0.029,0.041,0.036),LEATHER)
 
 func trouser(side: int) -> void:
@@ -185,13 +229,19 @@ func shin(_side: int) -> void:
 	profile([[-0.39,0.065,0.068],[-0.285,0.078,0.075],[-0.16,0.098,0.105,-0.016],[-0.034,0.091,0.085],[0.02,0.08,0.079]],FABRIC)
 	profile([[-0.131,0.103,0.104,-0.011],[-0.09,0.105,0.108,-0.006]],BOOT)
 	profile([[-0.105,0.106,0.111,-0.01],[-0.09,0.108,0.111,-0.006]],GOLD)
-	stem(Vector3(0,-0.1,0.104),Vector3(0,-0.31,0.079),0.021,0.013,TRIM)
+	profile([[-0.345,0.069,0.083,0.012],[-0.313,0.081,0.089,0.013],[-0.16,0.088,0.098,0.012],[-0.122,0.101,0.104]],IVORY,9)
+	for side in [-1,1]:
+		stem(Vector3(0,-0.242,0.106),Vector3(side*0.09,-0.14,0.057),0.007,0.013,GOLD)
+		stem(Vector3(0,-0.32,0.102),Vector3(side*0.066,-0.262,0.069),0.008,0.014,BRONZE)
+	stem(Vector3(0,-0.115,0.109),Vector3(0,-0.31,0.104),0.016,0.008,GOLD)
 
 func shoe(_side: int) -> void:
 	profile([[-0.12,0.001,0.001],[-0.12,0.099,0.171,0.047],[-0.089,0.10,0.175,0.05]],BLACK)
 	profile([[-0.089,0.10,0.175,0.05],[-0.047,0.098,0.171,0.05],[0.029,0.075,0.091], [0.063,0.08,0.081]],FABRIC)
 	profile([[0.033,0.083,0.095],[0.064,0.083,0.095]],GOLD)
-	bead(Vector3(0,-0.057,0.157),Vector3(0.086,0.043,0.079),BRONZE)
+	bead(Vector3(0,-0.057,0.157),Vector3(0.086,0.043,0.079),IVORY)
+	for s in [-1,1]:
+		stem(Vector3(0,-0.008,0.151),Vector3(s*0.085,-0.058,0.152),0.011,0.016,GOLD)
 
 func sword(_side: int) -> void:
 	stem(Vector3(0,-0.15,0),Vector3(0,0.14,0),0.029,0.029,BOOT)
@@ -203,28 +253,84 @@ func sword(_side: int) -> void:
 	bead(Vector3(0,0.147,0.037),Vector3(0.034,0.055,0.019),GEM,4)
 
 func mantle(_side: int) -> void:
-	# Triangulated cloth panels hang from a common spring pivot.
-	var width := 11
-	for j in range(10):
-		var t := j/9.0
-		for i in range(width):
-			var u := i/5.0-1.0
-			var p := Vector3(u*(0.191+0.157*t),-t*(0.96-0.14*absf(u)), -0.05-0.23*t-0.07*t*t)
-			p.z += 0.09*u*u+0.026*t*cos(u*4.0*PI)
+	# Three independent folded streamers tied into the Traveler's scarf.
+	for tail in range(3):
+		var length: float = [0.99,0.78,0.49][tail]
+		var width: float = [0.125,0.081,0.086][tail]
+		var drift: float = [-0.19,0.23,-0.43][tail]
+		for row in 22:
+			var t := row/21.0
+			var fold := sin(6.6*t+tail)
+			var x := drift*t+0.066*t*fold
+			var y := -length*(pow(t,1.51)*0.78+0.11*t)
+			var z := -0.024-(0.5+0.055*tail)*t-0.11*sin(3.32*t)
+			for i in 9:
+				var u := 0.25*i-1.0
+				var p := Vector3(x+u*width*(1.0-0.32*t),y+u*t*0.075,z)
+				p.z += 0.018*cos(u*4.0+5.0*t)+u*0.066*fold
+				if t>0.81: p.y -= 0.052*(1.0-absf(u))*smoothstep(0.81,1.0,t)
+				var edge := i in [0,8] or row in [19,21]
+				var emblem := absi(i-4)==absi(row-14) and row in range(11,18) or i==4 and row in range(12,17)
+				verts.append(p)
+				normals.append(Vector3(0.42*sin(4*u+t*5),-0.54+0.62*t,-1).normalized())
+				colors.append(TRIM if emblem or edge else (LINING if i in [1,7] or row==20 else FABRIC))
+				if i>0 and row>0:
+					var k := verts.size()-1
+					triangles.append_array(PackedInt32Array([k-10,k-9,k,k,k-1,k-10]))
+	bead(Vector3(0,0,-0.04),Vector3(0.182,0.057,0.058),FABRIC)
+
+func tabard(side: int) -> void:
+	# Split coat, open at the front for the leading thigh.
+	for row in 15:
+		var t := row/14.0
+		for i in 10:
+			var u := i/9.0
+			var angle := 0.48+u*2.41
+			var radius := 0.18+0.123*t+0.035*t*t
+			var wave := sin(u*10.0+3.4*t)
+			var p := Vector3(side*(sin(angle)*radius+0.024*t*wave),-t*(0.48+0.08*cos(u*9.0)),cos(angle)*radius-0.124*t)
+			p.x += side*(0.037+0.064*t)
 			verts.append(p)
-			normals.append(Vector3(0.32*sin(u*PI*4.0),0.2,-1).normalized())
-			colors.append(TRIM if (i==0 or i==10 or j==9) else FABRIC)
-			if i>0 and j>0:
+			normals.append(Vector3(side*sin(angle),0.25+0.17*wave,cos(angle)).normalized())
+			colors.append(GOLD if i in [0,3,9] or row==14 else (IVORY if i<=2 else FABRIC))
+			if i>0 and row>0:
 				var k := verts.size()-1
-				triangles.append_array(PackedInt32Array([k-width-1,k-width,k,k,k-1,k-width-1]))
+				triangles.append_array(PackedInt32Array([k-11,k-10,k,k,k-1,k-11]))
+
+func shield(_side: int) -> void:
+	for tier in 3:
+		var w := 0.247-tier*0.021
+		var z := 0.025*tier
+		profile([[-1.52*w,0.005,0.012,z],[-0.7*w,w*0.81,0.028,z],[w*0.78,w,0.048,z],[w*1.15,w*0.56,0.022,z],[w*1.35,0.0,0.002,z]],[GOLD,TEAL,FABRIC][tier],8)
+	for side in [-1,1]:
+		stem(Vector3(0,-0.21,0.09),Vector3(side*0.16,0.155,0.085),0.01,0.015,TRIM)
+	bead(Vector3(0,0.035,0.09),Vector3(0.078,0.132,0.041),GOLD,4)
+	bead(Vector3(0,0.035,0.118),Vector3(0.05,0.098,0.027),GEM,4)
+
+func tome(_side: int) -> void:
+	profile([[-0.16,0.17,0.067],[-0.157,0.173,0.07],[0.157,0.173,0.07],[0.16,0.17,0.067]],FABRIC,4)
 	for s in [-1,1]:
-		stem(Vector3(0,-0.15,-0.13),Vector3(s*0.12,-0.32,-0.205),0.008,0.008,BRONZE)
-		stem(Vector3(s*0.12,-0.32,-0.205),Vector3(0,-0.53,-0.26),0.008,0.008,BRONZE)
-		stem(Vector3(0,-0.53,-0.26),Vector3(s*0.25,-0.78,-0.29),0.01,0.006,BRONZE)
-	stem(Vector3(0,-0.14,-0.133),Vector3(0,-0.56,-0.261),0.011,0.001,TRIM)
-	for s in [-1,1]:
-		stem(Vector3(0,-0.317,-0.212),Vector3(s*0.133,-0.32,-0.209),0.02,0.001,TRIM)
-	bead(Vector3(0,-0.317,-0.206),Vector3(0.046,0.107,0.028),TEAL,4)
+		stem(Vector3(0.127*s,-0.135,0.028),Vector3(0.127*s,0.135,0.028),0.018,0.018,GOLD)
+		stem(Vector3(-0.129,0.135*s,0.034),Vector3(0.129,0.135*s,0.034),0.018,0.018,GOLD)
+	bead(Vector3(0,0,0.052),Vector3(0.066,0.093,0.033),TRIM,4)
+
+func orb(_side: int) -> void:
+	bead(Vector3(0,0.1,0),Vector3.ONE*0.111,FABRIC,16)
+	for i in 16:
+		var a := TAU*i/16
+		var b := TAU*(i+1)/16
+		stem(Vector3(0.127*cos(a),0.1+0.127*sin(a),0.0),Vector3(0.127*cos(b),0.1+0.127*sin(b),0),0.012,0.012,GOLD)
+	bead(Vector3(0,0.11,0.102),Vector3.ONE*0.028,GEM)
+
+func quiver(_side: int) -> void:
+	profile([[-0.22,0.061,0.057],[0.23,0.083,0.076]],BOOT)
+	profile([[0.178,0.085,0.079],[0.202,0.085,0.08]],FABRIC)
+	profile([[0.217,0.085,0.079],[0.234,0.085,0.08]],TRIM)
+	for i in 5:
+		var start := Vector3((i-2)*0.017,0.179,0.038*(1-i%3))
+		var end := Vector3((i-2)*0.042,0.42+0.035*(i%3),0.051*(1-i%3))
+		stem(start,end,0.009,0.009,GOLD)
+		bead(end,Vector3(0.017,0.051,0.011),FABRIC,4)
 
 func dagger(_side: int) -> void:
 	stem(Vector3(0,-0.12,0),Vector3(0,0.14,0),0.026,0.026,LEATHER)

@@ -5,6 +5,7 @@ const Astral = preload("res://scripts/astral_ui.gd")
 const Art = preload("res://scripts/relic_art.gd")
 const Gear = preload("res://scripts/armory.gd")
 const Company = preload("res://scripts/company.gd")
+const Motion = preload("res://scripts/combat_motion.gd")
 const Stance = preload("res://scripts/stance.gd")
 const ORIGINAL := {
 	"traveler":preload("res://art/company/traveler_plain.png"),
@@ -52,10 +53,8 @@ const GUTTERS := {
 }
 const ANCHORS := [Vector2(235,985),Vector2(760,985),Vector2(1285,985)]
 const DRESSED := [Vector2(155,493),Vector2(506,493),Vector2(862,493)]
-const HEIGHTS := {"traveler":291.0,"nysera":278.0,"kaia":293.0,"selene":282.0,"liora":273.0}
 const LENGTH := {"bow":178.0,"staff":199.0,"spear":232.0,"axe":136.0,"dagger":73.0,"sword":139.0,"greatsword":168.0,"fists":38.0}
 const POISE := {"bow":0.07,"staff":0.05,"spear":0.41,"axe":0.43,"dagger":0.69,"sword":0.38,"greatsword":0.32,"fists":0.72}
-const IMPACT := {"bow":0.03,"staff":0.63,"spear":1.51,"axe":2.12,"dagger":1.54,"sword":1.93,"greatsword":2.05,"fists":1.58}
 var id := ""
 var weapon := ""
 var worn := {}
@@ -71,6 +70,9 @@ var grip := Sprite2D.new()
 var side := Sprite2D.new()
 var glove := Sprite2D.new()
 var sequence: Tween
+var form := ""
+var nock := 0.0
+var string := Node2D.new()
 var motion := Vector3.ONE
 
 static func needed(unit: Dictionary) -> bool:
@@ -89,6 +91,8 @@ func setup(member: Dictionary) -> void:
 	add_child(side)
 	add_child(glove)
 	add_child(grip)
+	add_child(string)
+	string.draw.connect(draw_bowstring)
 	art.texture = ORIGINAL[id] if look<0 else ATLAS[id]
 	art.material = ShaderMaterial.new()
 	art.material.shader = preload("res://art/company/breath.gdshader")
@@ -120,7 +124,7 @@ func setup(member: Dictionary) -> void:
 		side.texture = Art.glyph("off_hand",worn.off_hand)
 		side.scale = Vector2.ONE*(77.0 if Gear.library()[worn.off_hand].type=="shield" else 46.0)/side.texture.get_height()
 		side.modulate = Color.WHITE.lerp(Art.shade(worn.off_hand),0.26)
-	set_pose(0)
+	rest()
 
 func set_pose(next: int, impulse := 0.0) -> void:
 	pose = next
@@ -130,7 +134,7 @@ func set_pose(next: int, impulse := 0.0) -> void:
 	var palm: Vector2
 	var other: Vector2
 	var span: Rect2
-	var height: float = HEIGHTS[id]
+	var height: float = 294.0*Company.STATURE[id]
 	if look < 0:
 		var left: Array = [0,0,0,1024] if next==0 else GUTTERS[id][next-1]
 		var right: Array = [1536,0,1536,1024] if next==2 else GUTTERS[id][next]
@@ -178,11 +182,39 @@ func guard(value: bool) -> void:
 	elif not Astral.reduced_motion: set_pose(2,-0.14)
 
 func rest() -> void:
-	set_pose(2 if guarded else 0,0.23)
+	nock = 0
+	string.hide()
+	form = ""
+	var stance := 2 if (guarded or weapon in ["dagger","greatsword"]) else 0
+	set_pose(stance,0.23)
 	grip.rotation = POISE[weapon]
 	airborne = 0.0
 
-func act(action: String) -> void:
+func edge_length() -> float:
+	var fraction := 0.70
+	if weapon=="spear": fraction = 0.45
+	if weapon=="fists": fraction = 0.26
+	return float(LENGTH[weapon])*fraction
+
+func reach() -> float:
+	var strike_x: float = (GRIPS[id][1].x-ANCHORS[1].x) if look<0 else 655-DRESSED[1].x
+	var angle: float = Motion.FORMS.get(form,Motion.FORMS[weapon])[4]
+	return 12.0+strike_x*art.scale.x+edge_length()*sin(angle)
+
+func contact_tip() -> Vector2:
+	return grip.position+Vector2.UP.rotated(grip.rotation)*edge_length()
+
+func draw_bowstring() -> void:
+	if nock<=0: return
+	var start := grip.position+Vector2(-18-55*nock,0)
+	for s in [-1,1]:
+		var end := grip.position+Vector2(-12,s*77).rotated(grip.rotation)
+		string.draw_line(start,end,Color("#ffe3bb"),1.5,true)
+	var head := start+Vector2(121,0)
+	string.draw_line(start,head,Color("#fff0bc"),2.5,true)
+	string.draw_colored_polygon(PackedVector2Array([head,head-Vector2(15,5),head-Vector2(15,-5)]),Color("#9effd6"))
+
+func act(action: String, kind := "") -> void:
 	if sequence: sequence.kill()
 	rest()
 	if Astral.reduced_motion: return
@@ -190,8 +222,9 @@ func act(action: String) -> void:
 		set_pose(2,0.33)
 		grip.rotation = -0.25
 		return
+	form = Motion.form(weapon,kind)
 	sequence = create_tween()
-	set_pose(2,-0.24)
+	set_pose(0 if form in ["staff","ritual","meteor","greatsword","dagger"] else 2,-0.24)
 	if id=="nysera" and action=="Attack" and weapon=="fists":
 		sequence.tween_interval(0.16)
 		sequence.tween_method(func(t: float): airborne = sin(PI*t)*44.0,0.0,1.0,0.278)
@@ -204,13 +237,28 @@ func act(action: String) -> void:
 		sequence.tween_interval(0.175)
 		sequence.tween_callback(rest)
 		return
-	var high := weapon in ["staff","bow"]
-	var prep := -0.12 if high else -0.53
-	sequence.tween_property(grip,"rotation",prep,0.10)
-	sequence.tween_callback(set_pose.bind(1,-0.29))
-	sequence.tween_property(grip,"rotation",float(IMPACT[weapon]),0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	sequence.tween_interval(0.069)
-	sequence.tween_property(grip,"rotation",POISE[weapon],0.131).set_trans(Tween.TRANS_SINE)
+	var spec: Array = Motion.FORMS[form]
+	var anticipation: float = spec[0]
+	var hold: float = spec[5]
+	var hit: float = spec[4]
+	sequence.tween_property(grip,"rotation",spec[3],anticipation).set_trans(Tween.TRANS_SINE)
+	if form=="bow":
+		string.show()
+		sequence.parallel().tween_property(self,"nock",1.0,anticipation)
+		sequence.tween_callback(string.hide)
+	sequence.tween_callback(set_pose.bind(2 if form=="ritual" else 1,-0.29))
+	if form=="spear" or form=="dagger":
+		sequence.tween_property(grip,"rotation",hit,Motion.CONTACT-anticipation).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_IN)
+	else:
+		sequence.tween_property(grip,"rotation",hit,Motion.CONTACT-anticipation).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if form=="rush":
+		for i in 2:
+			sequence.tween_interval(0.054)
+			sequence.tween_callback(set_pose.bind(2,0.21))
+			sequence.tween_interval(0.061)
+			sequence.tween_callback(set_pose.bind(1,-0.26))
+	sequence.tween_interval(hold)
+	sequence.tween_property(grip,"rotation",POISE[weapon],Motion.RECOVER-hold-0.012).set_trans(Tween.TRANS_SINE)
 	sequence.tween_callback(rest)
 
 func _process(delta: float) -> void:
@@ -220,7 +268,7 @@ func _process(delta: float) -> void:
 		speed = 0.0
 		offset_y = 0.0
 	else:
-		time += delta*[1.07,1.0,1.15,0.78,1.04][Company.ORDER.find(id)]
+		time += delta*Company.TEMPO[id]
 		var remain := minf(delta,0.1)
 		while remain > 0.000001:
 			var step := minf(1.0/120.0,remain)
@@ -228,6 +276,9 @@ func _process(delta: float) -> void:
 			offset_y = clampf(offset_y+speed*step,-0.018,0.018)
 			remain -= step
 	var lift := 0.004*sin(time*2.53)
+	if string.visible: string.queue_redraw()
+	if form=="" and not guarded:
+		grip.rotation = POISE[weapon]+sin(time*2.53)*0.041
 	grip.offset.x = lift*grip.texture.get_width()*0.55
 	art.material.set_shader_parameter("lift",lift)
 	art.material.set_shader_parameter("bounce",0.0 if id=="traveler" else (offset_y+0.003*sin(time*3.9))*motion.y)

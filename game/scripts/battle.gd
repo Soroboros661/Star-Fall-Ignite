@@ -1,4 +1,5 @@
 extends Control
+const Motion = preload("res://scripts/combat_motion.gd")
 const Tactics = preload("res://scripts/tactics.gd")
 var auto := false
 var auto_button: Button
@@ -303,7 +304,7 @@ func take_turn(action: String, index := 0) -> void:
 			if not Astral.reduced_motion: await beat(Combo.DURATION-Combo.LEFT_HIT)
 			combo_busy = false
 		else:
-			if timed: await beat(0.23)
+			if timed: await beat(Motion.CONTACT)
 			if kind == "flurry":
 				for i in 3:
 					target = live_target()
@@ -316,7 +317,7 @@ func take_turn(action: String, index := 0) -> void:
 				apply_jab(actor,target,action,damage)
 		if kind not in Techniques.SUPPORT: Techniques.heal(self,actor,Techniques.stat(actor,"leech"))
 	if timed:
-		await beat(0.24)
+		await beat(Motion.RECOVER)
 		combo_busy = false
 	if living(enemies) < 0:
 		end_battle(true)
@@ -350,13 +351,13 @@ func take_turn(action: String, index := 0) -> void:
 				for i in party.size():
 					if party[i].hp > 0 and party[i].hp < party[victim].hp: victim = i
 			arena.strike(enemy.name,"Attack",party[victim].name)
-			if not Astral.reduced_motion: await beat(0.23)
+			if not Astral.reduced_motion: await beat(Motion.CONTACT)
 			var damage := maxi(1,int(enemy["attack"])-weakness)
 			if party[victim].get("guard",false): damage = maxi(1,damage/2)
 			var actual_damage := Techniques.incoming(party[victim],damage)
 			combat_event.emit(str(enemy["name"]),"Attack",str(party[victim]["name"]),actual_damage)
 			reflect(enemy,party[victim],actual_damage)
-			if not Astral.reduced_motion: await beat(0.24)
+			if not Astral.reduced_motion: await beat(Motion.RECOVER)
 		combo_busy = false
 		if living(enemies) < 0:
 			end_battle(true)

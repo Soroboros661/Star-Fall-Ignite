@@ -2,7 +2,8 @@ extends PanelContainer
 signal patrol_requested
 const Astral = preload("res://scripts/astral_ui.gd")
 const Progress = preload("res://scripts/progress.gd")
-const RESIDENTS = preload("res://art/fields/residents.png")
+const HeroView = preload("res://scripts/hero_view.gd")
+var speaker := HeroView.new()
 const TITLES := ["Garden","Market","Nysera"]
 enum Page { GARDEN, MARKET, COMPANION }
 var progress: Progress
@@ -41,6 +42,9 @@ func begin(data: Progress, initial := Page.GARDEN) -> void:
 	columns.add_theme_constant_override("separation",28)
 	layout.add_child(columns)
 	picture = Astral.image_panel(columns,Vector2(298,408))
+	picture.add_child(speaker)
+	speaker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	picture.clip_contents = true
 	var controls := VBoxContainer.new()
 	columns.add_child(controls)
 	controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -121,10 +125,13 @@ func refresh(message: String) -> void:
 	status.text = "%s     •     %d seeds     /     %d harvested" % [item_name,s.inventory.get(spec.seed,0),stock]
 	for i in range(2):
 		Astral.accent(crop_choices[i],Astral.GOLD if selected_crop == ["sungrain","moonroot"][i] else Color("#abc0d6"))
-	match page:
-		Page.MARKET: picture.texture = Astral.region(RESIDENTS,Rect2(737,0,517,1254))
-		Page.COMPANION: picture.texture = preload("res://art/nysera/0_neutral_full.png")
-		Page.GARDEN: picture.texture = Astral.supply(selected_crop)
+	speaker.visible = page!=Page.GARDEN
+	picture.texture = null if speaker.visible else Astral.supply(selected_crop)
+	if speaker.visible:
+		var who := "nysera" if page==Page.COMPANION else "mira"
+		var worn := Progress.Armory.loadout(s,who) if who=="nysera" else {}
+		if who!=speaker.id or worn!=speaker.gear: speaker.show_hero(who,worn)
+		speaker.speak()
 	buy.text = "Buy one seed     •     %d credits" % spec.buy
 	buy.disabled = s.credits < spec.buy
 	sale.text = "Sell one %s     •     +%d credits" % [item_name,spec.sell]
@@ -166,7 +173,8 @@ func rest_day() -> void:
 	refresh("A new day begins. Watered crops have grown.")
 
 func trade(purchasing: bool) -> void:
-	refresh("Transaction complete." if progress.trade(purchasing,selected_crop) else "Insufficient credits or stock.")
+	var line := "Mira   “Plant it before the crows start charging rent.”" if purchasing else "Mira   “Beautiful. I’ll tell the palace it’s imported and triple the price.”"
+	refresh(line if progress.trade(purchasing,selected_crop) else "Mira   “Credit? Love, the last one who asked still owes me a funeral.”")
 	if sale.disabled and not purchasing: tabs[page].grab_focus()
 	if buy.disabled and purchasing: tabs[page].grab_focus()
 

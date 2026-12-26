@@ -2,7 +2,7 @@ extends RefCounted
 ## Shared resolution for class techniques and equipment. A hit always reports the
 ## HP actually removed, including lethal hits, so visuals and healing agree.
 const Company = preload("res://scripts/company.gd")
-const SUPPORT := ["aegis","charge","fortify","mend","spring"]
+const SUPPORT = preload("res://scripts/combat_motion.gd").SUPPORT
 const AREA := ["sweep","chain","firestorm","rain","void","leaves"]
 
 static func stat(unit: Dictionary, key: String) -> int:

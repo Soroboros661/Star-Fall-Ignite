@@ -30,6 +30,7 @@ var hero := CharacterBody3D.new()
 var visual := Visual.new()
 var progress := Progress.new()
 var portrait := NyseraPortrait.new()
+var courier := preload("res://scripts/hero_view.gd").new()
 var status: Label
 var ui_root := Control.new()
 const Pack = preload("res://scripts/pack.gd")
@@ -88,6 +89,10 @@ func _ready() -> void:
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(portrait)
 	portrait.hide()
+	ui_root.add_child(courier)
+	courier.position = Vector2(903,101)
+	courier.size = Vector2(365,467)
+	courier.hide()
 	apply_motion_settings()
 	shade.color = Color("#040b1aab")
 	ui_root.add_child(shade)
@@ -118,6 +123,7 @@ func place(at: Vector2) -> void:
 	field.follow(hero.position)
 	previous_motion_speed = 0.0
 	portrait.hide()
+	courier.hide()
 	update_objective()
 
 func update_objective() -> void:
@@ -234,6 +240,9 @@ func use_point(id: String) -> void:
 			place(Map.POINTS.cottage+Vector2(0,64))
 			status.text = "Back in Emberfall. Tap the top left panel to find your next objective."
 		"courier":
+			courier.show()
+			if courier.id=="": courier.show_hero("courier")
+			courier.speak()
 			if Chapter.report(progress):
 				Score.fx("award")
 				status.text = "Chapter I complete. The missing villagers boarded your ship before launch. +50 XP, +30 credits, Royal Starblade."
@@ -652,7 +661,7 @@ func start_encounter(patrol: bool, boss := false) -> void:
 	if boss:
 		var health := 124
 		# An additional combatant adds one more spell per round.
-		if members.size()==3: health += 76
+		health += maxi(0,members.size()-2)*76
 		opponents = [{"name":"Relay Guardian","hp":health,"max_hp":health,"attack":9,"guardian":true}]
 	battle.finished.connect(encounter_result.bind(patrol,boss))
 	battle.combat_event.connect(_on_combat_event)
@@ -720,6 +729,7 @@ func _physics_process(delta: float) -> void:
 	visual.animate_motion(hero.velocity,delta)
 	field.follow(hero.position)
 	if portrait.visible and closest() != "stranger": portrait.hide()
+	if courier.visible and closest() != "courier": courier.hide()
 	update_portrait_motion(delta)
 	if finish_id != "": use_point(finish_id)
 	update_objective()

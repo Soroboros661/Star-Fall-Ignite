@@ -67,7 +67,7 @@ func finish() -> void:
 	airborne = 0.0
 	if not guarding: set_pose(Pose.READY,570.0)
 
-func act(action: String) -> void:
+func act(action: String, kind := "") -> void:
 	if sequence: sequence.kill()
 	airborne = 0.0
 	set_pose(Pose.READY)
@@ -76,6 +76,15 @@ func act(action: String) -> void:
 	if action == "Guard":
 		set_pose(Pose.GUARD,610.0)
 		sequence.tween_interval(0.82)
+	elif kind in ["charge","chain"]:
+		set_pose(Pose.GUARD,430.0)
+		sequence.tween_interval(0.12)
+		sequence.tween_callback(set_pose.bind(Pose.PUNCH if kind=="chain" else Pose.READY,-360.0))
+		sequence.tween_interval(0.30)
+	elif kind=="flurry":
+		for i in 3:
+			set_flurry_pose(sequence,0.23 if i==0 else 0.115)
+		sequence.tween_interval(0.158)
 	elif action == "Attack":
 		set_pose(Pose.GUARD,430.0)
 		sequence.tween_interval(0.06)
@@ -105,6 +114,12 @@ func act(action: String) -> void:
 		sequence.tween_callback(set_pose.bind(Pose.GUARD,600.0))
 		sequence.tween_interval(0.10)
 	sequence.tween_callback(finish)
+
+func set_flurry_pose(track: Tween, beat: float) -> void:
+	track.tween_callback(set_pose.bind(Pose.GUARD,440.0))
+	track.tween_interval(beat-0.054)
+	track.tween_callback(set_pose.bind(Pose.PUNCH,-640.0))
+	track.tween_interval(0.054)
 
 func _process(delta: float) -> void:
 	if Astral.reduced_motion:

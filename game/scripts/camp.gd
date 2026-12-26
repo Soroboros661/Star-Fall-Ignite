@@ -161,8 +161,8 @@ func update_team() -> void:
 		faces[id].get_child(1).text = tag+Company.HEROES[id].name
 		Astral.accent(faces[id],Astral.GOLD if selected == id else (Company.tint(id) if present>=0 else Color("#69758c")))
 	for id in active: names.append(Company.HEROES[id].name)
-	squad.text = ("Practice   /   " if data.temporary else "Front to back    /    ")+"   ·   ".join(names)
-	squad.add_theme_font_size_override("font_size",17 if data.temporary else 19)
+	squad.text = "%d/%d    %s" % [active.size(),Company.CAPACITY,"  ·  ".join(names)]
+	squad.add_theme_font_size_override("font_size",16 if active.size()>=4 else 18)
 	head.text = hero.name
 	var member := data.combatant(selected)
 	role.text = "%s      /      %d HP     ·     %d ATK" % [hero.job,member.max_hp,member.attack]
