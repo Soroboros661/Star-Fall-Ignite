@@ -19,6 +19,8 @@ const RESIDENTS = preload("res://art/fields/residents.png")
 const TOWNSFOLK := {"mira":Rect2(737,0,517,1254),"courier":Rect2(0,0,502,1254)}
 var shared_stage := false
 const ART := {
+	"luma":preload("res://art/company/luma.png"),
+	"kesh":preload("res://art/company/kesh.png"),
 	"branna":preload("res://art/company/branna.png"),
 	"pip":preload("res://art/company/pip.png"),
 	"rue":preload("res://art/company/rue.png"),
@@ -31,6 +33,7 @@ const ART := {
 	"selene":preload("res://art/company/selene.png")
 }
 const FACES := {
+	"luma":Rect2(366,0,331,331),"kesh":Rect2(359,2,366,366),
 	"branna":Rect2(398,2,318,318),"pip":Rect2(287,0,350,350),"rue":Rect2(373,0,302,302),
 	"veyra":Rect2(349,7,326,326),"oriel":Rect2(339,0,323,323),
 	"traveler":Rect2(375,6,293,293),"nysera":Rect2(345,16,315,315),
@@ -38,6 +41,8 @@ const FACES := {
 }
 # Two local centers per drawing. The same spring drives both.
 const CENTERS := {
+	"luma":[Vector2(0.578,0.244),Vector2(0.656,0.285),Vector2(0.627,0.285),Vector2(0.587,0.288)],
+	"kesh":[Vector2(0.580,0.266),Vector2(0.650,0.287),Vector2(0.615,0.284),Vector2(0.556,0.289)],
 	"branna":[Vector2(0.57,0.237),Vector2(0.683,0.273),Vector2(0.6,0.252),Vector2(0.562,0.279)],
 	"pip":[Vector2(0.544,0.268),Vector2(0.649,0.298),Vector2(0.599,0.292),Vector2(0.584,0.293)],
 	"rue":[Vector2(0.557,0.243),Vector2(0.566,0.27),Vector2(0.553,0.268),Vector2(0.541,0.28)],
@@ -50,6 +55,7 @@ const CENTERS := {
 }
 # Feet measured on each source image, including the transparent bottom margin.
 const SOLES := {
+	"luma":[1530,1011,1013,1011],"kesh":[1518,1003,1003,1003],
 	"branna":[1522,1010,1012,1010],"pip":[1527,1009,1010,1010],"rue":[1531,1016,1015,1012],
 	"traveler":[1512,985,984,983],"nysera":[1526,1002,1002,1000],
 	"kaia":[1525,1005,1004,1003],"liora":[1524,1003,1002,1000],
@@ -144,7 +150,7 @@ func place() -> void:
 		# costume art. Keep the tallest horns inside the dialogue viewport.
 		# Keep one height scale for every costume, regardless of atlas aspect.
 		var stage_height := minf(size.x*1.43,size.y-18.0)
-		factor = stage_height*Company.STATURE.get(id,1.0)/(1.082*sole)
+		factor = stage_height*Company.STATURE.get(id,1.0)/(Company.TALLEST*sole)
 	ground = Vector2(size.x/2.0,size.y-12.0)
 	shadow.position = ground
 	ground.y += (source.y-sole)*factor

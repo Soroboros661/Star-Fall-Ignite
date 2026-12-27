@@ -29,9 +29,13 @@ func contracts() -> void:
 	s.beacon = true
 	p.recruit_nysera()
 	s.village = true
+	check(p.enlist("kesh") and not p.enlist("luma"),"Kesh joins at the village, Luma waits for the commission")
+	s.party.erase("kesh")
 	check(not p.enlist("veyra") and not p.enlist("oriel"),"No early contracts")
 	check(p.enlist("pip") and not p.enlist("rue"),"Pip arrives with the village")
 	s.commission = true
+	check(p.enlist("luma") and not p.enlist("luma"),"Luma joins once on commission")
+	s.party.erase("luma")
 	check(p.enlist("rue") and not p.enlist("branna"),"The Choir gate holds until the Keeper falls")
 	var locked := s.duplicate(true)
 	locked.party.append("branna")
@@ -79,6 +83,7 @@ func portraits() -> void:
 			check(view.ground.y-size_.y*view.factor>=0,"Hair and crowns fit inside dialogue")
 			if costume=="": heights[id] = view.factor*sole
 			check(view.right.scale.x<view.right.scale.y and view.right.position.y<0,"Heirloom spear is proportionate and held")
+	check(heights.luma<heights.veyra*1.04 and heights.kesh>heights.oriel,"Wings and ears retain individual proportions")
 	check(heights.veyra<heights.nysera and heights.kaia>heights.nysera and heights.oriel>heights.kaia,"Relative heights survive shared staging")
 	view.free()
 	var veyra := Actor.new()

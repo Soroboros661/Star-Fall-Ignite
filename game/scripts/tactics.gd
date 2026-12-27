@@ -1,4 +1,5 @@
 extends RefCounted
+const Techniques = preload("res://scripts/techniques.gd")
 ## Auto uses the same turn rules as the command buttons. Never spends supplies.
 static func choose(fight) -> Array:
 	var actor: Dictionary = fight.party[fight.cursor]
@@ -16,6 +17,16 @@ static func choose(fight) -> Array:
 	var victim: Dictionary = fight.enemies[next]
 	if focus<1 or victim.hp<=actor.attack: return ["Attack",0]
 	match actor.get("id",""):
+		"luma":
+			if focus==2 and (victim.get("echo",0)>0 or victim.hp<=2*actor.attack): return ["Skill",3]
+			if fight.party.any(func(ally): return ally.hp>0 and ally.hp<ally.max_hp*0.4 and ally.barrier<8): return ["Skill",2]
+			if victim.get("echo",0)>0: return ["Attack",0]
+			if count>1: return ["Skill",1]
+		"kesh":
+			if focus==2 and (Techniques.marked(victim) or count==1): return ["Skill",3]
+			if fight.round_number%3==1 and fight.party.any(func(ally): return ally.hp>0 and ally.hp<ally.max_hp*0.3 and ally.barrier<6): return ["Skill",2]
+			if count>1: return ["Skill",1]
+			if Techniques.marked(victim): return ["Attack",0]
 		"pip":
 			if victim.get("charge",false): return ["Skill",3] if focus==2 else ["Attack",0]
 			if count>1: return ["Skill",1]

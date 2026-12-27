@@ -5,6 +5,8 @@ extends RefCounted
 enum { READY, STRIKE, GUARD, CRANE, OVERHEAD, SWEEP, INVOKE, DRAW, KICK, KNEEL, CAST }
 
 const TOE := {
+	"ink_luma":Vector2(755,641), "oil_luma":Vector2(760,633),
+	"ink_kesh":Vector2(761,662), "oil_kesh":Vector2(763,655),
 	"ink_rue":Vector2(761,617), "oil_rue":Vector2(795,620),
 	"ink_pip":Vector2(759,669), "oil_pip":Vector2(768,645),
 	"ink_veyra":Vector2(765,623), "oil_veyra":Vector2(775,644),
@@ -18,6 +20,18 @@ const TOE := {
 }
 
 const MARKS := {
+	"ink_luma":[
+		[182,501,282,119,143,213],[582,505,552,22,501,30],[891,499,1124,428,939,292],[1348,500,1437,26,1238,244],
+		[195,1009,328,636,119,621],[505,1013,580,614,457,665],[954,1010,1077,982,865,837],[1356,1009,1496,625,1454,607]],
+	"oil_luma":[
+		[184,505,266,98,118,256],[580,506,513,21,483,42],[936,503,1129,397,894,275],[1344,505,1436,24,1261,256],
+		[193,1012,337,646,132,629],[485,1012,559,601,460,691],[942,1008,1032,988,846,771],[1354,1012,1480,663,1486,617]],
+	"ink_kesh":[
+		[179,506,318,119,92,238],[578,507,516,20,484,31],[940,504,1124,416,913,263],[1346,507,1423,26,1252,283],
+		[193,1016,339,652,129,640],[490,1017,548,619,436,711],[956,1013,998,990,864,771],[1351,1017,1491,650,1446,641]],
+	"oil_kesh":[
+		[159,502,263,110,122,214],[575,504,534,30,493,22],[961,496,1134,460,906,274],[1351,504,1443,30,1260,267],
+		[197,1010,325,645,114,629],[499,1013,562,616,446,695],[963,1004,1081,988,891,797],[1350,1011,1497,641,1457,638]],
 	"ink_rue":[
 		[175,503,304,93,90,246],[568,498,530,24,503,22],[945,499,1109,418,866,300],[1338,501,1431,23,1266,278],
 		[194,1010,337,634,125,618],[497,1014,562,595,443,677],[962,1002,974,980,866,829],[1349,1013,1488,630,1451,617]],
@@ -83,6 +97,7 @@ const MARKS := {
 # A boot, scarf or cape sometimes crosses the nominal 384-pixel divider.
 # Follow the empty space between silhouettes. Opposite edges share one cut.
 const GUTTERS := {
+	"oil_kesh":{2:1163},
 	"oil_rue":{4:[803,512,803,694,765,858,765,1024]},
 	"ink_pip":{2:1161,5:1136},
 	"oil_pip":{4:773},
@@ -108,11 +123,10 @@ static func key(id: String, cel: bool) -> String:
 
 static func matte(atlas: String) -> float:
 	match atlas:
-		"ink_rue": return 0.42
-		"ink_veyra","oil_oriel": return 0.45
-		"oil_selene": return 0.771
-		"oil_liora": return 0.524
-	return 0.12
+		"ink_kesh": return 0.73
+		"oil_selene": return 0.91
+		"oil_liora","oil_oriel","oil_luma": return 0.58
+	return 0.48
 
 static func border(atlas: String, row: int, edge: int) -> PackedVector2Array:
 	var result := PackedVector2Array()

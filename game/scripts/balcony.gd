@@ -3,6 +3,36 @@ extends RefCounted
 ## save flag depends on a romantic choice. A blank speaker is the narrator.
 const Tales = preload("res://scripts/camp_tales.gd")
 const EVENING := {
+	"luma":[
+		["Weather at sea",[
+			["luma","I’m starting a new segment. Weather for people who can’t see the sky. You’re up."],
+			["traveler","Clear to the east. Two moons up. Some idiot’s got his kite stuck in the spire."],
+			["","The radio hisses. A dry voice says, ‘Three moons. Look behind you.’"],
+			["luma","He always does that. Say goodnight to Dad."],
+			["traveler","Goodnight, Dad."],
+			["","For the first time since the crash you fall asleep listening to people argue about the weather."]]],
+		["Off the air",[
+			["luma","I’ve pulled the plug, locked the door, taken the batteries out and put a sock over the aerial."],
+			["traveler","And the kettle?"],
+			["luma","Damn. Good catch."],
+			["","She sets the kettle in the hall. Her wings open in the lamplight, wide enough to wrap around you both."],
+			["luma","Do you want to stay?"],
+			["traveler","I’d like that very much."],
+			["","Her lips taste of honey. Much later, when you reach for the lamp, she catches your hand and leaves it on."]]]],
+	"kesh":[
+		["An honest fare",[
+			["kesh","Hold still. There. Best knot on the river. Won’t slip, won’t jam."],
+			["traveler","You’ve tied my boot to the bench."],
+			["kesh","And who taught you how to untie it?"],
+			["","It takes you six tries. On the seventh she slides a little brass pilot’s badge onto your lace."],
+			["kesh","You’re on the crew now. Pay’s shit. Company’s decent."]]],
+		["The spare blanket",[
+			["kesh","I’ve had a word with my tail. It’s agreed to stay out of this."],
+			["traveler","It’s around my waist."],
+			["kesh","Traitor. Want me to stop?"],
+			["traveler","I want you closer."],
+			["","She pulls you down by the collar. Her laugh turns into a low growl against your throat. You feel the point of one careful tooth."],
+			["","At dawn she fishes the blanket from the river with an oar. She was right about needing the spare."]]]],
 	"rue":[
 		["The B-side",[
 			["rue","Got my first bad review today. ‘A noise so hideous it could wake the dead.’"],

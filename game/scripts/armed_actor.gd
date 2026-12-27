@@ -12,6 +12,8 @@ var performance := preload("res://scripts/expression.gd").new()
 var cel := false
 const Stance = preload("res://scripts/stance.gd")
 const ORIGINAL := {
+	"luma":preload("res://art/company/luma_plain.png"),
+	"kesh":preload("res://art/company/kesh_plain.png"),
 	"branna":preload("res://art/company/branna_plain.png"),
 	"pip":preload("res://art/company/pip_plain.png"),
 	"rue":preload("res://art/company/rue_plain.png"),
@@ -24,6 +26,8 @@ const ORIGINAL := {
 	"selene":preload("res://art/company/selene_plain.png")
 }
 const ATLAS := {
+	"luma":preload("res://art/company/luma_combat.png"),
+	"kesh":preload("res://art/company/kesh_combat.png"),
 	"branna":preload("res://art/company/branna_combat.png"),
 	"pip":preload("res://art/company/pip_combat.png"),
 	"rue":preload("res://art/company/rue_combat.png"),
@@ -37,6 +41,8 @@ const ATLAS := {
 }
 # Normal and costume frames have different hand anchors and gutters.
 const GRIPS := {
+	"luma":[Vector2(355,205),Vector2(1042,199),Vector2(1398,194)],
+	"kesh":[Vector2(376,205),Vector2(1019,206),Vector2(1376,191)],
 	"branna":[Vector2(332,197),Vector2(1017,204),Vector2(1403,180)],
 	"pip":[Vector2(321,225),Vector2(1035,206),Vector2(1396,195)],
 	"rue":[Vector2(317,203),Vector2(1055,192),Vector2(1401,169)],
@@ -49,6 +55,8 @@ const GRIPS := {
 	"liora":[Vector2(345,209),Vector2(1035,201),Vector2(1385,174)]
 }
 const SUPPORT := {
+	"luma":[Vector2(191,396),Vector2(592,393),Vector2(1337,209)],
+	"kesh":[Vector2(208,413),Vector2(591,389),Vector2(1316,211)],
 	"branna":[Vector2(218,252),Vector2(662,274),Vector2(1311,211)],
 	"pip":[Vector2(205,240),Vector2(656,292),Vector2(1279,234)],
 	"rue":[Vector2(212,242),Vector2(666,280),Vector2(1306,196)],
@@ -62,6 +70,8 @@ const SUPPORT := {
 }
 # Last solid sole pixel, measured independently per pose and outfit.
 const SOLES := {
+	"luma":[995,994,993,502,502,502,997,997,998,1515,1517,1517],
+	"kesh":[1007,1008,1008,503,502,502,999,999,1001,1520,1521,1520],
 	"branna":[986,987,987,500,500,501,997,996,996,1522,1523,1522],
 	"pip":[1010,1010,1010,504,504,504,1019,1019,1019,1532,1532,1533],
 	"rue":[1006,1005,1007,504,504,504,1017,1017,1017,1530,1531,1530],
@@ -74,6 +84,8 @@ const SOLES := {
 	"liora":[990,990,990,498,499,499,991,994,995,1527,1527,1528]
 }
 const GUTTERS := {
+	"luma":[[460,0,460,1024],[1098,0,1098,303,1016,597,1016,1024]],
+	"kesh":[[459,0,459,1024],[1097,0,1097,488,1019,710,1019,1024]],
 	"branna":[[435,0,435,1024],[1055,0,1055,1024]],
 	"pip":[[443,0,443,1024],[1076,0,1076,1024]],
 	"rue":[[460,0,460,718,407,895,407,1024],[1091,0,1091,286,1032,581,1032,1024]],
@@ -87,6 +99,12 @@ const GUTTERS := {
 }
 # Costume poses have their own main and secondary grips, in atlas pixels.
 const COSTUME_HANDS := {
+	"luma":[Vector4(215,137,137,206),Vector4(657,132,435,207),Vector4(920,134,898,137),
+		Vector4(224,618,145,665),Vector4(661,618,457,676),Vector4(923,608,912,616),
+		Vector4(228,1123,153,1192),Vector4(663,1128,453,1199),Vector4(926,1124,903,1132)],
+	"kesh":[Vector4(228,149,155,190),Vector4(646,141,441,214),Vector4(915,138,894,148),
+		Vector4(234,620,168,659),Vector4(647,618,469,666),Vector4(916,606,906,614),
+		Vector4(229,1139,165,1187),Vector4(657,1138,459,1186),Vector4(920,1129,895,1144)],
 	"branna":[Vector4(230,126,155,160),Vector4(654,128,477,176),Vector4(904,116,877,124),
 		Vector4(231,609,156,646),Vector4(658,609,473,663),Vector4(923,595,907,617),
 		Vector4(229,1122,162,1153),Vector4(662,1116,460,1171),Vector4(922,1108,905,1137)],
@@ -137,7 +155,7 @@ var style: Array
 var kind := ""
 var armed_scale := 1.0
 var action_scale := 1.0
-var base_matte := 0.12
+var base_matte := 0.48
 var streak := Node2D.new()
 var sweeping := false
 var swing := 0.0
@@ -165,10 +183,10 @@ func setup(member: Dictionary) -> void:
 	action_scale = 294.*Company.STATURE[id]/470.
 	if cel:
 		base_sheet = load("res://art/cel/ink_%s_battle.png"%id)
-		if id=="nysera": base_matte = 0.925
+		if id=="nysera": base_matte = 0.938
 	else:
 		base_sheet = ORIGINAL[id] if look<0 else ATLAS[id]
-		if look>=0 and id in ["traveler","kaia"]: base_matte = 0.917
+		if look>=0 and id in ["traveler","kaia","kesh"]: base_matte = 0.942
 	# Keep the selected art loaded through the fight. Loading it on impact
 	# would interrupt the first swing on a mobile device.
 	if look<0 and not Astral.reduced_motion: action_sheet = load("res://art/cel/%s_action.png"%atlas)
@@ -276,6 +294,9 @@ func set_pose(request: int, impulse := 0.0) -> void:
 		if id=="liora": x[2] = 698
 		if id in ["pip","rue"]: y = [0,511,1023,1536]
 		if id=="branna": x[1] = 310
+		if id in ["kesh","luma"]:
+			x = [0,308,695,1024]
+			y = [0,508,1011,1536]
 		var top := Vector2(x[next],y[look])
 		var end := Vector2(x[next+1],y[look+1])
 		span = Rect2(top,end-top)
@@ -288,7 +309,7 @@ func set_pose(request: int, impulse := 0.0) -> void:
 			var pair: Vector4 = COSTUME_HANDS[id][look*3+next]
 			palm = Vector2(pair.x,pair.y)
 			other = Vector2(pair.z,pair.w)
-			if id in ["pip","rue"]: art.scale = Vector2.ONE*height/490.0
+			if id in ["pip","rue","luma","kesh"]: art.scale = Vector2.ONE*height/490.0
 	if not special: armed_scale = art.scale.x
 	if not cel and not special: anchor.y = SOLES[id][(look+1)*3+next]
 	art.uv = points
@@ -341,7 +362,7 @@ func rest() -> void:
 	airborne = 0.0
 
 func unarmed_move() -> bool:
-	return form in ["rush","uppercut","bite"] or (weapon=="bow" and form not in ["","bow"])
+	return form in ["rush","uppercut","bite","rake","pounce"] or (weapon=="bow" and form not in ["","bow"])
 
 func edge_length() -> float:
 	if unarmed_move(): return 9.0

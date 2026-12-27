@@ -5,6 +5,8 @@ extends RefCounted
 const Gear = preload("res://scripts/armory.gd")
 const Company = preload("res://scripts/company.gd")
 const FAVOR := {
+	"luma":["staff","tome","orb"],
+	"kesh":["fists","spear","dagger"],
 	"traveler":["sword","spear","shield"],
 	"nysera":["fists","dagger","orb"],
 	"kaia":["greatsword","axe","shield"],
@@ -18,6 +20,8 @@ const FAVOR := {
 }
 const BASE := {"attack":11,"hp":1,"armor":2,"spell":6,"crit":2,"mend":1,"ward":1,"leech":6,"thorns":3,"focus":28,"regen":4}
 const WEIGHTS := {
+	"luma":{"spell":10,"mend":11,"focus":47,"ward":4},
+	"kesh":{"attack":14,"crit":5,"armor":3,"leech":8},
 	"traveler":{"ward":2,"hp":2,"armor":3,"thorns":6},
 	"kaia":{"attack":12,"armor":3,"leech":8,"thorns":5},
 	"nysera":{"attack":12,"crit":4,"spell":10,"focus":40},

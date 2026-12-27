@@ -64,6 +64,7 @@ func finish_timed_tests() -> void:
 	await test_journeys()
 	await test_company()
 	await test_class_actions()
+	await preload("res://tests/signal_test.gd").new().run(self)
 	test_equipment()
 	await test_pack()
 	await test_gem_battle()
@@ -797,7 +798,7 @@ func test_company() -> void:
 	camp.faces.nysera.pressed.emit()
 	camp.lead.pressed.emit()
 	check(w.progress.team()[0].id == "nysera" and camp.portrait.figure.texture == preload("res://art/nysera/0_neutral_full.png"),"Camp preserves Nysera’s approved art")
-	check(camp.faces.rue.get_global_rect().end.y <= camp.squad.global_position.y,"All Camp portraits fit")
+	check(camp.faces[Progress.Company.ORDER.back()].get_global_rect().end.y <= camp.squad.global_position.y,"All Camp portraits fit")
 	camp.spar.emit()
 	await process_frame
 	var fight: Battle = w.battle
@@ -843,6 +844,8 @@ func test_class_actions() -> void:
 				battle.sync_health()
 			if kind in ["execute","kiln"]: foe.burn = 2
 			if kind=="scrap": foe.charge = true
+			if kind in ["broadcast","pounce","howl"]: foe.echo = 2
+			if kind in ["gale","howl"]: foe.bleed = 2
 			if kind=="jump": ally.focus = 0
 			if kind in ["flurry","orbit"]: foe.hp = 1
 			if kind=="foxfire": foe.expose = 1
@@ -852,6 +855,14 @@ func test_class_actions() -> void:
 			check(battle.cursor == 1 and actor.focus == 2-spell[1] and not is_instance_valid(battle.book),spell[0]+" spends its cost once")
 			techniques[kind] = true
 			match kind:
+				"ping": check(foe.hp==149-actor.attack and foe.echo==3 and actor.hp==actor.max_hp-10,"Call sign marks after damage")
+				"band": check(foe.echo==2 and battle.enemies[1].echo==2 and foe.hp==150-ceili(actor.attack*0.75),"Wide band reaches all enemies")
+				"tune": check(ally.hp==ally.max_hp-10 and ally.barrier==10 and actor.barrier==0,"Night shift protects the lowest health ratio")
+				"broadcast": check(not foe.has("echo") and foe.hp==138-2*actor.attack and actor.hp==actor.max_hp-10,"Dead air exchanges all echoes for damage")
+				"rake": check(foe.hp==148-actor.attack and foe.bleed==2,"Rake inflicts two bleed ticks")
+				"gale": check(foe.hp==144-actor.attack and battle.enemies[1].hp==65-actor.attack,"Sirocco bonuses are checked per target")
+				"howl": check(actor.barrier==9 and ally.barrier==9 and foe.echo==2,"Pack howl counts marked foes once")
+				"pounce": check(foe.hp==150-ceili(2.5*actor.attack) and foe.echo==1 and actor.hp==actor.max_hp-5,"Leap benefits from and spends one Echo")
 				"spark": check(foe.hp==149-actor.attack and foe.burn==2 and foe.heat==5,"Spark ignites")
 				"kiln": check(foe.hp==142-actor.attack and battle.enemies[1].hp==65-actor.attack,"Kiln deals bonus damage to burning foes")
 				"intercept": check(actor.guard and actor.intercept,"Cut in prepares a counter")
@@ -890,16 +901,16 @@ func test_class_actions() -> void:
 				"mend": check(ally.hp==ally.max_hp-2,"Mend selects most wounded")
 				"spring": check(ally.hp==16 and not battle.arena.fallen.has(ally.name) and battle.arena.fighters[ally.name].visible,"Revived actor visibly returns")
 			var hp: int = actor.hp
-			if kind in ["burn","venom"]: foe.hp = 1
+			if kind in ["burn","venom","rake"]: foe.hp = 1
 			battle.take_turn("Guard")
-			if kind in ["burn","venom"]: check(foe.hp==0 and actor.hp==hp-4,"Delayed damage prevents retaliation from a fallen enemy")
+			if kind in ["burn","venom","rake"]: check(foe.hp==0 and actor.hp==hp-4,"Delayed damage prevents retaliation from a fallen enemy")
 			if kind=="intercept": check(foe.hp==150-actor.attack and actor.hp==hp-8 and not actor.has("intercept"),"One counter per guarded round")
 			if kind=="chill": check(actor.hp==hp-10 and foe.weak==0,"Weakness expires after the reduced blow")
 			if kind=="aegis": check(actor.hp==hp-9 and actor.barrier==0,"Barrier absorbs only its capacity")
 			if kind=="fortify": check(actor.hp==hp and actor.barrier==6,"Guard reduces harm before barrier")
 			battle.queue_free()
 			await process_frame
-	check(techniques.size()==39,"40 class spells use 39 resolution patterns")
+	check(techniques.size()==company.ORDER.size()*4-1,"Only Starcut and Skybreaker share a damage pattern")
 	astral.reduced_motion = previous
 
 func test_equipment() -> void:

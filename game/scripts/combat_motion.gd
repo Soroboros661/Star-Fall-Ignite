@@ -6,10 +6,14 @@ const CONTACT := 0.23
 const FLIGHT := 0.118
 const REPEAT := 0.115
 const RECOVER := 0.24
-const RANGED := ["chain","sweep","crash","firestorm","rain","void","leaves","venom","chill","expose","coins","foxfire","orbit","nova","kiln","rivet","jam","scrap","feedback","encore"]
-const SUPPORT := ["aegis","charge","fortify","mend","spring","bluff","dome","intercept","jump","refrain"]
+const RANGED := ["chain","sweep","crash","firestorm","rain","void","leaves","venom","chill","expose","coins","foxfire","orbit","nova","kiln","rivet","jam","scrap","feedback","encore","ping","band","broadcast","gale"]
+const SUPPORT := ["aegis","charge","fortify","mend","spring","bluff","dome","intercept","jump","refrain","tune","howl"]
 # Time to draw back, retreat distance, peak lift, ready angle, contact angle, return hold.
 const FORMS := {
+	"signal":[0.092,0.,0.,1.03,-0.41,0.079],
+	"sandstorm":[0.108,0.,0.,-1.25,1.16,0.051],
+	"rake":[0.058,19.,3.,2.57,1.01,0.044],
+	"pounce":[0.100,47.,72.,-0.71,1.63,0.057],
 	"starcut":[0.081,25.,22.,-0.38,2.16,0.051],
 	"uppercut":[0.12,30.,29.,2.57,0.72,0.063],
 	"brand":[0.097,19.,0.,-0.62,2.01,0.056],
@@ -38,6 +42,8 @@ const FORMS := {
 # step and recovery. Slower wind-ups leave a shorter dash before impact.
 # [poise in radians, ready frame, acceleration, stride, lift, favoured counterstep]
 const STYLE := {
+	"luma":[0.12,Pose.READY,1.12,0.78,1.57,Pose.INVOKE],
+	"kesh":[-0.21,Pose.GUARD,0.82,1.28,1.09,Pose.SWEEP],
 	"traveler":[0.0,Pose.READY,1.0,1.0,1.0,Pose.GUARD],
 	"nysera":[0.08,Pose.GUARD,1.06,0.92,1.12,Pose.CRANE],
 	"kaia":[-0.14,Pose.GUARD,1.09,1.18,0.68,Pose.OVERHEAD],
@@ -54,6 +60,14 @@ const STYLE := {
 # resolution stay in the combat model. Several spells share a timing form
 # but use different drawings and different trajectories.
 const TECHNIQUES := {
+	"ping":[Pose.CRANE,Pose.DRAW,Pose.CAST],
+	"band":[Pose.INVOKE,Pose.CAST,Pose.CRANE],
+	"tune":[Pose.READY,Pose.INVOKE,Pose.KNEEL],
+	"broadcast":[Pose.KNEEL,Pose.OVERHEAD,Pose.CAST],
+	"rake":[Pose.SWEEP,Pose.STRIKE,Pose.DRAW],
+	"gale":[Pose.CRANE,Pose.SWEEP,Pose.INVOKE],
+	"howl":[Pose.GUARD,Pose.OVERHEAD,Pose.CRANE],
+	"pounce":[Pose.KNEEL,Pose.KICK,Pose.SWEEP],
 	"cut":[Pose.GUARD,Pose.STRIKE,Pose.SWEEP],
 	"sweep":[Pose.SWEEP,Pose.STRIKE,Pose.GUARD],
 	"aegis":[Pose.OVERHEAD,Pose.GUARD,Pose.READY],
@@ -96,6 +110,9 @@ const TECHNIQUES := {
 }
 
 static func form(weapon: String, kind: String, fighter := "") -> String:
+	if kind in ["rake","pounce"]: return kind
+	if kind in ["ping","band","broadcast"]: return "signal"
+	if kind=="gale": return "sandstorm"
 	if kind=="cut": return "uppercut" if fighter=="nysera" else "starcut"
 	if kind=="burn": return "brand"
 	if kind in SUPPORT: return "ritual"
@@ -115,7 +132,7 @@ static func form(weapon: String, kind: String, fighter := "") -> String:
 	return weapon if weapon in FORMS else "sword"
 
 static func ranged(move: String) -> bool:
-	return move in ["cast","meteor","bow","staff","ritual","amp","flick"]
+	return move in ["cast","meteor","bow","staff","ritual","amp","flick","signal","sandstorm"]
 
 static func frames(id: String, weapon: String, kind: String, alternate: bool) -> Array:
 	if kind=="cut" and id=="nysera": return [Pose.SWEEP,Pose.STRIKE,Pose.CRANE]

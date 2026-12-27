@@ -1,12 +1,19 @@
 extends RefCounted
 ## A character's class determines techniques. Equipment is independent of class.
-const ORDER := ["traveler","nysera","kaia","selene","liora","veyra","oriel","branna","pip","rue"]
+const ORDER := ["traveler","nysera","kaia","selene","liora","veyra","oriel","branna","pip","rue","luma","kesh"]
 const CAPACITY := 5
 const DEFAULT_SIZE := 3
 # Relative size when sharing the same floor. Individual armory views still fill the frame.
-const STATURE := {"traveler":0.99,"nysera":0.948,"kaia":1.036,"selene":0.983,"liora":0.91,"veyra":0.866,"oriel":1.082,"branna":0.965,"pip":0.79,"rue":1.061}
-const TEMPO := {"traveler":1.08,"nysera":1.0,"kaia":1.18,"selene":0.84,"liora":1.04,"veyra":1.23,"oriel":0.72,"branna":1.13,"pip":1.43,"rue":0.64,"mira":1.21,"courier":0.91}
+const STATURE := {"traveler":0.99,"nysera":0.948,"kaia":1.036,"selene":0.983,"liora":0.91,"veyra":0.866,"oriel":1.082,"branna":0.965,"pip":0.79,"rue":1.061,"luma":0.891,"kesh":1.113}
+const TALLEST := 1.113
+const TEMPO := {"traveler":1.08,"nysera":1.0,"kaia":1.18,"selene":0.84,"liora":1.04,"veyra":1.23,"oriel":0.72,"branna":1.13,"pip":1.43,"rue":0.64,"luma":0.939,"kesh":1.29,"mira":1.21,"courier":0.91}
 const HEROES := {
+	"luma":{"name":"Luma","job":"Signalist","hp":40,"attack":11,"color":"#74ffe1","weapon":"staff",
+		"bio":"A moth from the night side of Ione. Her midnight radio show takes requests from the dead. They all want the same bloody song.",
+		"contract":"Take the courier’s commission in Emberfall.","gate":"commission"},
+	"kesh":{"name":"Kesh","job":"Dune Runner","hp":53,"attack":13,"color":"#ffa666","weapon":"fists",
+		"bio":"A jackal who runs the night crossing. She can follow one footprint through a sandstorm. Charges double if it’s yours.",
+		"contract":"Reach Emberfall to meet the ferry pilot.","gate":"village"},
 	"traveler":{"name":"Traveler","job":"Vanguard","hp":55,"attack":6,"color":"#91e6ef","weapon":"sword",
 		"bio":"A pilot without a ship. You still know how to hold a line and exactly when to break one.",
 		"contract":"","gate":""},
@@ -39,6 +46,18 @@ const HEROES := {
 		"contract":"Take the courier’s commission in Emberfall.","gate":"commission"}
 }
 const SPELLS := {
+	"luma":[
+		["Call sign",1,"ping","ATK + 1. Next 3 hits heal the attacker for 5."],
+		["Wide band",1,"band","¾ ATK to all. Give each foe 2 healing Echoes."],
+		["Night shift",1,"tune","Weakest ally gets 14 HP and 10 barrier."],
+		["Dead air",2,"broadcast","Double ATK. Spend all Echoes for +6 each."]
+	],
+	"kesh":[
+		["Rake",1,"rake","ATK + 2. Bleed for 5 twice."],
+		["Sirocco",1,"gale","ATK to all. +6 vs Bleed or Echo."],
+		["Pack howl",1,"howl","Team barrier 6. +3 per foe with Bleed or Echo."],
+		["Death leap",2,"pounce","Double ATK. +½ ATK vs Bleed or Echo."]
+	],
 	"traveler":[
 		["Starcut",1,"cut","Strike one foe for ATK + 5."],
 		["Crosswind",1,"sweep","Slash every foe for ATK."],

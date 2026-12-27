@@ -6,6 +6,8 @@ const COUNCIL := "traveler"
 # Additional recruits must never change who attended an existing save's council.
 const WITNESSES := ["nysera","kaia","selene","liora"]
 const PERKS := {
+	"luma":["mend",5,"+5 healing"],
+	"kesh":["crit",9,"+9% critical chance"],
 	"rue":["leech",3,"+3 drain"],
 	"pip":["attack",3,"+3 attack"],
 	"branna":["thorns",4,"+4 return damage"],
@@ -17,6 +19,60 @@ const PERKS := {
 	"oriel":["ward",8,"+8 starting barrier"]
 }
 const TALES := {
+	"luma":[
+		{"title":"You’re on the air",
+		 "lines":[
+			["luma","Good evening, lonely hearts of Emberfall. Our next caller has just fallen out of the sky. How are the trousers?"],
+			["traveler","Mostly in the tree. Is this thing live?"],
+			["luma","Debatable. Half my listeners are dead. They’ve been calling for a ship’s pilot all week."],
+			["luma","They keep asking for a song called ‘Mind the Step’. Heard of it?"]],
+		 "options":["That’s our boarding chime.","Flirt   /   Will you hum it for me?"],
+		 "answers":["Shit. I’ve been taking requests from the passengers.","Only if you promise to catch me. On Ione, when a moth sings, both her feet come off the ground."]},
+		{"title":"Eleven seconds",
+		 "lines":[
+			["luma","Every night I play that tune. Every night some bastard jams the last eleven seconds."],
+			["traveler","That’s the bit where we read the names of the missing."],
+			["luma","I used to cut to a soap advert. Last night I let the silence run."],
+			["luma","You can hear someone on the other end taking a breath. Listen. That’s my dad’s wheeze."]],
+		 "echo":["I found the little speaker under your seat. Still works if you kick it.","You can let go of my ankles now. I’m done singing."],
+		 "options":["Tell him you’re listening.","Give him another eleven."],
+		 "answers":["Dad? It’s Lu. I’ve got all night. And I’ve stopped smoking, so you can skip that bit.","Twenty-two. Oh. There’s a second voice. He’s reading the names for me."]},
+		{"title":"Station break",
+		 "lines":[
+			["luma","Dad finally got a message through. ‘Turn it down, Lu. You’re waking the whole bloody boat.’"],
+			["traveler","Good. We need them awake."],
+			["luma","I’ve put the kettle on. Two mugs. There’s a bench on the roof, and I’d like to kiss you on it."],
+			["luma","Or split a bun and bitch about the weather. I like that too."]],
+		 "echo":["He remembers me. He asked if I’ve given up smoking yet. I may have lied.","We got every name on tape. He even spelled the hard ones."],
+		 "options":["Friends   /   Half a bun, please.","Date   /   Meet me on the roof."],
+		 "answers":["The big half’s yours. I’ve already had four.","Wait. I have to turn off the microphone. I’m not sharing this bit."]}],
+	"kesh":[
+		{"title":"One wet boot",
+		 "lines":[
+			["kesh","You’re late. Ferry left at six. I can swim you across for a tenner."],
+			["traveler","Aren’t you the captain?"],
+			["kesh","Yeah. That’s why I’m so bloody keen to catch it. Someone stole my boat."],
+			["kesh","Found a wet boot on the dock. Whoever took her had one foot in a palace uniform."]],
+		 "options":["Let’s follow the prints.","Flirt   /   Make it a moonlight swim."],
+		 "answers":["Put that magnifying glass away. I’ve got a nose.","You flirt like a drowning man. Lucky for you I fancy a rescue."]},
+		{"title":"The good leg",
+		 "lines":[
+			["kesh","That boot belongs to my first mate. Lost his other leg in the war. I carved him a new one from the tiller."],
+			["traveler","Would he sell you out?"],
+			["kesh","For a pint, sure. For the palace? He’d sooner piss on a live wire."],
+			["kesh","These little dents in the planks are his. He’s tapping out a course. The whole damn boat’s been taken under the hill."]],
+		 "echo":["You tracked that print six miles backwards. I enjoyed the walk.","Tell anyone I used your trousers as a towel and you’ll swim home."],
+		 "options":["Plot it. We’re going after him.","What would he want you to do?"],
+		 "answers":["That’s the stupidest thing I’ve heard all day. Here, hold the chart flat.","Get everyone off first. Then go back for the rum. In that order, if possible."]},
+		{"title":"Second crossing",
+		 "lines":[
+			["kesh","The tow rope came back this morning. Look at the knots."],
+			["traveler","I can barely tie a shoelace."],
+			["kesh","Says ‘Still aboard. Still ugly.’ That’s my man. First time I’ve slept in days."],
+			["kesh","I’ve got a skiff, two dry blankets and a bottle of something rude. Fancy a date? Or we can fish."]],
+		 "echo":["I nailed your chart to the new skiff. The wrong way up. Easier to read when I’m hanging over the bow.","I saved him a bottle. Had to buy another one this morning, but the principle stands."],
+		 "options":["Friends   /   I’ll bring the bait.","Date   /   One blanket will do."],
+		 "answers":["And a bucket. You went green last time we stood on a bridge.","Aye, but we’ll want the other one when you fall in."]}],
 	"nysera":[
 		{"title":"Long odds",
 		 "lines":[
@@ -263,6 +319,8 @@ const TALES := {
 		 "answers":["The bells answer in thirteen voices. Then one more, laughing. Taren says, ‘You’re late, sis.’","A mother opens her door with a coat already on. ‘My boy said you’d come. He left his key.’"]}]
 }
 const AFTER := {
+	"luma":["Six buns later, a caller asks you both to stop chewing into the mic.","Her antennae curl around your ears as she kisses you. You hear a tiny, delighted crackle."],
+	"kesh":["You land an enormous pike. Kesh lets it go because it looks like the duke.","She leans in for a kiss. Her tail knocks the oars overboard. Neither of you goes after them."],
 	"rue":["You get thrown out for heckling. Rue puts your name on the door for next week.","On the walk back, she hooks one finger in your belt loop. She doesn’t let go."],
 	"pip":["At breakfast the kettle whistles a perfect distress call. Pip gives it a raise.","A kiss, a flash and the smell of hot copper. She apologizes for two of the three."],
 	"branna":["You leave the last chair vacant. It scrapes a little closer to the fire.","Branna steals a kiss on the turn. You get your own back on the stairs."],
@@ -274,6 +332,8 @@ const AFTER := {
 	"liora":["You come home with a half-eaten loaf and a healthy respect for geese.","On the walk home she takes your hand. Neither of you mentions the road ends a mile back."]
 }
 const ECHOES := {
+	"luma":["Hold that thought. I’m getting the shipping forecast in my left feeler.","Come a little closer. I like the sound your heart makes when I do this."],
+	"kesh":["Smells like wet dog. Shut up. That one’s me.","When we get out, you owe me another kiss. With both feet on dry land."],
 	"rue":["If anything starts singing, I’m charging it rent.","If I die, take my bass. And don’t you dare write a ballad about me."],
 	"pip":["I could make a lamp out of that. Or a small, localised disaster.","You know, in this light you look very kissable. Hold the torch still."],
 	"branna":["Count your feet. I once got all the way back to the surface with three.","Keep your hand there. I can feel the beat through your fingers."],

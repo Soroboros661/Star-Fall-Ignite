@@ -9,6 +9,8 @@ const HEIRLOOMS = preload("res://art/company/heirlooms.png")
 const IMPLEMENTS = preload("res://art/company/implements.png")
 const RELICS = preload("res://art/company/relics.png")
 const LOOKS := {
+	"luma":preload("res://art/company/luma_looks.png"),
+	"kesh":preload("res://art/company/kesh_looks.png"),
 	"branna":preload("res://art/company/branna_looks.png"),
 	"pip":preload("res://art/company/pip_looks.png"),
 	"rue":preload("res://art/company/rue_looks.png"),
@@ -23,6 +25,8 @@ const LOOKS := {
 # Palm centers in source pixels, ordered as signature, hare, plate and jester.
 # Costume coordinates are local to their 512x1024 column.
 const GRIPS := {
+	"luma":[Vector4(242,756,814,757),Vector4(127,531,480,532),Vector4(108,533,465,533),Vector4(97,533,441,531)],
+	"kesh":[Vector4(254,779,803,780),Vector4(120,530,452,530),Vector4(122,529,441,528),Vector4(90,526,426,526)],
 	"branna":[Vector4(324,746,739,745),Vector4(172,522,450,522),Vector4(145,519,418,517),Vector4(131,523,394,524)],
 	"pip":[Vector4(165,786,856,799),Vector4(83,522,467,531),Vector4(50,518,465,524),Vector4(69,525,450,526)],
 	"rue":[Vector4(317,812,822,812),Vector4(122,559,436,560),Vector4(124,552,419,554),Vector4(106,561,407,562)],
@@ -83,12 +87,15 @@ static func shade(key: String) -> Color:
 	if key in Gear.COSTUMES: return [Color("#86a0fe"),Color("#e46e88"),Color("#ffbd5b")][Gear.COSTUMES.find(key)]
 	return Color(Gear.COLORS[spec.tier])
 
+# Only the plate drawings have a matching metal mask. Never dye the
+# signature/action sheets, or override a deliberately chosen costume.
 static func surface(material: ShaderMaterial, worn: Dictionary, detailed := false) -> void:
+	var plate := not worn.has("cosmetic") and look(worn)==1
 	for slot in ["chest","leggings","feet"]:
 		var color := Color.TRANSPARENT
 		if worn.has("cosmetic"):
 			if not detailed: color = shade(worn.cosmetic)
-		elif worn.has(slot):
+		elif plate and worn.has(slot):
 			color = shade(worn[slot])
 		material.set_shader_parameter(slot,color)
 

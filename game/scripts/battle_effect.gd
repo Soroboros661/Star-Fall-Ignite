@@ -33,7 +33,7 @@ func _draw() -> void:
 	if kind == Kind.SEAL:
 		draw_set_transform(Vector2.ZERO,0,Vector2(1.0,0.20))
 		var radius := 58.0+ease*49.0
-		var points := 4 if variation in ["aegis","fortify","bluff","dome","intercept"] else (5 if variation in ["mend","spring","leaves"] else 7)
+		var points := 4 if variation in ["aegis","fortify","bluff","dome","intercept","howl"] else (5 if variation in ["mend","spring","leaves"] else 7)
 		draw_circle(Vector2.ZERO,radius,Color(hue,alpha*0.19))
 		draw_arc(Vector2.ZERO,radius,0,TAU,64,hot,4,true)
 		draw_arc(Vector2.ZERO,radius-14,0,TAU,64,accent,7,true)
@@ -58,7 +58,34 @@ func _draw() -> void:
 		var end := endpoint*minf(1,time*3.2)
 		var tail := endpoint*maxf(0,time*3.2-0.57)
 		if time > 0.49: return
-		if variation in ["feedback","encore"]:
+		if variation in ["ping","band","broadcast"]:
+			# A packet of light follows the staff. Two halves beat around the core.
+			var k := 1.6 if variation=="broadcast" else 1.
+			var width := (18.+13.*cos(time*41.))*k
+			var up := Vector2.UP.rotated(endpoint.angle())
+			draw_line(tail,end,Color(hue,0.35*alpha),9,true)
+			for d in [-1,1]:
+				var wing: Vector2 = up*d*width
+				var spine := endpoint.normalized()*k
+				var coral := Color("#ffc091",alpha)
+				var tip := end+wing+spine*9
+				var body := PackedVector2Array([end+spine*9,tip,end+wing*0.67-spine*16,end-spine*12])
+				draw_colored_polygon(body,Color(hue,alpha*0.82))
+				draw_polyline(body,hot,2.2,true)
+				draw_circle(end+wing*0.61,4*k,coral)
+			for j in 3:
+				var phase := fposmod(time*5.+j/3.,1.)
+				draw_arc(end,(10.+42.*phase)*k,0,TAU,44,Color(hue,(1.-phase)*alpha),3,true)
+		elif variation=="gale":
+			for j in 5:
+				var p := clampf(time*3.2-0.067*j,0.,1.)
+				var angle := 47.*time+1.3*j
+				var center := endpoint*p+Vector2(0,-22.+11.*j)
+				draw_set_transform(center,0.20,Vector2(1.,0.4))
+				draw_arc(Vector2.ZERO,50.-j*7.,angle,angle+PI*1.6,32,accent,5,true)
+				draw_circle(Vector2.from_angle(angle)*(50.-j*7.),5,hot)
+			draw_set_transform(Vector2.ZERO)
+		elif variation in ["feedback","encore"]:
 			# Compress the ripples along the path so they read as sound waves.
 			for j in 4:
 				var wave := clampf(time*3.2-j*0.09,0.,1.)
@@ -158,7 +185,15 @@ func _draw() -> void:
 			draw_line(Vector2(-29,0),Vector2(29,0),hot,12,true)
 			draw_line(Vector2(0,-29),Vector2(0,29),hot,12,true)
 		return
-	if kind == Kind.CUT or kind == Kind.UPPERCUT:
+	if variation in ["rake","pounce"]:
+		# Three staggered claw marks follow the direction of the swipe.
+		for i in 3:
+			var u := clampf((ease-0.12*i)*1.4,0.,1.)
+			var start := Vector2(-79+17*i,74+9*i)
+			var finish := start+Vector2(118,-145 if variation=="rake" else -112)*u
+			draw_line(start,finish,Color("#ff4c29",alpha),8,true)
+			draw_line(start,finish,hot,2,true)
+	elif kind == Kind.CUT or kind == Kind.UPPERCUT:
 		var points := PackedVector2Array()
 		var radius := 205.0 if strong else 152.0
 		for i in range(40):

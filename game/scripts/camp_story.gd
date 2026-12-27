@@ -12,6 +12,8 @@ const CAMP = preload("res://art/company/camp.png")
 const COUNCIL = preload("res://art/company/watchfire.png")
 const ROSE := Color("#ffb6bf")
 const GIFTS := {
+	"luma":"Ooh. I can get three stations off a stalk of this. Four if you hold the other end. And then we eat it!",
+	"kesh":"You realise you’ve just fed a stray. I’m going to follow you home now.",
 	"rue":"Garlic? Relax. That’s my dad’s side. My mum’s side gets the runs from cheese.",
 	"pip":"Is this lunch? Hang on. I wrote EAT SOMETHING on my glove and then I ate the glove. Kidding. Mostly.",
 	"branna":"My aunt used to roast these on the tip of a horn. A bloody stupid idea. Here, hold this.",
@@ -291,7 +293,7 @@ func paint_line() -> void:
 			worn.erase("main_hand")
 			worn.erase("off_hand")
 			view.show_hero(name_,worn)
-			var height: float = 926.0*Company.STATURE.get(name_,1.0)/1.082
+			var height: float = 926.0*Company.STATURE.get(name_,1.0)/Company.TALLEST
 			var top := clampf(78.0+(840.0-height)*0.37,66.0,142.0)
 			view.position.y = top-view.shadow.position.y+height
 		var tint := Color.WHITE if i==actor or id=="" else Color("#9893a6")

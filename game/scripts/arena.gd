@@ -250,10 +250,12 @@ func impact(actor: String, action: String, victim: String, damage: int) -> void:
 	elif actor == "Nysera": hit = Effect.Kind.UPPERCUT
 	var shade := Color("#ff845f") if victim not in opponents else Color("#73e7ff")
 	if Company.HEROES.has(actor.to_lower()): shade = Company.tint(actor.to_lower())
+	if action == "Bleed": shade = Color("#ff395b")
 	if action == "Burn": shade = Color("#ff723b")
 	if action == "Venom": shade = Color("#96eb66")
 	if guarded: shade = Astral.MINT
 	var flash := effect(hit,at+impact_offset(actor,action),shade,power)
+	if action=="Skill": flash.variation = last_forms.get(actor,"")
 	if victim not in opponents: flash.scale.x = -1
 	if effects.has(victim) and effects[victim].is_valid(): effects[victim].kill()
 	var recoil := body.create_tween()
@@ -311,7 +313,7 @@ func strike(id: String, action: String, enemy: String, kind := "") -> void:
 		ring.variation = kind
 		ring.scale = body.scale
 	if kind in Techniques.SUPPORT:
-		effect(Effect.Kind.BARRIER if kind in ["fortify","aegis","bluff","dome","intercept"] else Effect.Kind.HEAL,origin+Vector2(0,-165),color)
+		effect(Effect.Kind.BARRIER if kind in ["fortify","aegis","bluff","dome","intercept","howl"] else Effect.Kind.HEAL,origin+Vector2(0,-165),color)
 		return
 	var lunge := body.create_tween()
 	effects[id] = lunge

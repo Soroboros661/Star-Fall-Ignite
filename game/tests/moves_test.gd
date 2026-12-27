@@ -14,6 +14,14 @@ func check(ok: bool, what: String) -> void:
 
 func run(tree: SceneTree) -> void:
 	suite = tree
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://art/company/breath.gdshader")
+	Actor.Art.surface(material,{"chest":"brine_chest","leggings":"dawn_leggings","feet":"night_feet"},true)
+	check(material.get_shader_parameter("chest")==Actor.Art.shade("brine_chest"),"Plate retains its set color")
+	for gear in [{"chest":"field_coat","feet":"night_feet"},{"chest":"brine_chest","cosmetic":"moon_hare"},{"leggings":"dawn_leggings"}]:
+		Actor.Art.surface(material,gear,true)
+		for slot in ["chest","leggings","feet"]:
+			check(material.get_shader_parameter(slot)==Color.TRANSPARENT,"No leftover dyes on signature or cosmetic "+slot)
 	var original := Art.cel
 	var reduced := Astral.reduced_motion
 	Astral.reduced_motion = false
@@ -53,6 +61,7 @@ func verify_hero(id: String) -> void:
 	for i in 8:
 		var pose := Pose.CRANE+i
 		actor.set_pose(pose)
+		check(actor.art.material.get_shader_parameter("matte")>=0.48,"Action sheet rejects translucent backdrops "+key)
 		var marks: Array = Pose.MARKS[key][i]
 		var expected := Vector2(marks[0],marks[1])
 		check(actor.art.texture.resource_path.ends_with(key+"_action.png"),"Correct action costume "+key)

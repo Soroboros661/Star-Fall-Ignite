@@ -443,3 +443,4 @@ func apply_jab(actor: Dictionary, target: int, action: String, damage: int) -> v
 	var actual_damage := mini(maxi(0,damage),int(enemies[target]["hp"]))
 	enemies[target]["hp"] = maxi(0,int(enemies[target]["hp"])-actual_damage)
 	combat_event.emit(str(actor["name"]),action,str(enemies[target]["name"]),actual_damage)
+	if actual_damage>0: Techniques.spend_echo(self,actor,enemies[target])
